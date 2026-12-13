@@ -71,6 +71,21 @@ class HomeSettingsFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFragm
     }
 
     private fun setupPreferences() {
+        requirePreference<SwitchPreferenceCompat>(R.string.pref_key_zen_minimal_homepage).apply {
+            isChecked = fenixSettings.zenMinimalHomepage
+            onPreferenceChangeListener = SharedPreferenceUpdater()
+        }
+
+        requirePreference<SwitchPreferenceCompat>(R.string.pref_key_zeno_home_favorites).apply {
+            isChecked = fenixSettings.showHomeFavorites
+            onPreferenceChangeListener = SharedPreferenceUpdater()
+        }
+
+        requirePreference<SwitchPreferenceCompat>(R.string.pref_key_zeno_home_frequently_visited).apply {
+            isChecked = fenixSettings.showHomeFrequentlyVisited
+            onPreferenceChangeListener = SharedPreferenceUpdater()
+        }
+
         requirePreference<SwitchPreferenceCompat>(R.string.pref_key_show_top_sites).apply {
             isChecked = fenixSettings.showTopSitesFeature
             onPreferenceChangeListener = object : SharedPreferenceUpdater() {

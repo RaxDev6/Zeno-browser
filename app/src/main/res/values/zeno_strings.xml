@@ -585,4 +585,28 @@
     <string name="zeno_profiles_active">Active: %1$s</string>
     <string name="zeno_profiles_new">Create profile</string>
     <string name="zeno_profiles_switch">Switched to %1$s profile</string>
+
+    <!-- Minimal Zen Homepage, Forced Dark Web, and About -->
+    <string name="zeno_minimal_homepage_title">Minimal Zen homepage</string>
+    <string name="zeno_minimal_homepage_summary">Clean Zen-inspired start page with search bar and clock</string>
+    <string name="zeno_forced_dark_web_title">Force dark mode on websites</string>
+    <string name="zeno_forced_dark_web_summary">Automatically darken light web content while preserving media</string>
+    <string name="zeno_about_github">GitHub repository</string>
+    <string name="zeno_about_github_subtitle">github.com/RaxDev6/Zeno-browser</string>
+    <string name="zeno_about_support_star">Support &amp; Star Zeno on GitHub</string>
+    <string name="zeno_about_support_star_subtitle">Show your support by starring Zeno on GitHub</string>
+    <string name="zeno_about_tagline">Zeno is a calm, minimal, Gecko-powered Android browser inspired by Zen Desktop.</string>
+    <string name="zeno_home_add_new">Add new</string>
+    <string name="zeno_home_edit_favorite">Edit Favorite</string>
+    <string name="zeno_home_open_new_tab">Open in New Tab</string>
+    <string name="zeno_home_open_new_tab_group">Open in New Tab Group</string>
+    <string name="zeno_home_open_private_tab">Open in Private Tab</string>
+    <string name="zeno_home_remove">Remove</string>
+    <string name="zeno_home_site_title_hint">Site name</string>
+    <string name="zeno_home_show_favorites">Show Favorites on home</string>
+    <string name="zeno_home_show_frequently_visited">Show Frequently Visited on home</string>
+    <string name="zeno_home_hide_section">Hide</string>
+    <string name="zeno_home_show_section">Show</string>
+    <string name="zeno_home_sections_customize">Home sections</string>
+    <string name="zeno_home_frequently_visited_empty">Websites you visit often will appear here</string>
 </resources>

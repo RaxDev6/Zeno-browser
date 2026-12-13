@@ -31,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
@@ -131,6 +132,53 @@ internal fun Homepage(
     val scrollState = rememberScrollState()
     val browsingModeChanged = interactor::onPrivateModeButtonClicked
     var shortcutsDialogState by remember { mutableStateOf<DialogState>(DialogState.Closed) }
+
+    val isMinimalZen =
+        if (!LocalInspectionMode.current && state is HomepageState.Normal) {
+            LocalContext.current.components.settings.zenMinimalHomepage
+        } else {
+            false
+        }
+
+    if (isMinimalZen && state is HomepageState.Normal) {
+        val context = LocalContext.current
+        Column(
+            modifier =
+                modifier
+                    .fillMaxSize()
+                    .semantics {
+                        testTagsAsResourceId = true
+                        testTag = HOMEPAGE
+                    },
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            BannerCardSection(
+                shouldShowPrivacyNoticeBanner = state.shouldShowPrivacyNoticeBanner,
+                nimbusMessage = state.nimbusMessage,
+                privacyNoticeBannerInteractor = interactor,
+                messageCardInteractor = interactor,
+            )
+            app.zeno.browser.ui.ZenMinimalHomepage(
+                onSearchClicked = interactor::onNavigateSearch,
+                onPrivateModeClicked = browsingModeChanged,
+                onOpenUrl = { url ->
+                    context.components.useCases.fenixBrowserUseCases.loadUrlOrSearch(
+                        searchTermOrURL = url,
+                        newTab = false,
+                    )
+                },
+                onOpenUrlInNewTab = { url, privateTab ->
+                    context.components.useCases.fenixBrowserUseCases.loadUrlOrSearch(
+                        searchTermOrURL = url,
+                        newTab = true,
+                        private = privateTab,
+                    )
+                },
+                modifier = Modifier.weight(1f),
+            )
+        }
+        return
+    }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         Column(

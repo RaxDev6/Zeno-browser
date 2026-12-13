@@ -29,6 +29,22 @@
 
     </androidx.preference.PreferenceCategory>
 
+    <androidx.preference.SwitchPreferenceCompat
+        android:defaultValue="true"
+        android:key="@string/pref_key_zen_minimal_homepage"
+        android:summary="@string/zeno_minimal_homepage_summary"
+        android:title="@string/zeno_minimal_homepage_title" />
+
+    <androidx.preference.SwitchPreferenceCompat
+        android:defaultValue="true"
+        android:key="@string/pref_key_zeno_home_favorites"
+        android:title="@string/zeno_home_show_favorites" />
+
+    <androidx.preference.SwitchPreferenceCompat
+        android:defaultValue="true"
+        android:key="@string/pref_key_zeno_home_frequently_visited"
+        android:title="@string/zeno_home_show_frequently_visited" />
+
     <androidx.preference.Preference
         app:allowDividerAbove="true"
         android:key="@string/pref_key_wallpapers"

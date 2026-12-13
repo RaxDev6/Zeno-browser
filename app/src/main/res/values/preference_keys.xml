@@ -708,4 +708,8 @@
     <string name="pref_key_zeno_interests_notifications" translatable="false">pref_key_zeno_interests_notifications</string>
     <string name="pref_key_zeno_profiles" translatable="false">pref_key_zeno_profiles</string>
     <string name="pref_key_zeno_active_profile" translatable="false">pref_key_zeno_active_profile</string>
+    <string name="pref_key_zen_minimal_homepage" translatable="false">pref_key_zen_minimal_homepage</string>
+    <string name="pref_key_forced_dark_web_content" translatable="false">pref_key_forced_dark_web_content</string>
+    <string name="pref_key_zeno_home_favorites" translatable="false">pref_key_zeno_home_favorites</string>
+    <string name="pref_key_zeno_home_frequently_visited" translatable="false">pref_key_zeno_home_frequently_visited</string>
 </resources>

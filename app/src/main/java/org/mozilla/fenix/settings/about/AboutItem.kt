@@ -13,6 +13,8 @@ sealed class AboutItem {
 }
 
 enum class AboutItemType {
+    GITHUB,
+    SUPPORT_STAR,
     WHATS_NEW,
     SUPPORT,
     PRIVACY_NOTICE,

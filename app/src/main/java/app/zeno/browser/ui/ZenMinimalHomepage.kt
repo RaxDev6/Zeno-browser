@@ -1,0 +1,796 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+package app.zeno.browser.ui
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.zeno.browser.ZenoFavoriteSite
+import app.zeno.browser.ZenoHomeSitesStore
+import app.zeno.browser.ZenoProfiles
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import mozilla.components.concept.storage.FrecencyThresholdOption
+import mozilla.components.feature.tabgroups.storage.data.TabGroup
+import mozilla.components.ui.icons.R as iconsR
+import org.mozilla.fenix.R
+import org.mozilla.fenix.browser.browsingmode.BrowsingMode
+import org.mozilla.fenix.compose.Favicon
+import org.mozilla.fenix.ext.components
+import org.mozilla.fenix.tabstray.data.TabGroupTheme
+
+private data class HomeShortcutUi(
+    val id: String?,
+    val title: String,
+    val url: String,
+    val isFavorite: Boolean,
+)
+
+private sealed interface SiteEditorState {
+    data object Closed : SiteEditorState
+
+    data class Add(
+        val initialTitle: String = "",
+        val initialUrl: String = "",
+    ) : SiteEditorState
+
+    data class Edit(
+        val favorite: ZenoFavoriteSite,
+    ) : SiteEditorState
+}
+
+/**
+ * Minimal, serene Zen Desktop-inspired homepage: clock, Zeno mark, search/URL pill,
+ * Favorites (first), and Frequently Visited (below) with independent show/hide toggles.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun ZenMinimalHomepage(
+    onSearchClicked: () -> Unit,
+    onPrivateModeClicked: (BrowsingMode) -> Unit,
+    onOpenUrl: (String) -> Unit,
+    onOpenUrlInNewTab: (url: String, private: Boolean) -> Unit = { url, private ->
+        onOpenUrl(url)
+    },
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val settings = remember(context) { context.components.settings }
+
+    LaunchedEffect(Unit) {
+        withContext(Dispatchers.IO) {
+            ZenoHomeSitesStore.ensureLoaded(context)
+        }
+    }
+
+    var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(30_000L)
+            nowMillis = System.currentTimeMillis()
+        }
+    }
+    val timeText = remember(nowMillis) {
+        SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(nowMillis))
+    }
+    val dateText = remember(nowMillis) {
+        SimpleDateFormat("EEEE, MMM d", Locale.getDefault()).format(Date(nowMillis))
+    }
+
+    val favorites by ZenoHomeSitesStore.favorites.collectAsState()
+    val hiddenFrequent by ZenoHomeSitesStore.hiddenFrequent.collectAsState()
+    var showFavorites by remember { mutableStateOf(settings.showHomeFavorites) }
+    var showFrequentlyVisited by remember { mutableStateOf(settings.showHomeFrequentlyVisited) }
+    var frequentRefreshNonce by remember { mutableIntStateOf(0) }
+    var frequentSites by remember { mutableStateOf<List<HomeShortcutUi>>(emptyList()) }
+    var editorState by remember { mutableStateOf<SiteEditorState>(SiteEditorState.Closed) }
+
+    LaunchedEffect(favorites, hiddenFrequent, frequentRefreshNonce, showFrequentlyVisited) {
+        if (!showFrequentlyVisited) return@LaunchedEffect
+        val favUrls = favorites.map { it.url.lowercase(Locale.ROOT) }.toSet()
+        val loaded =
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    context.components.core.historyStorage
+                        .getTopFrecentSites(
+                            numItems = 12,
+                            frecencyThreshold = FrecencyThresholdOption.NONE,
+                        )
+                        .filter { info ->
+                            val lower = info.url.lowercase(Locale.ROOT)
+                            info.url !in hiddenFrequent && lower !in favUrls
+                        }
+                        .take(8)
+                        .map { info ->
+                            HomeShortcutUi(
+                                id = null,
+                                title = info.title?.takeIf { it.isNotBlank() }
+                                    ?: ZenoHomeSitesStore.hostLabel(info.url),
+                                url = info.url,
+                                isFavorite = false,
+                            )
+                        }
+                }.getOrDefault(emptyList())
+            }
+        frequentSites = loaded
+    }
+
+    val activeProfile = remember { ZenoProfiles.activeProfile(context) }
+    val colors = MaterialTheme.colorScheme
+
+    Column(
+        modifier =
+            modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Spacer(Modifier.height(16.dp))
+
+        Image(
+            painter = painterResource(R.drawable.ic_wordmark_logo),
+            contentDescription = stringResource(R.string.app_name),
+            modifier = Modifier.size(56.dp),
+        )
+        Spacer(Modifier.height(12.dp))
+
+        Text(
+            text = timeText,
+            style = MaterialTheme.typography.displaySmall.copy(
+                fontWeight = FontWeight.Light,
+                letterSpacing = (-1).sp,
+            ),
+            color = colors.onSurface,
+        )
+        Text(
+            text = dateText,
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.onSurfaceVariant,
+        )
+
+        Spacer(Modifier.height(24.dp))
+
+        // Minimal centered search / web address pill
+        Surface(
+            modifier =
+                Modifier
+                    .widthIn(max = 560.dp)
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(28.dp))
+                    .clickable(onClick = onSearchClicked),
+            shape = RoundedCornerShape(28.dp),
+            color = colors.surfaceContainerHigh,
+            border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.6f)),
+            tonalElevation = 2.dp,
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Icon(
+                    painter = painterResource(iconsR.drawable.mozac_ic_search_24),
+                    contentDescription = null,
+                    tint = colors.primary,
+                    modifier = Modifier.size(20.dp),
+                )
+                Text(
+                    text = stringResource(R.string.zeno_address_placeholder),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = colors.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+
+        Spacer(Modifier.height(14.dp))
+
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Surface(
+                shape = CircleShape,
+                color = colors.surfaceContainer,
+                modifier =
+                    Modifier
+                        .clip(CircleShape)
+                        .clickable { onPrivateModeClicked(BrowsingMode.Private) },
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(
+                        painter = painterResource(iconsR.drawable.mozac_ic_private_mode_fill_24),
+                        contentDescription = null,
+                        tint = colors.onSurfaceVariant,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Text(
+                        text = stringResource(R.string.zeno_switch_to_private),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.onSurfaceVariant,
+                    )
+                }
+            }
+
+            if (activeProfile.id != "default") {
+                Surface(
+                    shape = CircleShape,
+                    color = colors.primaryContainer.copy(alpha = 0.55f),
+                ) {
+                    Text(
+                        text = "${activeProfile.emoji} ${activeProfile.name}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.onPrimaryContainer,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                    )
+                }
+            }
+        }
+
+        Spacer(Modifier.height(22.dp))
+
+        // 1. Favorites Section (always FIRST)
+        AnimatedVisibility(
+            visible = showFavorites,
+            enter = fadeIn() + expandVertically(),
+            exit = fadeOut() + shrinkVertically(),
+        ) {
+            val favoriteShortcuts =
+                remember(favorites) {
+                    favorites.map { fav ->
+                        HomeShortcutUi(
+                            id = fav.id,
+                            title = fav.title,
+                            url = fav.url,
+                            isFavorite = true,
+                        )
+                    }
+                }
+            HomeSitesSectionCard(
+                title = stringResource(R.string.zeno_home_favorites),
+                sites = favoriteShortcuts,
+                showAddButton = true,
+                emptyMessage = null,
+                onHideSection = {
+                    showFavorites = false
+                    settings.showHomeFavorites = false
+                },
+                onAddClicked = { editorState = SiteEditorState.Add() },
+                onOpenSite = onOpenUrl,
+                onOpenNewTab = { url -> onOpenUrlInNewTab(url, false) },
+                onOpenNewTabGroup = { site ->
+                    scope.launch {
+                        val tabId =
+                            context.components.useCases.tabsUseCases.addTab(
+                                url = site.url,
+                                selectTab = true,
+                                private = false,
+                            )
+                        val group =
+                            TabGroup(
+                                title = site.title,
+                                theme = TabGroupTheme.entries.first().name,
+                                closed = false,
+                                lastModified = System.currentTimeMillis(),
+                                tabIds = listOf(tabId),
+                            )
+                        context.components.core.tabGroupRepository.createTabGroupWithTabs(group)
+                    }
+                },
+                onOpenPrivateTab = { url ->
+                    onPrivateModeClicked(BrowsingMode.Private)
+                    onOpenUrlInNewTab(url, true)
+                },
+                onEditFavorite = { site ->
+                    val fav = favorites.firstOrNull { it.id == site.id }
+                    if (fav != null) editorState = SiteEditorState.Edit(fav)
+                },
+                onRemoveSite = { site ->
+                    site.id?.let { ZenoHomeSitesStore.removeFavorite(context, it) }
+                },
+            )
+        }
+
+        if (showFavorites && showFrequentlyVisited) {
+            Spacer(Modifier.height(14.dp))
+        }
+
+        // 2. Frequently Visited Section (always BELOW Favorites)
+        AnimatedVisibility(
+            visible = showFrequentlyVisited,
+            enter = fadeIn() + expandVertically(),
+            exit = fadeOut() + shrinkVertically(),
+        ) {
+            HomeSitesSectionCard(
+                title = stringResource(R.string.zeno_home_frequently_visited),
+                sites = frequentSites,
+                showAddButton = false,
+                emptyMessage = stringResource(R.string.zeno_home_frequently_visited_empty),
+                onHideSection = {
+                    showFrequentlyVisited = false
+                    settings.showHomeFrequentlyVisited = false
+                },
+                onAddClicked = { site ->
+                    editorState =
+                        SiteEditorState.Add(
+                            initialTitle = site?.title.orEmpty(),
+                            initialUrl = site?.url.orEmpty(),
+                        )
+                },
+                onOpenSite = onOpenUrl,
+                onOpenNewTab = { url -> onOpenUrlInNewTab(url, false) },
+                onOpenNewTabGroup = { site ->
+                    scope.launch {
+                        val tabId =
+                            context.components.useCases.tabsUseCases.addTab(
+                                url = site.url,
+                                selectTab = true,
+                                private = false,
+                            )
+                        val group =
+                            TabGroup(
+                                title = site.title,
+                                theme = TabGroupTheme.entries.first().name,
+                                closed = false,
+                                lastModified = System.currentTimeMillis(),
+                                tabIds = listOf(tabId),
+                            )
+                        context.components.core.tabGroupRepository.createTabGroupWithTabs(group)
+                    }
+                },
+                onOpenPrivateTab = { url ->
+                    onPrivateModeClicked(BrowsingMode.Private)
+                    onOpenUrlInNewTab(url, true)
+                },
+                onEditFavorite = {},
+                onRemoveSite = { site ->
+                    scope.launch {
+                        withContext(Dispatchers.IO) {
+                            runCatching {
+                                context.components.core.historyStorage.deleteVisitsFor(site.url)
+                            }
+                            ZenoHomeSitesStore.hideFrequentUrl(context, site.url)
+                        }
+                        frequentRefreshNonce++
+                    }
+                },
+            )
+        }
+
+        // Quick restore chips when either section is hidden
+        if (!showFavorites || !showFrequentlyVisited) {
+            Spacer(Modifier.height(14.dp))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (!showFavorites) {
+                    SectionRestoreChip(
+                        label = "${stringResource(R.string.zeno_home_show_section)} ${stringResource(R.string.zeno_home_favorites)}",
+                        onClick = {
+                            showFavorites = true
+                            settings.showHomeFavorites = true
+                        },
+                    )
+                }
+                if (!showFrequentlyVisited) {
+                    SectionRestoreChip(
+                        label = "${stringResource(R.string.zeno_home_show_section)} ${stringResource(R.string.zeno_home_frequently_visited)}",
+                        onClick = {
+                            showFrequentlyVisited = true
+                            settings.showHomeFrequentlyVisited = true
+                        },
+                    )
+                }
+            }
+        }
+
+        Spacer(Modifier.height(24.dp))
+    }
+
+    when (val dialog = editorState) {
+        SiteEditorState.Closed -> Unit
+        is SiteEditorState.Add -> {
+            FavoriteSiteDialog(
+                dialogTitle = stringResource(R.string.zeno_home_add_site),
+                initialTitle = dialog.initialTitle,
+                initialUrl = dialog.initialUrl,
+                onDismiss = { editorState = SiteEditorState.Closed },
+                onConfirm = { title, url ->
+                    ZenoHomeSitesStore.addFavorite(context, title, url)
+                    editorState = SiteEditorState.Closed
+                },
+            )
+        }
+        is SiteEditorState.Edit -> {
+            FavoriteSiteDialog(
+                dialogTitle = stringResource(R.string.zeno_home_edit_favorite),
+                initialTitle = dialog.favorite.title,
+                initialUrl = dialog.favorite.url,
+                onDismiss = { editorState = SiteEditorState.Closed },
+                onConfirm = { title, url ->
+                    ZenoHomeSitesStore.updateFavorite(context, dialog.favorite.id, title, url)
+                    editorState = SiteEditorState.Closed
+                },
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun HomeSitesSectionCard(
+    title: String,
+    sites: List<HomeShortcutUi>,
+    showAddButton: Boolean,
+    emptyMessage: String?,
+    onHideSection: () -> Unit,
+    onAddClicked: (HomeShortcutUi?) -> Unit,
+    onOpenSite: (String) -> Unit,
+    onOpenNewTab: (String) -> Unit,
+    onOpenNewTabGroup: (HomeShortcutUi) -> Unit,
+    onOpenPrivateTab: (String) -> Unit,
+    onEditFavorite: (HomeShortcutUi) -> Unit,
+    onRemoveSite: (HomeShortcutUi) -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        modifier =
+            Modifier
+                .widthIn(max = 560.dp)
+                .fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        color = colors.surfaceContainerHigh.copy(alpha = 0.72f),
+        border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.45f)),
+    ) {
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = colors.onSurfaceVariant,
+                )
+                Text(
+                    text = stringResource(R.string.zeno_home_hide_section),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = colors.primary,
+                    modifier =
+                        Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(onClick = onHideSection)
+                            .padding(horizontal = 6.dp, vertical = 4.dp),
+                )
+            }
+
+            Spacer(Modifier.height(8.dp))
+
+            if (sites.isEmpty() && !showAddButton) {
+                if (!emptyMessage.isNullOrBlank()) {
+                    Text(
+                        text = emptyMessage,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.onSurfaceVariant.copy(alpha = 0.75f),
+                        modifier = Modifier.padding(vertical = 8.dp),
+                    )
+                }
+            } else {
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    sites.forEach { site ->
+                        HomeSiteTile(
+                            site = site,
+                            onClick = { onOpenSite(site.url) },
+                            onAddSite = { onAddClicked(if (site.isFavorite) null else site) },
+                            onOpenNewTab = { onOpenNewTab(site.url) },
+                            onOpenNewTabGroup = { onOpenNewTabGroup(site) },
+                            onOpenPrivateTab = { onOpenPrivateTab(site.url) },
+                            onEditFavorite = { onEditFavorite(site) },
+                            onRemove = { onRemoveSite(site) },
+                        )
+                    }
+                    if (showAddButton) {
+                        AddSiteTile(onClick = { onAddClicked(null) })
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun HomeSiteTile(
+    site: HomeShortcutUi,
+    onClick: () -> Unit,
+    onAddSite: () -> Unit,
+    onOpenNewTab: () -> Unit,
+    onOpenNewTabGroup: () -> Unit,
+    onOpenPrivateTab: () -> Unit,
+    onEditFavorite: () -> Unit,
+    onRemove: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    var menuExpanded by remember { mutableStateOf(false) }
+
+    Box(modifier = Modifier.width(74.dp)) {
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .combinedClickable(
+                        onClick = onClick,
+                        onLongClick = { menuExpanded = true },
+                    )
+                    .padding(vertical = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(
+                modifier =
+                    Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .background(colors.surfaceContainerHighest),
+                contentAlignment = Alignment.Center,
+            ) {
+                Favicon(
+                    url = site.url,
+                    size = 30.dp,
+                    shape = CircleShape,
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = site.title,
+                style = MaterialTheme.typography.labelMedium,
+                color = colors.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+
+        DropdownMenu(
+            expanded = menuExpanded,
+            onDismissRequest = { menuExpanded = false },
+        ) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.zeno_home_add_site)) },
+                onClick = {
+                    menuExpanded = false
+                    onAddSite()
+                },
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.zeno_home_open_new_tab)) },
+                onClick = {
+                    menuExpanded = false
+                    onOpenNewTab()
+                },
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.zeno_home_open_new_tab_group)) },
+                onClick = {
+                    menuExpanded = false
+                    onOpenNewTabGroup()
+                },
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.zeno_home_open_private_tab)) },
+                onClick = {
+                    menuExpanded = false
+                    onOpenPrivateTab()
+                },
+            )
+            if (site.isFavorite) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.zeno_home_edit_favorite)) },
+                    onClick = {
+                        menuExpanded = false
+                        onEditFavorite()
+                    },
+                )
+            }
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.zeno_home_remove)) },
+                onClick = {
+                    menuExpanded = false
+                    onRemove()
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun AddSiteTile(onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Column(
+        modifier =
+            Modifier
+                .width(74.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .clickable(onClick = onClick)
+                .padding(vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            modifier =
+                Modifier
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .background(colors.surfaceContainerHighest),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                painter = painterResource(iconsR.drawable.mozac_ic_plus_24),
+                contentDescription = stringResource(R.string.zeno_home_add_new),
+                tint = colors.onSurface,
+                modifier = Modifier.size(22.dp),
+            )
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = stringResource(R.string.zeno_home_add_new),
+            style = MaterialTheme.typography.labelMedium,
+            color = colors.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+@Composable
+private fun SectionRestoreChip(
+    label: String,
+    onClick: () -> Unit,
+) {
+    Surface(
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        modifier =
+            Modifier
+                .clip(CircleShape)
+                .clickable(onClick = onClick),
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+        )
+    }
+}
+
+@Composable
+private fun FavoriteSiteDialog(
+    dialogTitle: String,
+    initialTitle: String,
+    initialUrl: String,
+    onDismiss: () -> Unit,
+    onConfirm: (title: String, url: String) -> Unit,
+) {
+    var title by remember(initialTitle) { mutableStateOf(initialTitle) }
+    var url by remember(initialUrl) { mutableStateOf(initialUrl) }
+    val valid = ZenoHomeSitesStore.normalizeUrl(url) != null
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(dialogTitle) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    label = { Text(stringResource(R.string.zeno_home_site_title_hint)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = url,
+                    onValueChange = { url = it },
+                    label = { Text(stringResource(R.string.zeno_home_site_url_hint)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onConfirm(title, url) },
+                enabled = valid,
+            ) {
+                Text(stringResource(android.R.string.ok))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(android.R.string.cancel))
+            }
+        },
+    )
+}

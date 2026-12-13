@@ -29,10 +29,12 @@ import org.mozilla.fenix.ext.openToBrowser
 import org.mozilla.fenix.ext.requireComponents
 import org.mozilla.fenix.ext.showToolbar
 import org.mozilla.fenix.settings.SupportUtils
+import org.mozilla.fenix.settings.about.AboutItemType.GITHUB
 import org.mozilla.fenix.settings.about.AboutItemType.LICENSING_INFO
 import org.mozilla.fenix.settings.about.AboutItemType.PRIVACY_NOTICE
 import org.mozilla.fenix.settings.about.AboutItemType.RIGHTS
 import org.mozilla.fenix.settings.about.AboutItemType.SUPPORT
+import org.mozilla.fenix.settings.about.AboutItemType.SUPPORT_STAR
 import org.mozilla.fenix.settings.about.AboutItemType.WHATS_NEW
 import org.mozilla.fenix.utils.Settings
 import org.mozilla.fenix.whatsnew.WhatsNew
@@ -166,9 +168,11 @@ class AboutFragment(private val toastHandler: ToastHandler = DefaultToastHandler
                 val appServicesVersion = mozilla.components.Build.APPLICATION_SERVICES_VERSION
                 val operatingSystemAbbrevation = "OS"
                 val operatingSystemVersion = "Android ${Build.VERSION.RELEASE}"
+                val abi = Build.SUPPORTED_ABIS.firstOrNull() ?: "universal"
 
                 String.format(
-                    "%s (Build #%s)%s\n%s: %s\n%s: %s\n%s: %s",
+                    "%s %s (Build #%s)%s\n%s: %s\n%s: %s\n%s: %s · ABI: %s\nLicense: MPL-2.0",
+                    appName,
                     packageInfo.versionName,
                     versionCode,
                     maybeFenixVcsHash,
@@ -178,12 +182,13 @@ class AboutFragment(private val toastHandler: ToastHandler = DefaultToastHandler
                     appServicesVersion,
                     operatingSystemAbbrevation,
                     operatingSystemVersion,
+                    abi,
                 )
             } catch (e: PackageManager.NameNotFoundException) {
                 ""
             }
 
-        val content = getString(R.string.about_content, appName)
+        val content = getString(R.string.zeno_about_tagline)
         val buildDate = BuildConfig.BUILD_DATE
 
         binding.aboutText.text = aboutText
@@ -197,16 +202,29 @@ class AboutFragment(private val toastHandler: ToastHandler = DefaultToastHandler
         return listOf(
             AboutPageItem(
                 AboutItem.ExternalLink(
-                    WHATS_NEW,
-                    SupportUtils.WHATS_NEW_URL,
+                    GITHUB,
+                    ZENO_GITHUB_URL,
                 ),
-                // Note: Fenix only has release notes for 'Release' versions, NOT 'Beta' & 'Nightly'.
-                getString(R.string.about_whats_new, getString(R.string.firefox)),
+                getString(R.string.zeno_about_github),
+            ),
+            AboutPageItem(
+                AboutItem.ExternalLink(
+                    SUPPORT_STAR,
+                    ZENO_GITHUB_URL,
+                ),
+                getString(R.string.zeno_about_support_star),
+            ),
+            AboutPageItem(
+                AboutItem.ExternalLink(
+                    WHATS_NEW,
+                    ZENO_RELEASES_URL,
+                ),
+                getString(R.string.about_whats_new, appName),
             ),
             AboutPageItem(
                 AboutItem.ExternalLink(
                     SUPPORT,
-                    SupportUtils.getSumoURLForTopic(context, SupportUtils.SumoTopic.HELP),
+                    ZENO_GITHUB_URL,
                 ),
                 getString(R.string.about_support),
             ),
@@ -260,6 +278,8 @@ class AboutFragment(private val toastHandler: ToastHandler = DefaultToastHandler
                         WhatsNew.userViewedWhatsNew(requireContext())
                         Events.whatsNewTapped.record(Events.WhatsNewTappedExtra(source = "ABOUT"))
                     }
+                    GITHUB,
+                    SUPPORT_STAR,
                     SUPPORT,
                     PRIVACY_NOTICE,
                     LICENSING_INFO,
@@ -280,6 +300,8 @@ class AboutFragment(private val toastHandler: ToastHandler = DefaultToastHandler
 
     companion object {
         private const val ABOUT_LICENSE_URL = "about:license"
+        private const val ZENO_GITHUB_URL = "https://github.com/RaxDev6/Zeno-browser"
+        private const val ZENO_RELEASES_URL = "https://github.com/RaxDev6/Zeno-browser/releases"
     }
 
     /** Helper functions for handling Toast messages. */

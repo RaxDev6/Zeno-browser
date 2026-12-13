@@ -3673,4 +3673,25 @@ class Settings(
             key = appContext.getPreferenceKey(R.string.pref_key_zeno_profiles),
             default = "",
         )
+
+    /** Whether the Zen-inspired minimal homepage is enabled by default. */
+    var zenMinimalHomepage by
+        booleanPreference(
+            key = appContext.getPreferenceKey(R.string.pref_key_zen_minimal_homepage),
+            default = true,
+        )
+
+    /** Whether the Favorites section is shown on the Zeno home screen. */
+    var showHomeFavorites by
+        booleanPreference(
+            key = appContext.getPreferenceKey(R.string.pref_key_zeno_home_favorites),
+            default = true,
+        )
+
+    /** Whether the Frequently Visited section is shown on the Zeno home screen. */
+    var showHomeFrequentlyVisited by
+        booleanPreference(
+            key = appContext.getPreferenceKey(R.string.pref_key_zeno_home_frequently_visited),
+            default = true,
+        )
 }

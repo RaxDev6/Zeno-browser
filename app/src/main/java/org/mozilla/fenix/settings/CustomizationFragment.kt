@@ -115,6 +115,7 @@ class CustomizationFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFrag
         bindDarkestTheme()
         bindLightTheme()
         bindAutoBatteryTheme()
+        bindForcedDarkWebContent()
         setupRadioGroups()
         setupToolbarCategory()
         setupTabStripDisplayCategory()
@@ -282,6 +283,19 @@ class CustomizationFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFrag
             engine.settings.preferredColorScheme = getPreferredColorScheme()
         }
         requireComponents.useCases.sessionUseCases.reload.invoke()
+    }
+
+    private fun bindForcedDarkWebContent() {
+        requirePreference<SwitchPreferenceCompat>(R.string.pref_key_forced_dark_web_content).apply {
+            isChecked = requireComponents.settings.forcedDarkWebContent
+            onPreferenceChangeListener =
+                Preference.OnPreferenceChangeListener { _, newValue ->
+                    val enabled = newValue as? Boolean ?: return@OnPreferenceChangeListener false
+                    requireComponents.settings.forcedDarkWebContent = enabled
+                    app.zeno.browser.ZenoForcedDarkFeature.setEnabled(requireContext(), enabled)
+                    true
+                }
+        }
     }
 
     private fun setupToolbarCategory() {
