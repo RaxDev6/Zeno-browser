@@ -45,6 +45,18 @@
 
         <androidx.preference.Preference
             app:iconSpaceReserved="false"
+            android:key="@string/pref_key_zeno_profiles"
+            android:title="@string/zeno_profiles_title"
+            android:summary="@string/zeno_profiles_summary" />
+
+        <androidx.preference.Preference
+            app:iconSpaceReserved="false"
+            android:key="@string/pref_key_zeno_interests"
+            android:title="@string/zeno_interests_title"
+            android:summary="@string/zeno_interests_summary" />
+
+        <androidx.preference.Preference
+            app:iconSpaceReserved="false"
             android:key="@string/pref_key_tabs"
             android:title="@string/preferences_tabs" />
 

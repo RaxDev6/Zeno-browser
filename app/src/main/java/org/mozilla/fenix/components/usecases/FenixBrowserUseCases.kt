@@ -34,6 +34,7 @@ class FenixBrowserUseCases(
     private val searchUseCases: SearchUseCases,
     private val homepageTitle: String,
     private val profiler: Profiler?,
+    private val activeProfileContextId: () -> String? = { null },
 ) {
     /**
      * Loads a URL or performs a search depending on the value of [searchTermOrURL].
@@ -71,6 +72,7 @@ class FenixBrowserUseCases(
                     private = private,
                     historyMetadata = historyMetadata,
                     originalInput = searchTermOrURL,
+                    contextId = if (private) null else activeProfileContextId(),
                 )
             } else {
                 loadUrlUseCase.invoke(
@@ -136,6 +138,7 @@ class FenixBrowserUseCases(
             selectTab = selectTab,
             startLoading = startLoading,
             private = private,
+            contextId = if (private) null else activeProfileContextId(),
         )
     }
 

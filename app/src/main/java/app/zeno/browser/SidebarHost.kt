@@ -203,11 +203,15 @@ object SidebarHost {
         val cornerMask = CornerMaskView(activity).apply { layoutParams = maskParams }
         var dockedWidthPx = 0
         var framed = false
+        var landscapeFullScreen = SidebarFullScreen.landscapeFullScreen.value
+        var lastFrameBackground: GradientDrawable? = null
         var side = SidebarSide.Left
         var cornerRadiusDp = PreferencesSidebarModeStore.get(activity).frameCornerRadius.value
 
         fun applyFrame() {
-            val insets = frameInsets(dockedWidthPx, gutterPx, framed, side)
+            val effectiveFramed = framed && !landscapeFullScreen
+            val effectiveDockedWidth = if (landscapeFullScreen) 0 else dockedWidthPx
+            val insets = frameInsets(effectiveDockedWidth, gutterPx, effectiveFramed, side)
             if (contentParams.marginStart != insets.start || contentParams.topMargin != insets.top ||
                 contentParams.marginEnd != insets.end || contentParams.bottomMargin != insets.bottom
             ) {
@@ -220,8 +224,10 @@ object SidebarHost {
                 contentContainer.layoutParams = contentParams
                 cornerMask.layoutParams = maskParams
             }
-            cornerMask.radius = if (framed) cornerRadiusDp * density else 0f
-            SidebarGate.frameLook.value = FrameLook(framed, cornerMask.frameColor, cornerMask.radius)
+            frame.background = if (effectiveFramed) lastFrameBackground else null
+            cornerMask.radius = if (effectiveFramed) cornerRadiusDp * density else 0f
+            cornerMask.visibility = if (landscapeFullScreen) View.GONE else View.VISIBLE
+            SidebarGate.frameLook.value = FrameLook(effectiveFramed, cornerMask.frameColor, cornerMask.radius)
         }
 
         val sidebar =
@@ -237,7 +243,8 @@ object SidebarHost {
                         onFrameChanged = { active, top, bottom, radiusDp ->
                             framed = active
                             cornerRadiusDp = radiusDp
-                            frame.background = if (active) GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(top, bottom)) else null
+                            lastFrameBackground =
+                                if (active) GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(top, bottom)) else null
                             cornerMask.setFrameColors(top, bottom)
                             applyFrame()
                         },
@@ -259,6 +266,14 @@ object SidebarHost {
         val sidebarParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT)
         frame.addView(sidebar, sidebarParams)
         parent.addView(frame, index)
+        // Hide the Sidebar and frame exclusively during landscape web/video fullscreen.
+        activity.lifecycleScope.launch {
+            SidebarFullScreen.landscapeFullScreen.collect { active ->
+                landscapeFullScreen = active
+                sidebar.visibility = if (active) View.GONE else View.VISIBLE
+                applyFrame()
+            }
+        }
         // The Sidebar's side (Zeno Settings): it docks there, and the content's frame leaves room.
         activity.lifecycleScope.launch {
             PreferencesSidebarModeStore.get(activity).sidebarSide.flow.collect { chosen ->
@@ -581,7 +596,13 @@ private fun SidebarRoot(
                     message?.let { Toast.makeText(activity, it, Toast.LENGTH_SHORT).show() }
                 },
                 openEssential = { url, private ->
-                    val tabId = components.useCases.tabsUseCases.addTab(url = url, selectTab = true, private = private)
+                    val tabId =
+                        components.useCases.tabsUseCases.addTab(
+                            url = url,
+                            selectTab = true,
+                            private = private,
+                            contextId = if (private) null else ZenoProfiles.activeContextId(activity),
+                        )
                     // Private tabs never become Essential Tabs; they stay in the private Tab List.
                     if (!private) essentials.link(url, tabId)
                 },
@@ -611,7 +632,13 @@ private fun SidebarRoot(
                 setFlapPosition = modeStore.flapPosition::set,
                 setArranging = { arranging = it },
                 setArrangedShare = { section, share -> modeStore.arrange(section, currentLandscape, share) },
-                openUrl = { url -> components.useCases.tabsUseCases.addTab(url = url, selectTab = true) },
+                openUrl = { url ->
+                    components.useCases.tabsUseCases.addTab(
+                        url = url,
+                        selectTab = true,
+                        contextId = ZenoProfiles.activeContextId(activity),
+                    )
+                },
                 // Fenix's home screen doesn't follow the selected tab: leave it for the browser.
                 showBrowser = {
                     navController(activity)?.takeIf { it.currentDestination?.id == R.id.homeFragment }?.let {
@@ -739,6 +766,7 @@ private fun SidebarRoot(
                 mediaPrevious = { tabId ->
                     components.core.store.state.findTab(tabId)?.mediaSessionState?.controller?.previousTrack()
                 },
+                popPlayPip = { ZenoMediaPip.enterPictureInPicture(activity) },
             )
         }
 

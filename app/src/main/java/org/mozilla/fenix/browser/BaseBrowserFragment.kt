@@ -2319,6 +2319,8 @@ abstract class BaseBrowserFragment :
                     binding.engineView.addWindowInsetsListener(key, listener)
                 }
             )
+            // ZENO-HOOK: true edge-to-edge fullscreen in landscape only (portrait stays unchanged)
+            app.zeno.browser.SidebarFullScreen.onFullScreenChanged(activity, inFullScreen = true)
             (view as? SwipeGestureLayout)?.isSwipeEnabled = false
             expandBrowserView()
 
@@ -2327,7 +2329,8 @@ abstract class BaseBrowserFragment :
             activity.exitImmersiveMode(
                 unregisterOnApplyWindowInsetsListener = binding.engineView::removeWindowInsetsListener
             )
-            // ZENO-HOOK: Zeno's Full screen setting hides the bars again
+            // ZENO-HOOK: restore landscape fullscreen overrides (no-op if not active), then reapply user setting
+            app.zeno.browser.SidebarFullScreen.onFullScreenChanged(activity, inFullScreen = false)
             app.zeno.browser.SidebarFullScreen.reapply(activity)
 
             (view as? SwipeGestureLayout)?.isSwipeEnabled = true
@@ -2487,6 +2490,18 @@ abstract class BaseBrowserFragment :
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+
+        if (fullScreenFeature.get()?.isFullScreen == true) {
+            activity?.let { act ->
+                app.zeno.browser.SidebarFullScreen.onConfigurationChanged(act, newConfig) {
+                    (act as? HomeActivity)?.let { homeActivity ->
+                        if (homeActivity !is ExternalAppBrowserActivity || homeActivity.browsingModeManager.mode.isPrivate) {
+                            homeActivity.themeManager.applyStatusBarTheme(homeActivity)
+                        }
+                    }
+                }
+            }
+        }
 
         if (findInPageIntegration.get()?.isFeatureActive != true && fullScreenFeature.get()?.isFullScreen != true) {
             _browserToolbar?.let {

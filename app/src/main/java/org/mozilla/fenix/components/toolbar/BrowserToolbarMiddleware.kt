@@ -127,6 +127,7 @@ import org.mozilla.fenix.components.toolbar.DisplayActions.EditBookmarkClicked
 import org.mozilla.fenix.components.toolbar.DisplayActions.EditShortcutClicked
 import org.mozilla.fenix.components.toolbar.DisplayActions.HomepageClicked
 import org.mozilla.fenix.components.toolbar.DisplayActions.MenuClicked
+import org.mozilla.fenix.components.toolbar.DisplayActions.PopPlayPipClicked
 import org.mozilla.fenix.components.toolbar.DisplayActions.NavigateBackClicked
 import org.mozilla.fenix.components.toolbar.DisplayActions.NavigateBackLongClicked
 import org.mozilla.fenix.components.toolbar.DisplayActions.NavigateForwardClicked
@@ -187,6 +188,8 @@ internal sealed class DisplayActions(override val source: Source) : BrowserToolb
     data class HomepageClicked(override val source: Source) : DisplayActions(source)
 
     data class SummarizeClicked(override val source: Source) : DisplayActions(source)
+
+    data class PopPlayPipClicked(override val source: Source) : DisplayActions(source)
 
     data class ShortcutLongClicked(override val source: Source) : DisplayActions(source)
 
@@ -349,6 +352,7 @@ class BrowserToolbarMiddleware(
                 observePermissionHighlightsUpdates(store)
                 observeIPProtectionUpdates(store)
                 observeTabReloadCoverUpdates(store)
+                observeMediaPipUpdates(store)
             }
 
             is StartPageActions.SiteInfoClicked -> {
@@ -733,6 +737,11 @@ class BrowserToolbarMiddleware(
                 next(action)
             }
 
+            is PopPlayPipClicked -> {
+                app.zeno.browser.ZenoMediaPip.enterPictureInPicture(uiContext)
+                next(action)
+            }
+
             is EditShortcutClicked -> {
                 navController.nav(
                     R.id.browserFragment,
@@ -849,6 +858,9 @@ class BrowserToolbarMiddleware(
         val shareShortcutEnabled = simpleShortcut == ShortcutType.SHARE
 
         return listOf(
+                ToolbarActionConfig(ToolbarAction.PopPlayPip) {
+                    app.zeno.browser.ZenoMediaPip.isVideoSupported(browserStore.state.selectedTab)
+                },
                 ToolbarActionConfig(ToolbarAction.ReaderMode) {
                     browserScreenStore.state.readerModeStatus.isAvailable
                 },
@@ -1130,6 +1142,15 @@ class BrowserToolbarMiddleware(
         )
     }
 
+    private fun observeMediaPipUpdates(store: Store<BrowserToolbarState, BrowserToolbarAction>) {
+        browserStore.observeWhileActive {
+            distinctUntilChangedBy { it.selectedTab?.mediaSessionState to it.selectedTab?.content?.url }
+                .collect {
+                    updateEndPageActions(store)
+                }
+        }
+    }
+
     private fun observePageSecurityUpdates(store: Store<BrowserToolbarState, BrowserToolbarAction>) {
         browserStore.observeWhileActive {
             distinctUntilChangedBy { it.selectedTab?.content?.securityInfo }
@@ -1265,6 +1286,7 @@ class BrowserToolbarMiddleware(
         Share,
         Homepage,
         Summarize,
+        PopPlayPip,
     }
 
     private data class ToolbarActionConfig(
@@ -1540,6 +1562,13 @@ class BrowserToolbarMiddleware(
                             Private -> DISABLED
                         },
                     onClick = SummarizeClicked(source),
+                )
+
+            ToolbarAction.PopPlayPip ->
+                ActionButtonRes(
+                    drawableResId = R.drawable.ic_zeno_pip_24,
+                    contentDescription = R.string.zeno_pip_pop_play,
+                    onClick = PopPlayPipClicked(source),
                 )
         }.run {
             when {

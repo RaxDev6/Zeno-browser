@@ -571,4 +571,18 @@
     <string name="zeno_app_icon_violet">Violet</string>
     <string name="zeno_app_icon_rose">Rose</string>
     <string name="zeno_app_icon_apply_failed">Could not update the app icon</string>
+
+    <!-- Picture-in-Picture, Profiles, and Interests -->
+    <string name="zeno_pip_pop_play">Pop-out video (Picture-in-Picture)</string>
+    <string name="zeno_pip_unavailable">Picture-in-Picture is not supported on this device</string>
+    <string name="zeno_interests_title">Interests &amp; feed</string>
+    <string name="zeno_interests_summary">Personalize news topics and interest notifications</string>
+    <string name="zeno_interests_notifications_title">Interest digest notifications</string>
+    <string name="zeno_interests_notifications_summary">Receive periodic personalized topic updates based on your interests</string>
+    <string name="zeno_interests_add_hint">Add a custom topic (e.g. Kotlin, Space, Design)</string>
+    <string name="zeno_profiles_title">Browser profiles</string>
+    <string name="zeno_profiles_summary">Separate cookies, sessions and tabs per profile</string>
+    <string name="zeno_profiles_active">Active: %1$s</string>
+    <string name="zeno_profiles_new">Create profile</string>
+    <string name="zeno_profiles_switch">Switched to %1$s profile</string>
 </resources>

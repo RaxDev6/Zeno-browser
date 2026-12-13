@@ -702,4 +702,10 @@
 
     <!-- Search Engine Selector -->
     <string name="pref_key_zeno_show_search_engine_selector" translatable="false">pref_key_zeno_show_search_engine_selector</string>
+
+    <!-- Zeno Profiles & Interests -->
+    <string name="pref_key_zeno_interests" translatable="false">pref_key_zeno_interests</string>
+    <string name="pref_key_zeno_interests_notifications" translatable="false">pref_key_zeno_interests_notifications</string>
+    <string name="pref_key_zeno_profiles" translatable="false">pref_key_zeno_profiles</string>
+    <string name="pref_key_zeno_active_profile" translatable="false">pref_key_zeno_active_profile</string>
 </resources>

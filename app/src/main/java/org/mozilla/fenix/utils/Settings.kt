@@ -3645,4 +3645,32 @@ class Settings(
                 powerSavingModeAutoPreference = false
             }
         }
+
+    /** JSON array of selected interest topics. */
+    var zenoInterestsJson by
+        stringPreference(
+            key = appContext.getPreferenceKey(R.string.pref_key_zeno_interests),
+            default = "[]",
+        )
+
+    /** Whether personalized interest digest notifications are enabled. */
+    var zenoInterestsNotifications by
+        booleanPreference(
+            key = appContext.getPreferenceKey(R.string.pref_key_zeno_interests_notifications),
+            default = false,
+        )
+
+    /** Active browser profile ID (used to isolate GeckoView contextId and tabs). */
+    var zenoActiveProfileId by
+        stringPreference(
+            key = appContext.getPreferenceKey(R.string.pref_key_zeno_active_profile),
+            default = "default",
+        )
+
+    /** JSON array of configured Zeno browser profiles. */
+    var zenoProfilesJson by
+        stringPreference(
+            key = appContext.getPreferenceKey(R.string.pref_key_zeno_profiles),
+            default = "",
+        )
 }

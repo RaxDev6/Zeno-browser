@@ -64,6 +64,10 @@ abstract class ThemeManager {
     fun applyStatusBarTheme(activity: Activity) = applyStatusBarTheme(activity.window, activity)
 
     private fun applyStatusBarTheme(window: Window, context: Context) {
+        // ZENO-HOOK: never repaint system bar background bitmaps during landscape fullscreen.
+        if (app.zeno.browser.SidebarFullScreen.isLandscapeFullScreenActive(context as? Activity)) {
+            return
+        }
         // ZENO-HOOK: the frame's colors win over the theme's while the Sidebar shows.
         frameColors?.let { (top, bottom) ->
             window.setSystemBarsBackground(statusBarColor = top, navigationBarColor = bottom, horizontalInsetsColor = top)

@@ -105,6 +105,9 @@ class SettingsFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFragment 
     }
     private val snackbarBinding = ViewBoundFeatureWrapper<SnackbarBinding>()
 
+    private val requestNotificationPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { _ -> }
+
     private val requestLocalNetworkPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { isGranted ->
             localNetworkPermissionRequestAttempted = true
@@ -392,6 +395,27 @@ class SettingsFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFragment 
                 // General preferences
                 resources.getString(R.string.pref_key_search_settings) -> {
                     SettingsFragmentDirections.actionSettingsFragmentToSearchEngineFragment()
+                }
+
+                resources.getString(R.string.pref_key_zeno_profiles) -> {
+                    app.zeno.browser.settings.ZenoSettingsDialogs.showProfilesDialog(
+                        context = requireContext(),
+                        onUpdated = { setupZenoPreferences() },
+                    )
+                    null
+                }
+
+                resources.getString(R.string.pref_key_zeno_interests) -> {
+                    app.zeno.browser.settings.ZenoSettingsDialogs.showInterestsDialog(
+                        context = requireContext(),
+                        onRequestNotificationPermission = {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                requestNotificationPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                            }
+                        },
+                        onUpdated = { setupZenoPreferences() },
+                    )
+                    null
                 }
 
                 resources.getString(R.string.pref_key_tabs) -> {
@@ -682,6 +706,23 @@ class SettingsFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFragment 
         setupEmailMaskPreference(settings, requireComponents)
         setupAutofillPreferences(settings)
         setupNightModePreference(settings)
+        setupZenoPreferences()
+    }
+
+    private fun setupZenoPreferences() {
+        val ctx = context ?: return
+        findPreference<Preference>(getPreferenceKey(R.string.pref_key_zeno_profiles))?.summary =
+            getString(
+                R.string.zeno_profiles_active,
+                "${app.zeno.browser.ZenoProfiles.activeProfile(ctx).emoji} ${app.zeno.browser.ZenoProfiles.activeProfile(ctx).name}",
+            )
+        val topics = app.zeno.browser.ZenoInterests.getTopics(ctx)
+        findPreference<Preference>(getPreferenceKey(R.string.pref_key_zeno_interests))?.summary =
+            if (topics.isEmpty()) {
+                getString(R.string.zeno_interests_summary)
+            } else {
+                topics.take(4).joinToString(", ")
+            }
     }
 
     private fun setupNightModePreference(settings: Settings) {

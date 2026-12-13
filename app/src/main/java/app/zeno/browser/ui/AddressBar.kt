@@ -132,6 +132,14 @@ internal fun AddressBar(
         Column(modifier = Modifier.fillMaxWidth()) {
             Row(modifier = Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
                 AddressPill(address, onIntent, Modifier.weight(1f))
+                if (address.canPopPlayPip && !address.isHome) {
+                    BarButton(
+                        iconRes = R.drawable.ic_zeno_pip_24,
+                        label = stringResource(R.string.zeno_pip_pop_play),
+                        enabled = true,
+                        testTag = "zeno.address.pip",
+                    ) { onIntent(SidebarIntent.PopPlayPip) }
+                }
                 // Fenix's own menu: in the Sidebar layout its toolbar (and its ⋮) is hidden.
                 BarButton(iconsR.drawable.mozac_ic_ellipsis_vertical_24, stringResource(R.string.zeno_address_menu), true, SidebarTestTag.ADDRESS_MENU) {
                     onIntent(SidebarIntent.OpenMenu)

@@ -344,6 +344,7 @@ data class SidebarAddress(
     val canGoForward: Boolean,
     val isHome: Boolean,
     val pin: AddressPin? = null,
+    val canPopPlayPip: Boolean = false,
 )
 
 /**
@@ -398,6 +399,7 @@ fun sidebarAddress(
         canGoBack = tab.content.canGoBack,
         canGoForward = tab.content.canGoForward,
         isHome = false,
+        canPopPlayPip = ZenoMediaPip.isVideoSupported(tab),
     )
 }
 
@@ -961,6 +963,9 @@ sealed interface SidebarIntent {
     /** Long-press on back: the tab's history. */
     data object ShowTabHistory : SidebarIntent
 
+    /** Address bar Pop-Play PiP button for video sites. */
+    data object PopPlayPip : SidebarIntent
+
     /** Open the Search Pop-up: for the current tab, or (from New Tab) for a new one. */
     data class OpenSearch(val newTab: Boolean) : SidebarIntent
 
@@ -1142,6 +1147,7 @@ class SidebarIntentHandler(
     private val mediaPlayPause: (tabId: String) -> Unit = {},
     private val mediaNext: (tabId: String) -> Unit = {},
     private val mediaPrevious: (tabId: String) -> Unit = {},
+    private val popPlayPip: () -> Unit = {},
     private val setAnimateModeChanges: (Boolean) -> Unit = {},
     private val setInactiveExpanded: (Boolean) -> Unit = {},
     private val closeTabs: (tabIds: List<String>) -> Unit = {},
@@ -1205,6 +1211,7 @@ class SidebarIntentHandler(
                 dismissIfRevealed(state)
             }
             SidebarIntent.Share -> sharePage()
+            SidebarIntent.PopPlayPip -> popPlayPip()
             is SidebarIntent.CloseTab -> {
                 val wasLastTab = state.tabs.singleOrNull()?.id == intent.tabId
                 closeTab(intent.tabId)
