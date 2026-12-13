@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+   - License, v. 2.0. If a copy of the MPL was not distributed with this
+   - file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Minimalist outline house silhouette matching a clean, rounded-stroke aesthetic. -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:pathData="M3.75,10.25L12,3.5L20.25,10.25V19.25C20.25,19.94 19.69,20.5 19,20.5H5C4.31,20.5 3.75,19.94 3.75,19.25V10.25Z"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="1.9" />
+    <path
+        android:fillColor="@android:color/transparent"
+        android:pathData="M9.75,20.5V13.75C9.75,13.34 10.09,13 10.5,13H13.5C13.91,13 14.25,13.34 14.25,13.75V20.5"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="1.9" />
+</vector>

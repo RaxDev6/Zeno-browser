@@ -1,0 +1,574 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+   - License, v. 2.0. If a copy of the MPL was not distributed with this
+   - file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
+<!-- Zeno's own strings. Kept out of upstream strings.xml to avoid rebase conflicts. -->
+<resources>
+    <!-- Arrange Mode (Collapsed Mode): the Main Menu entry that starts it, its two buttons, and its grab bars for TalkBack. -->
+    <string name="zeno_arrange_sidebar">Arrange sidebar</string>
+    <string name="zeno_arrange_done">Done</string>
+    <string name="zeno_arrange_reset">Reset to automatic sizes</string>
+    <string name="zeno_resize_essentials">Resize Essentials</string>
+    <string name="zeno_resize_pinned">Resize pinned tabs</string>
+    <string name="zeno_section_show_more">Show more</string>
+    <string name="zeno_section_show_less">Show less</string>
+    <!-- Synced Tabs, in the Sidebar or the Main Menu: opens the tabs open on the user's other devices. -->
+    <string name="zeno_synced_tabs">Synced tabs</string>
+    <!-- The Address Bar's Share button, and the share sheet's title: shares the current page. -->
+    <string name="zeno_share_page">Share page</string>
+    <!-- Sidebar Controls: opens a new tab in the current Browsing Mode. -->
+    <string name="zeno_new_tab">New tab</string>
+    <!-- TalkBack actions on the Sidebar Address Bar, for its sideways swipes. -->
+    <string name="zeno_next_tab">Next tab</string>
+    <string name="zeno_previous_tab">Previous tab</string>
+    <!-- Settings: swipes on the Sidebar Address Bar. -->
+    <string name="zeno_group_gestures">Gestures</string>
+    <!-- Zeno Settings, 1.1: picture pickers, segmented buttons and switches. -->
+    <string name="zeno_mode_persistent_caption">Always open, with titles</string>
+    <string name="zeno_mode_collapsed_caption">Icons only</string>
+    <string name="zeno_mode_autohide_caption">Opens when you need it</string>
+    <string name="zeno_group_place">Position and size</string>
+    <string name="zeno_settings_side">Sidebar side</string>
+    <string name="zeno_button_synced_tabs">Synced tabs</string>
+    <string name="zeno_button_change_mode">Change mode</string>
+    <string name="zeno_button_move_address">Move address bar</string>
+    <string name="zeno_button_in_menu">In the main menu</string>
+    <string name="zeno_group_tab_list">Tab list</string>
+    <!-- Tab List Direction: the Tab List grows down from the top, or up from the bottom by the address bar. -->
+    <string name="zeno_settings_tab_list_direction">Tab list direction</string>
+    <string name="zeno_settings_spaces_shown">Spaces shown as</string>
+    <string name="zeno_settings_spaces_shown_summary">The Header shows the current Space\'s name above its pinned tabs; swipe it to change Space.</string>
+    <string name="zeno_spaces_header">Header</string>
+    <string name="zeno_spaces_icon_row">Icon row</string>
+    <string name="zeno_previous_space">Previous Space</string>
+    <string name="zeno_next_space">Next Space</string>
+    <string name="zeno_tab_list_top_down">Top</string>
+    <string name="zeno_tab_list_bottom_up">Bottom</string>
+    <string name="zeno_tab_list_bottom_up_summary">Newest tabs by the address bar, at the bottom</string>
+    <string name="zeno_settings_new_tab_position">New tab position</string>
+    <string name="zeno_settings_close_every">Close button on every tab</string>
+    <string name="zeno_settings_close_every_off">Only on the selected tab</string>
+    <string name="zeno_layout_top_caption">Address bar in the browser toolbar</string>
+    <string name="zeno_layout_sidebar_caption">Address bar at the bottom of the sidebar</string>
+    <string name="zeno_animations_full_summary">All animations play</string>
+    <string name="zeno_animations_reduced_summary">Fades only, nothing moves</string>
+    <string name="zeno_animations_off_summary">Nothing animates</string>
+    <!-- Settings, Look and feel: the Sidebar's colours. -->
+    <string name="zeno_group_theme">Theme</string>
+    <!-- Settings, Look and feel: Full screen hides Android's system bars. -->
+    <string name="zeno_group_screen">Full screen</string>
+    <string name="zeno_settings_full_screen">Hide system bars</string>
+    <string name="zeno_full_screen_off">Off</string>
+    <string name="zeno_full_screen_status">Status bar</string>
+    <string name="zeno_full_screen_both">Both</string>
+    <string name="zeno_full_screen_status_summary">Swipe down from the top to see the status bar for a moment</string>
+    <string name="zeno_full_screen_both_summary">Swipe in from the top or bottom edge to see the bars for a moment</string>
+    <string name="zeno_settings_space_themes">Space themes</string>
+    <string name="zeno_settings_space_themes_summary">Tint the sidebar with each Space\'s colour</string>
+    <string name="zeno_settings_address_swipe_new_tab">Swipe up for a new tab</string>
+    <string name="zeno_settings_address_swipe_tabs">Swipe sideways to switch tabs</string>
+    <string name="zeno_settings_toolbar_tab_buttons">Tab counter and New tab in the toolbar</string>
+    <string name="zeno_settings_toolbar_tab_buttons_summary">Show the tab counter and New tab button in the toolbar as well as the Sidebar</string>
+    <!-- Browsing Mode Switch in Sidebar Controls. -->
+    <string name="zeno_switch_to_private">Private browsing</string>
+    <string name="zeno_switch_to_normal">Leave private browsing</string>
+    <!-- Tab Close Button and accessibility action on a Sidebar tab. -->
+    <string name="zeno_close_tab">Close tab</string>
+    <!-- Tab Context Menu and accessibility action: duplicates the tab, history included. -->
+    <string name="zeno_duplicate_tab">Duplicate tab</string>
+    <!-- Accessibility actions: the non-gesture alternative to a Tab Drag. -->
+    <string name="zeno_move_up">Move up</string>
+    <string name="zeno_move_down">Move down</string>
+    <string name="zeno_move_earlier">Move earlier</string>
+    <string name="zeno_move_later">Move later</string>
+    <string name="zeno_move_handle_up">Move handle up</string>
+    <string name="zeno_move_handle_down">Move handle down</string>
+    <string name="zeno_pin_to_this_space">Pin to this space</string>
+    <!-- Audio indicator on a Sidebar tab. -->
+    <!-- Inactive Tabs Section. %d is the number of inactive tabs. -->
+    <string name="zeno_inactive_header">Inactive (%d)</string>
+    <string name="zeno_inactive_close_all">Close all inactive</string>
+    <string name="zeno_expanded">Expanded</string>
+    <string name="zeno_collapsed">Collapsed</string>
+    <string name="zeno_inactive_show">Show %d inactive tabs</string>
+    <!-- Settings: show or hide the Inactive Tabs Section in the Sidebar. -->
+    <string name="zeno_settings_inactive">Show inactive tabs</string>
+    <string name="zeno_settings_inactive_summary">Tabs you haven\'t used in a while, at the end of the list</string>
+    <string name="zeno_mute_tab">Mute tab</string>
+    <string name="zeno_unmute_tab">Unmute tab</string>
+    <string name="zeno_playing_audio">Playing audio</string>
+    <string name="zeno_muted">Muted</string>
+    <!-- The Sidebar media controls (ticket 31). The row names the track; these are the controls' spoken names. -->
+    <string name="zeno_media_play">Play %1$s</string>
+    <string name="zeno_media_pause">Pause %1$s</string>
+    <string name="zeno_media_previous">Previous track</string>
+    <string name="zeno_media_next">Next track</string>
+    <!-- Tab Context Menu: pins the tab's URL to the Essentials Section. -->
+    <string name="zeno_pin_essential">Pin to Essentials</string>
+    <!-- Why pinning is unavailable. %d is the Essentials Cap (12). -->
+    <string name="zeno_essentials_full">Essentials are full (%d max). Unpin one first.</string>
+    <string name="zeno_essentials_private">Private tabs can\'t be pinned to Essentials</string>
+    <string name="zeno_essentials_already">Already in Essentials</string>
+    <!-- Essential menu. -->
+    <string name="zeno_unpin_essential">Unpin</string>
+    <string name="zeno_reset_essential">Reset to pinned URL</string>
+    <!-- Accessibility state of a Ghost Essential (no open tab). -->
+    <string name="zeno_essential_not_open">Not open</string>
+    <!-- Accessibility label for the Essentials Section. -->
+    <string name="zeno_essentials">Essentials</string>
+    <string name="zeno_group_pinned">Pinned tabs</string>
+    <string name="zeno_settings_essential_tap">Essential tap</string>
+    <string name="zeno_settings_pinned_tap">Pinned Tab tap</string>
+    <string name="zeno_tap_reopen">Reopen the pinned page</string>
+    <string name="zeno_tap_resume">Resume where it was</string>
+    <!-- Empty Essentials drop zone shown while a tab is dragged. -->
+    <string name="zeno_essentials_drop_here">Drop here to pin</string>
+    <!-- Toggle: switches the Sidebar to Persistent Mode (full width, with titles). -->
+    <string name="zeno_expand_sidebar">Expand sidebar</string>
+    <!-- Toggle: switches the Sidebar to Collapsed Mode (narrow strip of favicons). -->
+    <string name="zeno_collapse_sidebar">Collapse sidebar</string>
+    <!-- Toggle: switches the Sidebar to Auto-Hide Mode (hidden until revealed), "Compact mode" as Zen calls it. -->
+    <string name="zeno_autohide_sidebar">Compact mode</string>
+    <!-- Accessibility label for the Scrim behind a revealed Sidebar; tapping it closes the Sidebar. -->
+    <string name="zeno_close_sidebar">Close sidebar</string>
+    <!-- The title at the top of the Sidebar in private browsing. -->
+    <string name="zeno_private_title">Private browsing</string>
+    <!-- Sidebar Flap: the edge handle that opens the Auto-Hide Sidebar. -->
+    <string name="zeno_open_sidebar">Open sidebar</string>
+    <string name="zeno_settings_flap">Handle</string>
+    <string name="zeno_settings_flap_summary">A tab on the screen edge. Tap or pull it to open the sidebar, or hold it to move it.</string>
+    <!-- Settings: title of the Sidebar section in Customize. -->
+    <string name="zeno_settings_sidebar">Sidebar</string>
+    <!-- Settings: picks the Sidebar Mode. -->
+    <string name="zeno_settings_sidebar_mode">Sidebar mode</string>
+    <!-- Sidebar Mode names, as Zen desktop names them: Persistent Mode is Expanded, Auto-Hide Mode is Compact. -->
+    <string name="zeno_mode_persistent">Expanded</string>
+    <string name="zeno_mode_collapsed">Collapsed</string>
+    <string name="zeno_mode_autohide">Compact</string>
+    <!-- Settings: Swipe Zone switch. -->
+    <string name="zeno_settings_swipe_zone">Edge swipe</string>
+    <string name="zeno_settings_swipe_zone_summary">Swipe in from the edge to open the sidebar. The middle of that edge no longer goes back.</string>
+    <!-- Spaces: the Space every existing tab joins on first run. -->
+    <string name="zeno_space_home">Home</string>
+    <!-- Spaces: the + button in the Space icon row, and the title of the New Space dialog. -->
+    <string name="zeno_new_space">New space</string>
+    <!-- Spaces: confirm button of the New Space dialog. -->
+    <string name="zeno_space_create">Create</string>
+    <!-- Spaces: name field and icon picker labels. -->
+    <string name="zeno_space_name">Name</string>
+    <string name="zeno_space_icon">Icon</string>
+    <!-- The icon picker's two sets: emoji, and Zen Browser's own icons. -->
+    <string name="zeno_icons_emoji">Emoji</string>
+    <string name="zeno_icons_zen">Zen icons</string>
+    <!-- Spaces: accessibility state of the current Space's icon. -->
+    <string name="zeno_space_current">Current space</string>
+    <string name="zeno_cancel">Cancel</string>
+    <!-- Spaces: a Space's long-press menu and the Edit Space dialog. -->
+    <string name="zeno_space_edit">Edit space</string>
+    <string name="zeno_space_save">Save</string>
+    <!-- Tab Context Menu: expands into the other Spaces the tab can move to. -->
+    <string name="zeno_move_to_space">Move to space</string>
+    <!-- Collapsed Mode: the button opening the list of Spaces. -->
+    <string name="zeno_spaces">Spaces</string>
+    <!-- Pinned Tabs: Tab Context Menu entry, refusals, and accessibility state. -->
+    <string name="zeno_pin_space">Pin to space</string>
+    <string name="zeno_space_pin_private">Private tabs can\'t be pinned</string>
+    <string name="zeno_space_pin_already">Already pinned in this space</string>
+    <string name="zeno_pinned_tab">Pinned</string>
+    <!-- Empty pinned block shown while a tab is dragged. -->
+    <!-- During a tab drag: the target that pins the tab to the current Space. %1$s is the Space's name. -->
+    <string name="zeno_pin_to_space">Pin to %1$s</string>
+    <string name="zeno_pin">Pin</string>
+    <!-- During a drag of an Essential or Pinned Tab: the Tab List becomes the Unpin target. -->
+    <string name="zeno_unpin">Unpin</string>
+    <!-- Unload: close a pin's tab to free memory, keeping the pin (it reopens where it was). -->
+    <string name="zeno_unload">Unload</string>
+    <!-- A Space's menu: Unload every Pinned Tab in it. -->
+    <string name="zeno_unload_all">Unload space</string>
+    <string name="zeno_close_unpinned">Close unpinned tabs</string>
+    <string name="zeno_fold_pinned">Fold pinned tabs</string>
+    <string name="zeno_unfold_pinned">Unfold pinned tabs</string>
+    <plurals name="zeno_pinned_count">
+        <item quantity="one">1 pinned</item>
+        <item quantity="other">%d pinned</item>
+    </plurals>
+    <plurals name="zeno_closed_tabs">
+        <item quantity="one">Closed 1 tab</item>
+        <item quantity="other">Closed %d tabs</item>
+    </plurals>
+    <!-- Rename an Essential or Pinned Tab; an empty name goes back to the page title. -->
+    <string name="zeno_rename">Rename</string>
+    <string name="zeno_rename_hint">Leave empty to use the page title</string>
+    <!-- Folders in a Space's pinned block. -->
+    <string name="zeno_new_folder">New folder</string>
+    <string name="zeno_folder_edit">Edit folder</string>
+    <string name="zeno_folder_delete">Delete folder</string>
+    <string name="zeno_folder_expanded">Expanded</string>
+    <string name="zeno_folder_collapsed">Collapsed</string>
+    <string name="zeno_move_to_folder">Move to folder</string>
+    <string name="zeno_out_of_folder">Out of folder</string>
+    <!-- Deleting a Folder: %1$s is its name; %2$d how many Pinned Tabs it holds. -->
+    <string name="zeno_folder_delete_confirm">Delete %1$s?</string>
+    <string name="zeno_folder_delete_body">What should happen to its %1$d pinned tabs?</string>
+    <string name="zeno_folder_keep_pins">Keep them pinned</string>
+    <string name="zeno_folder_remove_pins">Remove them</string>
+    <!-- Deleting a Space with Pinned Tabs: %1$s is its name; %2$d the number of pins. -->
+    <string name="zeno_space_delete_confirm">Delete %1$s?</string>
+    <string name="zeno_space_delete_confirm_body">Its tabs close and its %1$d pinned tabs are removed.</string>
+    <string name="zeno_space_delete">Delete space</string>
+    <string name="zeno_space_colour">Colour</string>
+    <!-- Spaces: snackbar after deleting a Space; %1$s is its name. -->
+    <string name="zeno_space_deleted">Deleted %1$s</string>
+    <!-- Spaces: accent colour names, for accessibility. -->
+    <string name="zeno_accent_ember">Ember</string>
+    <string name="zeno_accent_rose">Rose</string>
+    <string name="zeno_accent_violet">Violet</string>
+    <string name="zeno_accent_blue">Blue</string>
+    <string name="zeno_accent_teal">Teal</string>
+    <string name="zeno_accent_green">Green</string>
+    <string name="zeno_accent_amber">Amber</string>
+    <string name="zeno_accent_slate">Slate</string>
+    <!-- Zen Sync: the settings section (Settings > Sync) and its entry in Customize > Sidebar. -->
+    <string name="zeno_zen_sync">Zen Sync</string>
+    <string name="zeno_zen_desktop">On Zen desktop</string>
+    <string name="zeno_zen_checking">Checking your account…</string>
+    <string name="zeno_zen_signed_out">Sign in to Zeno Sync first</string>
+    <string name="zeno_zen_nothing_from_desktop">Zen hasn\'t synced Spaces from desktop yet. In Zen, turn on syncing Spaces.</string>
+    <!-- %1$d Spaces, %2$d pinned tabs, %3$d Essentials on desktop. -->
+    <string name="zeno_zen_desktop_has">%1$d spaces, %2$d pinned tabs, %3$d Essentials</string>
+    <string name="zeno_zen_error_keys">Your account has no Sync keys yet. Sync once from Zeno or Zen first.</string>
+    <string name="zeno_zen_error_network">Couldn\'t reach Zeno Sync. Check your connection.</string>
+    <string name="zeno_zen_error_sign_in">Zeno Sync needs you to sign in again</string>
+    <string name="zeno_zen_error_other">Something went wrong reading your Zen data</string>
+    <string name="zeno_zen_sync_summary">Sync spaces, pinned tabs, folders and Essentials with Zen Browser</string>
+    <string name="zeno_zen_from_tablet">From this tablet</string>
+    <!-- First Sync: the choice made the first time Zen Sync is turned on. -->
+    <string name="zeno_zen_first_title">First sync with Zen</string>
+    <string name="zeno_zen_first_keep">Keep separate: get Zen\'s spaces and keep this tablet\'s apart</string>
+    <string name="zeno_zen_first_replace">Replace: use Zen\'s spaces and Essentials instead of this tablet\'s</string>
+    <string name="zeno_zen_first_merge">Merge: combine both and add this tablet\'s spaces to Zen. You\'ll confirm first.</string>
+    <string name="zeno_zen_first_start">Start</string>
+    <string name="zeno_zen_first_sync_running">Syncing with Zen…</string>
+    <string name="zeno_zen_first_sync_done">Synced with Zen</string>
+    <string name="zeno_zen_sync_now">Sync now</string>
+    <!-- %1$s is a relative time, e.g. "5 minutes ago". -->
+    <string name="zeno_zen_last_synced">Last synced %1$s</string>
+    <string name="zeno_zen_not_synced_yet">Not synced yet</string>
+    <!-- Accessibility label of the dot on the Space row when Zen Sync failed. -->
+    <string name="zeno_zen_problem">Zen Sync problem; see Settings, Sync</string>
+    <!-- Merge both: the summary confirmed before anything is uploaded. %1$d spaces, %2$d pinned tabs, %3$d Essentials. -->
+    <string name="zeno_zen_merge_title">Add to Zen?</string>
+    <string name="zeno_zen_merge_adds">This adds %1$d spaces, %2$d pinned tabs and %3$d Essentials from this tablet to Zen.</string>
+    <string name="zeno_zen_merge_matches">These tablet spaces join the Zen spaces with the same name:</string>
+    <string name="zeno_zen_merge_confirm">Merge</string>
+    <string name="zeno_zen_merge_cancelled">Merge cancelled; nothing was changed</string>
+    <!-- What Zen Sync carries; each switch stops its part in both directions. -->
+    <string name="zeno_zen_what_spaces">Spaces, pinned tabs and folders</string>
+    <string name="zeno_zen_what_essentials">Essentials</string>
+    <string name="zeno_zen_what_colours">Share space colours with Zen</string>
+    <!-- Local Space: the Edit Space option shown while Zen Sync is on. -->
+    <string name="zeno_space_local">Don\'t sync this space</string>
+    <string name="zeno_space_local_summary">Keep it on this tablet only. A copy already on Zen stays there.</string>
+    <!-- Added to delete confirmations while Zen Sync is on. -->
+    <string name="zeno_zen_delete_reaches">Also removes it from your other devices.</string>
+    <string name="zeno_zen_error_newer">Zen uses a newer sync format. Zeno is showing your desktop data but won\'t change it until it\'s updated.</string>
+    <!-- The Sidebar Address Bar. -->
+    <string name="zeno_address">Address</string>
+    <string name="zeno_address_placeholder">Search or enter address</string>
+    <string name="zeno_address_secure">Secure connection</string>
+    <string name="zeno_address_insecure">Connection not secure</string>
+    <string name="zeno_address_back">Back</string>
+    <string name="zeno_address_history">Show tab history</string>
+    <string name="zeno_address_forward">Forward</string>
+    <string name="zeno_address_reload">Reload</string>
+    <string name="zeno_address_stop">Stop loading</string>
+    <string name="zeno_address_unavailable">Unavailable</string>
+    <!-- Search Pop-up: the row that opens Fenix's home page instead (new tabs). -->
+    <string name="zeno_search_open_home">Open home page</string>
+    <!-- Search Pop-up: the row that navigates directly to address-like text (ticket 53). -->
+    <string name="zeno_search_go_to">Go to %1$s</string>
+    <!-- Settings: what New Tab opens. -->
+    <string name="zeno_settings_new_tab">New tab opens</string>
+    <string name="zeno_settings_sleep_timer">Sleep after</string>
+    <string name="zeno_sleep_off">Never</string>
+    <string name="zeno_sleep_15m">15 minutes</string>
+    <string name="zeno_sleep_30m">30 minutes</string>
+    <string name="zeno_sleep_1h">1 hour</string>
+    <string name="zeno_sleep_6h">6 hours</string>
+    <string name="zeno_new_tab_search">Search</string>
+    <string name="zeno_new_tab_home">Home page</string>
+    <string name="zeno_new_tab_blank">Blank page</string>
+    <!-- Zeno Settings: its entry in Settings and the screen's title. -->
+    <string name="zeno_settings_title">Zeno</string>
+    <string name="zeno_settings_entry_summary">Sidebar, tabs, Essentials and Zen Sync</string>
+    <string name="zeno_settings_narrow">The sidebar is off on this screen. Turn on \"Use the sidebar on phones\" under Sidebar.</string>
+    <!-- First-run tour (ticket 34): three steps, replayed from Zeno Settings. -->
+    <string name="zeno_tour_label">Zeno</string>
+    <string name="zeno_tour_skip">Skip</string>
+    <string name="zeno_tour_back">Back</string>
+    <string name="zeno_tour_next">Next</string>
+    <string name="zeno_tour_start">Start browsing</string>
+    <string name="zeno_tour_replay">Replay the tour</string>
+    <string name="zeno_tour_replay_summary">Spaces, Essentials and the sidebar modes</string>
+    <string name="zeno_tour_spaces_title">Spaces keep tabs apart</string>
+    <string name="zeno_tour_spaces_body">Give work, study and everything else their own Space. Each Space keeps its own tabs and pinned sites, so switching doesn\'t mix them up.</string>
+    <string name="zeno_tour_spaces_body_phone">Give work, study and everything else their own Space. Each Space keeps its own tabs and pinned sites; switch between them from the sidebar.</string>
+    <string name="zeno_tour_essentials_title">Essentials are always there</string>
+    <string name="zeno_tour_essentials_body">Pin the sites you open all day. They sit above every Space\'s tabs, one tap away.</string>
+    <string name="zeno_tour_essentials_body_phone">Pin the sites you open all day. They sit above the tab list, one tap away.</string>
+    <string name="zeno_tour_modes_title">A sidebar that fits your screen</string>
+    <string name="zeno_tour_modes_body">Expanded keeps the sidebar out with titles, Collapsed shows icons only, and Compact opens it when you need it. Choose the mode in Zeno Settings.</string>
+    <string name="zeno_tour_modes_body_phone">On a phone, the sidebar can be Collapsed (icons only) or Compact (opens when you need it). Turn it on in Zeno Settings.</string>
+    <!-- Updates & notes (tickets 36 and 37): the update check and the in-app changelog, one sheet. -->
+    <string name="zeno_updates_label">Zeno</string>
+    <string name="zeno_updates_title">Updates &amp; notes</string>
+    <string name="zeno_updates_on_version">You\'re on %1$s</string>
+    <string name="zeno_updates_new_version">Zeno %1$s is out</string>
+    <string name="zeno_updates_notes_title">What\'s new in %1$s</string>
+    <string name="zeno_updates_notes_missing">The notes for this version aren\'t available.</string>
+    <string name="zeno_updates_checking">Checking for updates…</string>
+    <string name="zeno_updates_up_to_date">You\'re up to date.</string>
+    <string name="zeno_updates_failed">Couldn\'t check for updates.</string>
+    <string name="zeno_updates_check">Check for updates</string>
+    <string name="zeno_updates_get">Get the update</string>
+    <string name="zeno_updates_release_page">Release page</string>
+    <string name="zeno_updates_open_failed">Couldn\'t open the link.</string>
+    <string name="zeno_updates_dismiss">Got it</string>
+    <string name="zeno_updates">Updates &amp; notes</string>
+    <string name="zeno_updates_summary">Check for updates and read the notes</string>
+    <string name="zeno_updates_available_summary">Version %1$s is out</string>
+    <!-- Settings > Sync: the link to Zen Sync, which lives in Zeno Settings. -->
+    <string name="zeno_zen_sync_link_summary">Set up in Zeno Settings</string>
+    <!-- Address Bar Layout: the setting, its choices, and the layout button in the Sidebar. -->
+    <string name="zeno_settings_layout">Layout</string>
+    <string name="zeno_layout_top">Sidebar and toolbar</string>
+    <string name="zeno_layout_sidebar">Only sidebar</string>
+    <string name="zeno_layout_to_top">Move address bar to the toolbar</string>
+    <string name="zeno_layout_to_sidebar">Move address bar to the sidebar</string>
+    <!-- The Sidebar Address Bar's menu button and site-info tap target. -->
+    <string name="zeno_address_menu">Menu</string>
+    <string name="zeno_address_site_info">Site information</string>
+    <!-- Zeno Settings: the New tabs section. -->
+    <!-- Search Pop-up: the clear button, and the chip offering a link from the clipboard. -->
+    <string name="zeno_search_clear">Clear</string>
+    <string name="zeno_search_clipboard">Link you copied</string>
+    <string name="zeno_search_paste">Paste</string>
+    <string name="zeno_search_go">Go</string>
+    <!-- Zeno Settings: the Search Pop-up section and its dismiss rules. -->
+    <string name="zeno_settings_popup">Search pop-up</string>
+    <string name="zeno_settings_popup_keyboard">Close when the keyboard hides</string>
+    <string name="zeno_settings_popup_keyboard_summary">Only if you haven\'t typed anything</string>
+    <string name="zeno_settings_popup_outside">Close when you tap outside it</string>
+    <!-- Read out for a Sleeping tab, Essential or Pinned Tab (Unloaded; reloads when opened). -->
+    <string name="zeno_asleep">Sleeping</string>
+    <!-- Context menus: put every other tab of this kind to sleep (Unload Others). -->
+    <string name="zeno_unload_others">Unload others</string>
+    <!-- Zeno Settings, Sidebar section: its width in Persistent Mode. -->
+    <string name="zeno_width_compact">Narrow</string>
+    <string name="zeno_width_standard">Standard</string>
+    <string name="zeno_width_wide">Wide</string>
+    <!-- Zeno Settings: tab row density and close buttons. -->
+    <string name="zeno_tab_rows_comfortable">Comfortable</string>
+    <string name="zeno_tab_rows_compact">Compact</string>
+    <string name="zeno_settings_swipe_close">Swipe to close tabs</string>
+    <string name="zeno_settings_look">Look and feel</string>
+    <!-- Zeno Settings categories: the first screen. -->
+    <string name="zeno_category_sidebar_summary">Mode, side, width and buttons</string>
+    <string name="zeno_category_tabs">Tabs</string>
+    <string name="zeno_category_tabs_summary">Tab list, closing tabs and Essentials</string>
+    <string name="zeno_category_address">Address bar &amp; search</string>
+    <string name="zeno_category_address_summary">Layout, gestures and search pop-up</string>
+    <string name="zeno_category_look_summary">Accent colour, theme, animations and haptics</string>
+    <string name="zeno_category_zen_summary">Sync spaces, pinned tabs and Essentials with Zen on desktop</string>
+    <!-- Zeno Settings: each choice's heading and one-line explanation. -->
+    <string name="zeno_group_mode">Mode</string>
+    <!-- Zeno Settings, Sidebar: where each Optional Control lives, a button in the Sidebar or an entry in the Main Menu (Fenix's three-dots menu). -->
+    <string name="zeno_group_buttons">Buttons in the sidebar</string>
+    <string name="zeno_group_width">Width</string>
+    <string name="zeno_group_backup">Backup</string>
+    <string name="zeno_category_backup_summary">Export or import your spaces, Essentials and settings</string>
+    <string name="zeno_group_backup_about">A backup holds your spaces, pinned tabs, folders, Essentials and these settings. It lists the sites you pinned, so keep it private. Open tabs and your Zeno account aren\'t included.</string>
+    <string name="zeno_backup_export">Export to file</string>
+    <string name="zeno_backup_export_summary">Save a backup file</string>
+    <string name="zeno_backup_import">Import from file</string>
+    <string name="zeno_backup_import_summary">Replace your spaces, Essentials and settings with a backup</string>
+    <string name="zeno_backup_import_title">Replace with the backup?</string>
+    <string name="zeno_backup_import_message">This replaces your spaces, pinned tabs, folders, Essentials and Zeno settings. Open tabs stay. You can\'t undo this.</string>
+    <string name="zeno_backup_import_replace">Replace</string>
+    <string name="zeno_backup_exported">Backup saved</string>
+    <string name="zeno_backup_export_failed">Couldn\'t save the backup</string>
+    <string name="zeno_backup_imported">Backup restored</string>
+    <string name="zeno_backup_not_a_backup">That file isn\'t a Zeno backup</string>
+    <string name="zeno_backup_too_new">That backup is from a newer Zeno. Update Zeno, then try again.</string>
+    <string name="zeno_group_phone">Phones</string>
+    <string name="zeno_settings_phone_sidebar">Use the sidebar on phones</string>
+    <string name="zeno_settings_phone_sidebar_summary">Replaces the Tab Tray. It starts hidden behind a handle.</string>
+    <string name="zeno_group_opening">Opening the sidebar</string>
+    <string name="zeno_group_rows">Tab height</string>
+    <string name="zeno_group_closing">Closing tabs</string>
+    <string name="zeno_group_per_row">Essentials per row</string>
+    <string name="zeno_group_accent">Accent colour</string>
+    <string name="zeno_group_accent_about">Spaces with their own colour keep it.</string>
+    <string name="zeno_group_animations">Animations</string>
+    <string name="zeno_group_feel">Animations and haptics</string>
+    <string name="zeno_settings_haptics">Haptic feedback</string>
+    <string name="zeno_search_qr">Scan a QR code</string>
+    <string name="zeno_search_voice">Search by voice</string>
+    <string name="zeno_animations_full">Full</string>
+    <string name="zeno_settings_frame">Rounded corners</string>
+    <string name="zeno_settings_frame_summary">Round the page\'s corners beside the sidebar</string>
+    <!-- The frame's corner radius (ticket 29): the row's summary shows the value in dp. -->
+    <string name="zeno_settings_corner_radius">Corner radius</string>
+    <string name="zeno_settings_wallpapers">Transparent bars over wallpapers</string>
+    <string name="zeno_settings_wallpapers_summary">The bars let the wallpaper show through. Off keeps them solid.</string>
+    <string name="zeno_settings_hide_buttons">Hide the buttons while scrolling</string>
+    <string name="zeno_settings_hide_buttons_summary">The row under the address bar hides while the Tab List scrolls.</string>
+    <string name="zeno_animations_reduced">Reduced</string>
+    <string name="zeno_animations_off">Off</string>
+    <string name="zeno_settings_haptics_summary">A light buzz when you drag, drop or long-press</string>
+    <string name="zeno_essentials_auto">Automatic</string>
+    <string name="zeno_essentials_three">3</string>
+    <string name="zeno_essentials_four">4</string>
+    <string name="zeno_essentials_five">5</string>
+    <string name="zeno_settings_swipe_close_summary">A sideways scroll no longer closes a tab</string>
+    <!-- Zeno Settings, New tabs section: where new tabs appear in the Tab List. -->
+    <string name="zeno_new_tab_top">Top</string>
+    <string name="zeno_new_tab_bottom">Bottom</string>
+    <!-- Zeno Settings, Sidebar section: which edge the Sidebar docks on. -->
+    <string name="zeno_side_left">Left</string>
+    <string name="zeno_side_right">Right</string>
+    <!-- Zen Sync: the "Spaces on this tablet" list. -->
+    <string name="zeno_zen_spaces_title">Spaces on this tablet</string>
+    <string name="zeno_zen_space_both">On this tablet and desktop</string>
+    <string name="zeno_zen_space_tablet">Only on this tablet</string>
+    <string name="zeno_zen_space_desktop">Only on desktop</string>
+    <string name="zeno_zen_space_new">New on desktop</string>
+    <string name="zeno_zen_automatic">Sync automatically</string>
+    <string name="zeno_zen_automatic_summary">When the app opens, every 5 minutes, and after you change something</string>
+    <!-- Desktop Tabs: the header of desktop's open tabs at the end of the Tab List; %d is how many. -->
+    <string name="zeno_desktop_tabs_header">On desktop (%d)</string>
+    <string name="zeno_send_to_desktop">Send to desktop</string>
+    <string name="zeno_send_to_desktop_loading">Sending to desktop</string>
+    <string name="zeno_send_to_desktop_uploaded">Uploaded. Zen will open the copy when desktop next syncs.</string>
+    <string name="zeno_send_to_desktop_queued">Copy queued for retry. Check Zen Sync and enable zen.spaces-sync.normal-tabs on desktop.</string>
+    <string name="zeno_send_to_desktop_unavailable">Could not queue this tab. Check Zen Sync and use a shared Space.</string>
+    <string name="zeno_remove_send">Remove</string>
+    <string name="zeno_jump_to_active">Go to the active tab</string>
+    <string name="zeno_zen_sync_normal_tabs">Send to desktop and Desktop Tabs need zen.spaces-sync.normal-tabs turned on in Zen on the desktop.</string>
+    <string name="zeno_zen_desktop_tabs_off">Desktop isn\'t sharing open tabs</string>
+    <string name="zeno_zen_desktop_tabs_off_summary">To see them here, turn on zen.spaces-sync.normal-tabs in Zen\'s about:config</string>
+
+    <!-- App icon picker: Zeno's featured Zen-style icon variants. -->
+    <string name="zeno_app_icon_cream">Zen Cream</string>
+    <string name="zeno_app_icon_ember">Zen Ember</string>
+    <string name="zeno_app_icon_obsidian">Zen Obsidian</string>
+    <string name="zeno_app_icon_aurora">Zen Aurora</string>
+    <string name="zeno_app_icon_rosewood">Zen Rosewood</string>
+
+    <!-- Tabs 3-dots menu on the right side of the web address bar, and Sidebar multi-select/close-all. -->
+    <string name="zeno_tab_options_menu">Tab options</string>
+    <string name="zeno_new_private_tab">New Private tab</string>
+    <string name="zeno_select_tabs">Select tabs</string>
+    <string name="zeno_close_all_tabs">Close all tabs</string>
+    <string name="zeno_selected_count">%d selected</string>
+    <string name="zeno_select_all">Select all</string>
+    <string name="zeno_close_selected">Close</string>
+    <string name="zeno_exit_select_mode">Exit selection</string>
+
+    <!-- Google Sign-In (Android Credential Manager) -->
+    <string name="zeno_google_account_title">Sign in to Zeno</string>
+    <string name="zeno_google_account_summary">Use your Google Account across websites</string>
+    <string name="zeno_google_sign_in">Continue with Google</string>
+    <string name="zeno_google_sign_out">Sign out</string>
+    <string name="zeno_google_switch_account">Switch account</string>
+    <string name="zeno_google_signed_in_as">Signed in as %1$s</string>
+    <string name="zeno_google_sign_in_failed">Google Sign-In failed</string>
+    <string name="zeno_google_not_configured">Google Sign-In requires an OAuth Web Client ID configuration.</string>
+    <string name="zeno_google_account_web_note">Your Google Account is signed in to Zeno. Websites such as YouTube, Google Search, Gemini, Gmail, and Google Drive manage their own browser sessions independently.</string>
+    <string name="zeno_google_web_client_id" translatable="false"></string>
+    <string name="zeno_tour_google_title">Sign in with Google</string>
+    <string name="zeno_tour_google_body">Sign in with your Google Account to use your account in Zeno, or skip and sign in anytime in Settings.</string>
+    <string name="zeno_tour_google_skip">Skip</string>
+
+    <!-- Night Mode -->
+    <string name="zeno_night_mode_title">Night Mode</string>
+    <string name="zeno_night_mode_summary">Force dark mode for web content</string>
+
+    <!-- Search Engine Selector -->
+    <string name="zeno_show_search_engine_selector_title">Show search engine selector</string>
+    <string name="zeno_show_search_engine_selector_summary">Choose a search engine for individual searches</string>
+    <string name="zeno_google_manage_on_web">Manage Google Account in browser</string>
+    <string name="zeno_google_add_account_web">Add Google account for websites</string>
+    <string name="zeno_google_add_account_device">Add another Google account</string>
+    <string name="zeno_google_remove_account">Remove</string>
+    <string name="zeno_google_accounts_count">%1$d accounts added</string>
+    <string name="zeno_google_default_search_account">Default account for Google Search</string>
+    <string name="zeno_google_default_search_none">Google\'s default</string>
+
+    <!-- Homepage Favorites & Frequently Visited rows + long-press menu -->
+    <string name="zeno_home_favorites">Favorites</string>
+    <string name="zeno_home_frequently_visited">Frequently Visited</string>
+    <string name="zeno_home_see_all">See all</string>
+    <string name="zeno_home_add">Add</string>
+    <string name="zeno_home_add_favorite">Add favorite</string>
+    <string name="zeno_home_add_site">Add site</string>
+    <string name="zeno_home_site_name_hint">Name</string>
+    <string name="zeno_home_site_url_hint">URL</string>
+    <string name="zeno_home_menu_add_site">Add site</string>
+    <string name="zeno_home_menu_open_new_tab">Open in new tab</string>
+    <string name="zeno_home_menu_open_new_tab_group">Open in new tab in group</string>
+    <string name="zeno_home_menu_open_private_tab">Open in Private tab</string>
+    <string name="zeno_home_menu_download_link">Download link</string>
+    <string name="zeno_home_menu_edit_favorite">Edit favorite</string>
+    <string name="zeno_home_menu_edit_site">Edit site</string>
+    <string name="zeno_home_menu_unpin">Unpin</string>
+    <string name="zeno_home_menu_show_frequently_visited">Show frequently visited</string>
+    <string name="zeno_home_menu_show_favorites">Show favorites</string>
+    <string name="zeno_home_menu_hide_widget">Hide widget</string>
+    <string name="zeno_home_restore_rows">Show Favorites &amp; Frequently Visited</string>
+    <string name="zeno_home_download_started">Downloading %1$s</string>
+    <string name="zeno_home_widget_hidden_toast">Widget hidden. You can re-enable Shortcuts in Home settings.</string>
+
+    <!-- Zen Desktop Setup Flow -->
+    <string name="zeno_setup_fxa_title">Sign in with Mozilla Firefox Account.</string>
+    <string name="zeno_setup_fxa_body">Sign in to your Mozilla Firefox account to sync your tabs, bookmarks, passwords, and spaces across devices.</string>
+    <string name="zeno_setup_fxa_option_signin">Sign in with Mozilla Firefox Account</string>
+    <string name="zeno_setup_fxa_option_fresh">NO, start fresh.</string>
+    <string name="zeno_setup_fxa_signed_in">Signed in as %1$s</string>
+    <string name="zeno_setup_colors_title">Your space, your colors.</string>
+    <string name="zeno_setup_colors_body">Personalize your browser by giving each space its own unique color identity.</string>
+    <string name="zeno_setup_colors_hint">Click to add a color</string>
+    <string name="zeno_setup_search_title">Pick your search engine.</string>
+    <string name="zeno_setup_search_body">Choose your default search engine. You can always change it later!</string>
+    <string name="zeno_setup_adblock_title">Block ads and trackers?</string>
+    <string name="zeno_setup_adblock_body">By clicking yes, it will install uBlock Origin extension also allowed in private tab, so pages load cleaner and faster. You can remove it anytime.</string>
+    <string name="zeno_setup_adblock_yes">YES, block ads for me.</string>
+    <string name="zeno_setup_adblock_no">NO, show me everything.</string>
+    <string name="zeno_setup_adblock_installing">Installing uBlock Origin…</string>
+    <string name="zeno_setup_adblock_installed">uBlock Origin installed and allowed in private tabs.</string>
+    <string name="zeno_setup_adblock_failed">Could not install uBlock Origin right now. You can install it anytime from Extensions.</string>
+    <string name="zeno_setup_apps_title">Choose the apps you use most.</string>
+    <string name="zeno_setup_apps_body">Select your favorite apps to keep them handy in your sidebar.</string>
+    <string name="zeno_setup_apps_skip">Skip for now</string>
+    <string name="zeno_setup_default_title">Make Zeno your default?</string>
+    <string name="zeno_setup_default_body">Links from other apps will open in Zeno. You can always change this later.</string>
+    <string name="zeno_setup_default_yes">YES, make Zeno default.</string>
+    <string name="zeno_setup_default_no">NO, still exploring my options.</string>
+    <string name="zeno_setup_finish">Finish</string>
+
+    <!-- General -> Zeno -> App Icon -->
+    <string name="zeno_category_app_icon">App Icon</string>
+    <string name="zeno_category_app_icon_summary">Choose the colour of Zeno\'s launcher icon</string>
+    <string name="zeno_app_icon_coral">Coral</string>
+    <string name="zeno_app_icon_default_badge">Default</string>
+    <string name="zeno_app_icon_white">White</string>
+    <string name="zeno_app_icon_crimson">Crimson</string>
+    <string name="zeno_app_icon_amber">Amber</string>
+    <string name="zeno_app_icon_emerald">Emerald</string>
+    <string name="zeno_app_icon_teal">Teal</string>
+    <string name="zeno_app_icon_sky">Sky</string>
+    <string name="zeno_app_icon_cobalt">Cobalt</string>
+    <string name="zeno_app_icon_violet">Violet</string>
+    <string name="zeno_app_icon_rose">Rose</string>
+    <string name="zeno_app_icon_apply_failed">Could not update the app icon</string>
+</resources>

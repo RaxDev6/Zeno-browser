@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+   - License, v. 2.0. If a copy of the MPL was not distributed with this
+   - file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <queries>
+        <package android:name="org.mozilla.fenix" />
+        <!-- ZENO-HOOK: the profile generator may target the release or the dev package. -->
+        <package android:name="app.zeno.browser" />
+        <package android:name="app.zeno.browser.debug" />
+    </queries>
+</manifest>
