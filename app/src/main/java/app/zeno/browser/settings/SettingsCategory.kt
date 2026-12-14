@@ -52,4 +52,10 @@ enum class SettingsCategory(
         R.drawable.zeno_ic_settings_backup_24,
         needsSidebar = false,
     ),
+    GoogleNews(
+        R.string.zeno_google_news_title,
+        R.string.zeno_google_news_settings_summary,
+        R.drawable.zeno_ic_settings_google_news_24,
+        needsSidebar = false,
+    ),
 }

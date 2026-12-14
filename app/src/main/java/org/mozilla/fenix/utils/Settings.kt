@@ -3721,4 +3721,46 @@ class Settings(
             key = appContext.getPreferenceKey(R.string.pref_key_zeno_home_frequently_visited),
             default = true,
         )
+
+    /** Whether Google News integration is enabled on the Zeno home screen. */
+    var zenoGoogleNewsEnabled by
+        booleanPreference(
+            key = appContext.getPreferenceKey(R.string.pref_key_zeno_google_news_enabled),
+            default = false,
+        )
+
+    /** Whether the first-time Google News personalization setup has been completed or skipped. */
+    var zenoGoogleNewsSetupCompleted by
+        booleanPreference(
+            key = appContext.getPreferenceKey(R.string.pref_key_zeno_google_news_setup_completed),
+            default = false,
+        )
+
+    /** JSON array of selected Google News topic IDs/names. */
+    var zenoGoogleNewsTopicsJson by
+        stringPreference(
+            key = appContext.getPreferenceKey(R.string.pref_key_zeno_google_news_topics),
+            default = "[]",
+        )
+
+    /** Whether the News feed is visible on the homepage when News is enabled. */
+    var zenoGoogleNewsFeedVisible by
+        booleanPreference(
+            key = appContext.getPreferenceKey(R.string.pref_key_zeno_google_news_feed_visible),
+            default = true,
+        )
+
+    /** Selected default news provider ID (built-in or custom). */
+    var zenoNewsProviderId by
+        stringPreference(
+            key = appContext.getPreferenceKey(R.string.pref_key_zeno_news_provider_id),
+            default = "news",
+        )
+
+    /** JSON array of user-added custom news providers (kept separate from built-in providers). */
+    var zenoNewsCustomProvidersJson by
+        stringPreference(
+            key = appContext.getPreferenceKey(R.string.pref_key_zeno_news_custom_providers),
+            default = "[]",
+        )
 }

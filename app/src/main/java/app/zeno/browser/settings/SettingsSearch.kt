@@ -89,6 +89,7 @@ internal object SettingsSearch {
         val screen = PreferenceManager(context).createPreferenceScreen(context)
         when (category) {
             SettingsCategory.Backup -> BackupPreferences.install(context, screen, onExport = {}, onImport = {})
+            SettingsCategory.GoogleNews -> GoogleNewsPreferences.install(context, screen)
             else -> SidebarPreferences.install(context, screen, category, tier, store)
         }
         return buildList { collect(screen, category, this) }
@@ -200,4 +201,5 @@ private val CATEGORY_KEYWORDS: Map<SettingsCategory, List<String>> =
         SettingsCategory.LookAndFeel to listOf("look", "theme", "accent", "colour", "color", "animation", "haptics"),
         SettingsCategory.ZenSync to listOf("zen", "sync", "desktop", "account"),
         SettingsCategory.Backup to listOf("backup", "export", "import", "restore"),
+        SettingsCategory.GoogleNews to listOf("news", "feed", "providers", "rss", "bbc", "reuters", "yahoo", "microsoft start", "interests", "topics"),
     )

@@ -603,9 +603,6 @@ fun BrowserState.toSidebarUiState(
     val livePinLinks = pinnedLinks.filterValues { id -> tabs.any { it.id == id } }
     val listTabs =
         getNormalOrPrivateTabs(private = isPrivate)
-            // A Space's homepage is a real tab (an empty Space opens one) but not a Tab List entry,
-            // as in Fenix: the list may be empty while the homepage shows (ticket 44).
-            .filterNot { it.content.url.equals(ABOUT_HOME_URL, ignoreCase = true) }
             .filterNot { it.id in liveLinks.values }
             // Pinned Tabs' tabs live in the pinned block, never in the Tab List.
             .filterNot { it.id in livePinLinks.values }
@@ -1195,8 +1192,12 @@ class SidebarIntentHandler(
     fun handle(intent: SidebarIntent, state: SidebarUiState) {
         when (intent) {
             is SidebarIntent.SelectTab -> {
+                val isHomeTab =
+                    state.tabs.firstOrNull { it.id == intent.tabId }?.url?.equals(ABOUT_HOME_URL, ignoreCase = true) == true
                 selectTab(intent.tabId)
-                showBrowser()
+                if (!isHomeTab) {
+                    showBrowser()
+                }
                 dismissIfRevealed(state)
             }
             SidebarIntent.NewTab -> {

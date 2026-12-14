@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+   - License, v. 2.0. If a copy of the MPL was not distributed with this
+   - file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
+<!-- Recognizable Google News multi-color icon for the homepage toggle. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Back top card (Blue) -->
+    <path
+        android:fillColor="#4285F4"
+        android:pathData="M4.5,3h15c0.83,0 1.5,0.67 1.5,1.5v5H3v-5C3,3.67 3.67,3 4.5,3z" />
+    <!-- Top-right accent (Green) -->
+    <path
+        android:fillColor="#34A853"
+        android:pathData="M14,6.5h7v6h-7z" />
+    <!-- Left-bottom accent (Yellow) -->
+    <path
+        android:fillColor="#FBBC04"
+        android:pathData="M3,8.5h8v10H3z" />
+    <!-- Main foreground news sheet (Red) -->
+    <path
+        android:fillColor="#EA4335"
+        android:pathData="M4.5,9.5h15c0.83,0 1.5,0.67 1.5,1.5v8.5c0,0.83 -0.67,1.5 -1.5,1.5h-15C3.67,21 3,20.33 3,19.5V11C3,10.17 3.67,9.5 4.5,9.5z" />
+    <!-- White headline & story lines -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M6,13h5v4H6zM12.5,13H18v1.5h-5.5zM12.5,16H18v1.5h-5.5zM6,18.5H18V20H6z" />
+</vector>

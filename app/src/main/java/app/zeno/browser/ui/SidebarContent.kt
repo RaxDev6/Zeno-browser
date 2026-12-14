@@ -1925,6 +1925,17 @@ private fun SidebarPanel(
                         }
                     }
                 }
+                if (state.tabs.isEmpty() && state.inactive == null && showLabels) {
+                    item(key = "empty_tabs_state") {
+                        Text(
+                            text = stringResource(R.string.no_open_tabs_description),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                        )
+                    }
+                }
+
                 state.inactive?.let { section ->
                     item(key = INACTIVE_HEADER_KEY) {
                         InactiveSectionHeader(
@@ -2038,6 +2049,17 @@ private fun SidebarPanel(
                             selectMode = selectMode && showLabels,
                             isChecked = tab.id in selectedTabIds,
                             onSelectTabs = { enterSelectMode(tab.id) },
+                        )
+                    }
+                }
+
+                if (state.tabs.isEmpty() && state.inactive == null && showLabels) {
+                    item(key = "empty_tabs_state") {
+                        Text(
+                            text = stringResource(R.string.no_open_tabs_description),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
                         )
                     }
                 }
