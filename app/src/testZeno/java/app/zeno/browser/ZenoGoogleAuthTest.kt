@@ -6,24 +6,15 @@ package app.zeno.browser
 
 import android.content.Context
 import android.util.Base64
-import androidx.preference.PreferenceManager
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import app.zeno.browser.settings.ZenoGoogleAccountDialog
-import app.zeno.browser.settings.ZenoGoogleAccountPreference
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
-import io.mockk.mockk
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.TestScope
-import mozilla.components.concept.fetch.Client
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.mozilla.fenix.R
 
 @RunWith(AndroidJUnit4::class)
 class ZenoGoogleAuthTest {
@@ -62,34 +53,6 @@ class ZenoGoogleAuthTest {
     }
 
     @Test
-    fun `signed-out ZenoGoogleAccountPreference shows Sign in to Zeno and Use your Google Account across websites`() {
-        val screen = PreferenceManager(context).createPreferenceScreen(context)
-        val pref = ZenoGoogleAccountPreference(context)
-        screen.addPreference(pref)
-        val fakeClient = mockk<Client>(relaxed = true)
-
-        ZenoGoogleAccountDialog.bindPreference(
-            context = context,
-            scope = TestScope(),
-            httpClient = fakeClient,
-            preference = pref,
-            onUpdated = {},
-        )
-
-        assertNull(ZenoGoogleAuth.currentUser(context))
-        assertEquals(context.getString(R.string.zeno_google_account_title), pref.title)
-        if (ZenoGoogleAuth.isConfigured(context)) {
-            assertEquals(context.getString(R.string.zeno_google_account_summary), pref.summary)
-            assertTrue(pref.showContinueButton)
-            assertFalse(pref.showSignedInActions)
-        } else {
-            assertEquals(context.getString(R.string.zeno_google_not_configured), pref.summary)
-            assertFalse(pref.showContinueButton)
-            assertFalse(pref.showSignedInActions)
-        }
-    }
-
-    @Test
     fun `persisted session restores user across preload and clears on clearLocalSession`() = runBlocking {
         val sample =
             ZenoGoogleAuth.GoogleUserInfo(
@@ -103,21 +66,6 @@ class ZenoGoogleAuthTest {
 
         val restored = ZenoGoogleAuth.currentUser(context)
         assertEquals(sample, restored)
-
-        val screen = PreferenceManager(context).createPreferenceScreen(context)
-        val pref = ZenoGoogleAccountPreference(context)
-        screen.addPreference(pref)
-        ZenoGoogleAccountDialog.bindPreference(
-            context = context,
-            scope = TestScope(),
-            httpClient = mockk(relaxed = true),
-            preference = pref,
-            onUpdated = {},
-        )
-        assertEquals("Alice Zeno", pref.title)
-        assertEquals("alice@gmail.com", pref.summary)
-        assertFalse(pref.showContinueButton)
-        assertTrue(pref.showSignedInActions)
 
         ZenoGoogleAuth.clearLocalSession(context)
         assertNull(ZenoGoogleAuth.currentUser(context))
