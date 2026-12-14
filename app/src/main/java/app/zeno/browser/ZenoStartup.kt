@@ -34,6 +34,7 @@ object ZenoStartup {
             SidebarGate.sleepingTabs.value = SleepingTabsStore.load(app)
             ZenBlobs.useFiles(app)
             ZenoGoogleAuth.preload(app)
+            ZenoHomeSitesStore.ensureLoaded(app)
             ZenoTour.preload(app)
             stores(app)
         }

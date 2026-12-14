@@ -90,6 +90,7 @@ import mozilla.components.support.locale.LocaleManager
 import mozilla.components.support.remotesettings.GlobalRemoteSettingsDependencyProvider
 import mozilla.components.support.rusthttp.RustHttpConfig
 import mozilla.components.support.utils.Browsers
+import mozilla.components.support.utils.BrowsersCache
 import mozilla.components.support.utils.RunWhenReadyQueue
 import mozilla.components.support.utils.logElapsedTime
 import mozilla.components.support.webextensions.WebExtensionSupport
@@ -357,12 +358,9 @@ open class FenixApplication : Application(), Provider, ThemeProvider {
             initializeEmojiCompat()
         }
 
-        // Ensure the Engine instance is initialized such that it can receive commands. Note
-        // that full initialization is typically running off-thread and it may be a while
-        // before pages can begin to render.
-        // Here we access the engine property, which will cause the lazy property getter to
-        // construct the instance.
-        components.core.engine
+        // Ensure the Engine instance is initialized such that it can receive commands, and immediately
+        // start pre-spawning Gecko's content child process asynchronously in parallel with startup.
+        components.core.engine.warmUp()
 
         // Kick off initialization of Glean backend off-thread. Glean will continue to queue
         // metric samples until the backend is ready. If we don't have data-upload consent then
@@ -501,7 +499,6 @@ open class FenixApplication : Application(), Provider, ThemeProvider {
         // startup path, before the UI finishes drawing (i.e. visual completeness).
         queueInitStorageAndServices(queue)
         queueMetrics(queue)
-        queueEngineWarmup(queue)
         queueIncrementNumberOfAppLaunches(queue)
         queueRestoreLocale(queue)
         queueStorageMaintenance(queue)
@@ -529,6 +526,9 @@ open class FenixApplication : Application(), Provider, ThemeProvider {
             applicationScope.launch(ioDispatcher) {
                 logger.info("Running post-visual completeness tasks...")
                 logElapsedTime(logger, "Storage initialization") {
+                    // Pre-populate installed browser cache off the main thread so AppLinksInterceptor
+                    // never triggers a 40+ package PackageManager Binder scan during first navigation.
+                    BrowsersCache.all(this@FenixApplication)
                     components.core.historyStorage.warmUp()
                     components.core.bookmarksStorage.warmUp()
                     components.core.passwordsStorage.warmUp()
@@ -606,13 +606,6 @@ open class FenixApplication : Application(), Provider, ThemeProvider {
             // create a WorkManager task for this metric, however, I ran out of
             // implementation time and WorkManager is harder to test.
             StorageStatsMetrics.report(applicationContext, applicationScope)
-        }
-
-    private fun queueEngineWarmup(queue: RunWhenReadyQueue) =
-        runOnVisualCompleteness(queue) {
-            applicationScope.launch {
-                components.core.engine.warmUp()
-            }
         }
 
     private fun queueIncrementNumberOfAppLaunches(queue: RunWhenReadyQueue) =

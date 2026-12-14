@@ -13,6 +13,7 @@ import android.view.Gravity
 import kotlinx.coroutines.launch
 import mozilla.components.browser.state.action.EngineAction
 import mozilla.components.browser.state.state.selectedOrDefaultSearchEngine
+import mozilla.components.feature.search.ext.buildSearchUrl
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
@@ -842,9 +843,11 @@ private fun SidebarRoot(
         // An opened tab is awake again.
         val selectedForWake = components.core.store.observeAsComposableState { it.selectedTabId }.value
         LaunchedEffect(selectedForWake) {
-            selectedForWake?.let { id ->
-                SidebarGate.sleepingTabs.value -= id
-                SleepingTabsStore.save(activity, SidebarGate.sleepingTabs.value)
+            val id = selectedForWake ?: return@LaunchedEffect
+            if (id in SidebarGate.sleepingTabs.value) {
+                val updated = SidebarGate.sleepingTabs.value - id
+                SidebarGate.sleepingTabs.value = updated
+                SleepingTabsStore.saveAsync(activity, updated)
             }
         }
         // Fenix's New tab opens the way New Tab Behaviour says, as the Sidebar's + does.
@@ -861,12 +864,23 @@ private fun SidebarRoot(
             }
         }
         searchRequest?.let { request ->
-            // Allowing suggestions in private browsing rebuilds the sources with the engine's.
-            var suggestionsAllowed by remember(request) { mutableStateOf(0) }
+            val isPrivate = activity.browsingModeManager.mode.isPrivate
             val showSelector = components.settings.showSearchEngineSelector
             val searchState = components.core.store.observeAsComposableState { it.search }.value
-            val isPrivate = activity.browsingModeManager.mode.isPrivate
             val defaultEngine = searchState.selectedOrDefaultSearchEngine(private = isPrivate)
+            LaunchedEffect(request, isPrivate, defaultEngine?.id) {
+                if (request.newTab) {
+                    components.core.engine.speculativeCreateSession(private = isPrivate)
+                }
+                if (!isPrivate) {
+                    val searchOriginUrl = defaultEngine?.buildSearchUrl("")
+                    if (!searchOriginUrl.isNullOrBlank()) {
+                        components.core.engine.speculativeConnect(searchOriginUrl)
+                    }
+                }
+            }
+            // Allowing suggestions in private browsing rebuilds the sources with the engine's.
+            var suggestionsAllowed by remember(request) { mutableStateOf(0) }
             val providers = remember(request, suggestionsAllowed) { SidebarSearch.providers(activity, request) { searchRequest = null } }
             val options =
                 remember(request, showSelector, defaultEngine, searchState) {
@@ -1165,7 +1179,7 @@ private fun PruneSleepingTabs(activity: HomeActivity) {
         val kept = AutoSleep.pruned(SidebarGate.sleepingTabs.value, live)
         if (kept != SidebarGate.sleepingTabs.value) {
             SidebarGate.sleepingTabs.value = kept
-            SleepingTabsStore.save(activity, kept)
+            SleepingTabsStore.saveAsync(activity, kept)
         }
     }
 }
@@ -1176,8 +1190,9 @@ private fun sleepTabs(
     tabIds: List<String>,
 ) {
     tabIds.forEach { activity.components.core.store.dispatch(EngineAction.SuspendEngineSessionAction(it)) }
-    SidebarGate.sleepingTabs.value += tabIds
-    SleepingTabsStore.save(activity, SidebarGate.sleepingTabs.value)
+    val updated = SidebarGate.sleepingTabs.value + tabIds
+    SidebarGate.sleepingTabs.value = updated
+    SleepingTabsStore.saveAsync(activity, updated)
 }
 
 /**

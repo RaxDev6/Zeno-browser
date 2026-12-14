@@ -47,6 +47,8 @@ object ZenoGoogleAuth {
     const val GOOGLE_ACCOUNT_MANAGE_URL = "https://accounts.google.com"
     const val GOOGLE_ADD_ACCOUNT_URL = "https://accounts.google.com/AddSession"
 
+    private val GOOGLE_HOST_REGEX = Regex("^(www\\.)?google\\.[a-z.]{2,}$")
+
     private val signInMutex = Mutex()
     private val _isSigningIn = MutableStateFlow(false)
     val isSigningIn: StateFlow<Boolean> = _isSigningIn.asStateFlow()
@@ -128,10 +130,15 @@ object ZenoGoogleAuth {
         email: String?,
     ): String? {
         val targetEmail = email?.trim()?.takeIf { it.isNotBlank() } ?: return null
-        if (!url.startsWith("https://")) return null
+        if (!url.startsWith("https://") ||
+            !url.contains("google.", ignoreCase = true) ||
+            !url.contains("/search")
+        ) {
+            return null
+        }
         val uri = runCatching { android.net.Uri.parse(url) }.getOrNull() ?: return null
         val host = uri.host?.lowercase() ?: return null
-        val isGoogleHost = host == "google.com" || host == "www.google.com" || host.matches(Regex("^(www\\.)?google\\.[a-z.]{2,}$"))
+        val isGoogleHost = host == "google.com" || host == "www.google.com" || host.matches(GOOGLE_HOST_REGEX)
         if (!isGoogleHost) return null
         if (uri.path?.startsWith("/search") != true) return null
         if (uri.getQueryParameter("authuser") != null) return null

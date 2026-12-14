@@ -654,11 +654,13 @@ class SettingsFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFragment 
             }
         }
 
-        preferenceRemoteDebugging?.isVisible = true
-        preferenceRemoteDebugging?.setOnPreferenceChangeListener<Boolean> { preference, newValue ->
-            settings.preferences.edit { putBoolean(preference.key, newValue) }
-            requireComponents.core.engine.settings.remoteDebuggingEnabled = newValue
-            true
+        preferenceRemoteDebugging?.isVisible = !Config.channel.isRelease
+        if (!Config.channel.isRelease) {
+            preferenceRemoteDebugging?.setOnPreferenceChangeListener<Boolean> { preference, newValue ->
+                settings.preferences.edit { putBoolean(preference.key, newValue) }
+                requireComponents.core.engine.settings.remoteDebuggingEnabled = newValue
+                true
+            }
         }
 
         preferenceMakeDefaultBrowser.apply {

@@ -9,6 +9,8 @@ import androidx.core.net.toUri
 import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -53,6 +55,11 @@ object ZenoHomeSitesStore {
 
     private val allVisitEntries = mutableMapOf<String, ZenoVisitEntry>()
     private val failedNavigations = ConcurrentHashMap<String, Long>()
+    private val pendingVisitsSnapshot = AtomicReference<List<ZenoVisitEntry>?>(null)
+    private val ioExecutor =
+        Executors.newSingleThreadExecutor { runnable ->
+            Thread(runnable, "zeno-home-sites-io").apply { isDaemon = true }
+        }
 
     @Volatile
     private var loaded = false
@@ -253,7 +260,7 @@ object ZenoHomeSitesStore {
                         .put("url", fav.url),
                 )
             }
-            context.applicationContext
+            (context.applicationContext ?: context)
                 .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                 .edit()
                 .putString(KEY_FAVORITES, arr.toString())
@@ -268,7 +275,7 @@ object ZenoHomeSitesStore {
     ) {
         val arr = JSONArray()
         hidden.forEach { arr.put(it) }
-        context.applicationContext
+        (context.applicationContext ?: context)
             .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
             .putString(KEY_HIDDEN_FREQUENT, arr.toString())
@@ -276,22 +283,30 @@ object ZenoHomeSitesStore {
     }
 
     private fun saveVisitsLocked(context: Context) {
-        val arr = JSONArray()
-        allVisitEntries.values.forEach { entry ->
-            arr.put(
-                JSONObject()
-                    .put("domain", entry.domain)
-                    .put("url", entry.url)
-                    .put("title", entry.title)
-                    .put("visitCount", entry.visitCount)
-                    .put("lastVisitedAt", entry.lastVisitedAt),
-            )
+        val appContext = context.applicationContext ?: context
+        val snapshot = allVisitEntries.values.toList()
+        val hadPending = pendingVisitsSnapshot.getAndSet(snapshot) != null
+        if (!hadPending) {
+            ioExecutor.execute {
+                val entries = pendingVisitsSnapshot.getAndSet(null) ?: return@execute
+                val arr = JSONArray()
+                entries.forEach { entry ->
+                    arr.put(
+                        JSONObject()
+                            .put("domain", entry.domain)
+                            .put("url", entry.url)
+                            .put("title", entry.title)
+                            .put("visitCount", entry.visitCount)
+                            .put("lastVisitedAt", entry.lastVisitedAt),
+                    )
+                }
+                appContext
+                    .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                    .edit()
+                    .putString(KEY_VISIT_COUNTS, arr.toString())
+                    .apply()
+            }
         }
-        context.applicationContext
-            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putString(KEY_VISIT_COUNTS, arr.toString())
-            .apply()
     }
 
     private fun parseFavorites(raw: String): List<ZenoFavoriteSite> =

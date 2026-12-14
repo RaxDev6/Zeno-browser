@@ -73,7 +73,9 @@ object SidebarSearch {
                         )
                     }
             }
-        return sources.sorted().firstNotNullOfOrNull { it.getAutocompleteSuggestion(text)?.text }
+        val suggestion = sources.sorted().firstNotNullOfOrNull { it.getAutocompleteSuggestion(text) }
+        suggestion?.url?.let { components.core.engine.speculativeConnect(it) }
+        return suggestion?.text
     }
 
     /** Deletes a removed suggestion from history: a past search's metadata, or a page's visits. */
@@ -269,8 +271,8 @@ object SidebarSearch {
         flags: LoadUrlFlags = LoadUrlFlags.none(),
     ) {
         val isPrivate = activity.browsingModeManager.mode.isPrivate
-        // Fenix decides URL vs search and opens the browser screen, exactly as its toolbar does.
-        sidebarNavController(activity)?.openToBrowser()
+        // Dispatch the Gecko load before fragment navigation/inflation so DNS/TLS/HTTP fetch
+        // overlaps with BrowserFragment view and SurfaceView creation.
         activity.components.useCases.fenixBrowserUseCases.loadUrlOrSearch(
             searchTermOrURL = searchTermOrUrl,
             newTab = newTab,
@@ -279,6 +281,8 @@ object SidebarSearch {
             searchEngine = engineFor(engine, activity.components.core.store.state.search, private = isPrivate),
             flags = flags,
         )
+        // Fenix decides URL vs search and opens the browser screen, exactly as its toolbar does.
+        sidebarNavController(activity)?.openToBrowser()
     }
 
     /**

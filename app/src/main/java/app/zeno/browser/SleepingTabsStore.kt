@@ -5,6 +5,7 @@
 package app.zeno.browser
 
 import android.content.Context
+import java.util.concurrent.Executors
 
 /**
  * The tabs put to sleep by Unload or Auto-Sleep (ticket 46), persisted so a cold start opens with
@@ -14,6 +15,10 @@ import android.content.Context
 object SleepingTabsStore {
     private const val PREFS = "zeno_sleeping_tabs"
     private const val KEY = "tabs"
+    private val ioExecutor =
+        Executors.newSingleThreadExecutor { runnable ->
+            Thread(runnable, "zeno-sleeping-tabs-io").apply { isDaemon = true }
+        }
 
     /** The sleeping tab ids saved on this device; empty when none were saved. */
     fun load(context: Context): Set<String> =
@@ -33,5 +38,17 @@ object SleepingTabsStore {
             .edit()
             .putStringSet(KEY, ids)
             .apply()
+    }
+
+    /** Saves a snapshot of [ids] off the main thread so tab switches never block UI. */
+    fun saveAsync(
+        context: Context,
+        ids: Set<String>,
+    ) {
+        val appContext = context.applicationContext
+        val snapshot = ids.toSet()
+        ioExecutor.execute {
+            save(appContext, snapshot)
+        }
     }
 }

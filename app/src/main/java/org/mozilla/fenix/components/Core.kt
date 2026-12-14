@@ -170,7 +170,7 @@ class Core(
         val defaultSettings =
             DefaultSettings(
                 requestInterceptor = requestInterceptor,
-                remoteDebuggingEnabled = context.components.settings.isRemoteDebuggingEnabled,
+                remoteDebuggingEnabled = !Config.channel.isRelease && context.components.settings.isRemoteDebuggingEnabled,
                 testingModeEnabled = false,
                 trackingProtectionPolicy = trackingProtectionPolicyFactory.createTrackingProtectionPolicy(),
                 historyTrackingDelegate = HistoryDelegate(lazyHistoryStorage),
@@ -198,9 +198,9 @@ class Core(
                 getDesktopMode = {
                     store.state.desktopMode
                 },
-                webContentIsolationStrategy = WebContentIsolationStrategy.fromValue(1),
+                webContentIsolationStrategy = WebContentIsolationStrategy.fromValue(2),
                 fetchPriorityEnabled = true,
-                parallelMarkingEnabled = FxNimbus.features.javascript.value().parallelMarkingEnabled,
+                parallelMarkingEnabled = true,
                 certificateTransparencyMode = FxNimbus.features.pki.value().certificateTransparencyMode,
                 postQuantumKeyExchangeEnabled = FxNimbus.features.pqcrypto.value().postQuantumKeyExchangeEnabled,
                 dohAutoselectEnabled = FxNimbus.features.doh.value().autoselectEnabled,

@@ -61,16 +61,17 @@ object GeckoProvider {
         policy: TrackingProtectionPolicy,
         applicationScope: CoroutineScope,
     ): GeckoRuntime {
-        val runtimeSettings = createRuntimeSettings(context, policy)
+        val appContext = context.applicationContext ?: context
+        val runtimeSettings = createRuntimeSettings(appContext, policy)
 
-        val settings = context.components.settings
+        val settings = appContext.components.settings
         if (!settings.shouldUseAutoSize) {
             runtimeSettings.automaticFontSizeAdjustment = false
             val fontSize = settings.fontSizeFactor
             runtimeSettings.fontSizeFactor = fontSize
         }
 
-        val geckoRuntime = GeckoRuntime.create(context, runtimeSettings)
+        val geckoRuntime = GeckoRuntime.create(appContext, runtimeSettings)
 
         geckoRuntime.autocompleteStorageDelegate =
             GeckoAutocompleteStorageDelegate(
@@ -128,6 +129,8 @@ object GeckoProvider {
                 )
                 .consoleOutput(context.components.settings.enableGeckoLogs)
                 .debugLogging(Config.channel.isDebug || context.components.settings.enableGeckoLogs)
+                .remoteDebuggingEnabled(!Config.channel.isRelease && context.components.settings.isRemoteDebuggingEnabled)
+                .lowMemoryDetection(true)
                 .aboutConfigEnabled(true)
                 .extensionsProcessEnabled(true)
                 .extensionsWebAPIEnabled(true)
