@@ -1928,7 +1928,7 @@ private fun SidebarPanel(
                 if (state.tabs.isEmpty() && state.inactive == null && showLabels) {
                     item(key = "empty_tabs_state") {
                         Text(
-                            text = stringResource(R.string.no_open_tabs_description),
+                            text = stringResource(R.string.synced_tabs_no_open_tabs),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
@@ -2056,7 +2056,7 @@ private fun SidebarPanel(
                 if (state.tabs.isEmpty() && state.inactive == null && showLabels) {
                     item(key = "empty_tabs_state") {
                         Text(
-                            text = stringResource(R.string.no_open_tabs_description),
+                            text = stringResource(R.string.synced_tabs_no_open_tabs),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
