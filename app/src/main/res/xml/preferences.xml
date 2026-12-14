@@ -60,6 +60,15 @@
             android:key="@string/pref_key_tabs"
             android:title="@string/preferences_tabs" />
 
+        <androidx.preference.ListPreference
+            app:iconSpaceReserved="false"
+            android:key="@string/pref_key_zeno_new_tab_behavior"
+            android:title="@string/zeno_new_tab_behavior_title"
+            android:entries="@array/zeno_new_tab_behavior_entries"
+            android:entryValues="@array/zeno_new_tab_behavior_entry_values"
+            android:defaultValue="@string/zeno_new_tab_behavior_full_page_value"
+            app:useSimpleSummaryProvider="true" />
+
         <androidx.preference.Preference
             app:iconSpaceReserved="false"
             android:key="@string/pref_key_home"

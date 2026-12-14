@@ -401,11 +401,11 @@ class BrowserToolbarMiddleware(
                 next(action)
             }
             is AddNewTab -> {
-                openNewTab(Normal)
+                openNewTab(store, Normal)
                 next(action)
             }
             is AddNewPrivateTab -> {
-                openNewTab(Private)
+                openNewTab(store, Private)
                 next(action)
             }
             is CloseCurrentTab -> {
@@ -999,8 +999,15 @@ class BrowserToolbarMiddleware(
     private fun buildProgressBar(progress: Int = 0) = ProgressBarConfig(progress)
 
     private fun openNewTab(
+        store: Store<BrowserToolbarState, BrowserToolbarAction>,
         browsingMode: BrowsingMode,
     ) {
+        if (settings.isNewTabSearchBoxMode) {
+            browsingModeManager.mode = browsingMode
+            store.dispatch(SearchQueryUpdated(BrowserToolbarQuery(""), false))
+            appStore.dispatch(SearchStarted())
+            return
+        }
         if (!settings.shouldUseDefaultHomepage) {
             useCases.fenixBrowserUseCases.loadUrlOrSearch(
                 searchTermOrURL = settings.customHomepageUrl,

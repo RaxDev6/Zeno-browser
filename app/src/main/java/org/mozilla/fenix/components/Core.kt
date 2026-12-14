@@ -399,6 +399,8 @@ class Core(
                 TabGroupMiddleware(tabGroupRepository = tabGroupRepository),
                 // ZENO-HOOK: new tabs appear at the top (or bottom, per Zeno Settings) of the Sidebar's Tab List
                 app.zeno.browser.NewTabPositionMiddleware.from(context),
+                // ZENO-HOOK: track successful visits for Frequently Visited on Homepage
+                app.zeno.browser.ZenoVisitTrackingMiddleware(context),
                 // ZENO-HOOK: every normal tab belongs to a Space
                 app.zeno.browser.SpacesMiddleware(
                     isGlobal = { tabId -> app.zeno.browser.Essentials.processLinks.value.containsValue(tabId) },

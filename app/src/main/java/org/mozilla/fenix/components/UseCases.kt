@@ -168,6 +168,7 @@ class UseCases(
             homepageTitle = context.getString(R.string.tab_tray_homepage_tab),
             profiler = engine.value.profiler,
             activeProfileContextId = { app.zeno.browser.ZenoProfiles.activeContextId(context) },
+            isGoogleAiModeEnabled = { context.components.settings.isGoogleAiModeEnabled },
         )
     }
 

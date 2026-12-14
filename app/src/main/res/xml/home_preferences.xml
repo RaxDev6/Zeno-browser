@@ -35,6 +35,10 @@
         android:summary="@string/zeno_minimal_homepage_summary"
         android:title="@string/zeno_minimal_homepage_title" />
 
+    <androidx.preference.Preference
+        android:key="@string/pref_key_zeno_home_widgets"
+        android:title="@string/zeno_home_widgets_title" />
+
     <androidx.preference.SwitchPreferenceCompat
         android:defaultValue="true"
         android:key="@string/pref_key_zeno_home_favorites"

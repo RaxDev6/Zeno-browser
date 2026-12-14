@@ -706,6 +706,7 @@ class SettingsFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFragment 
         setupEmailMaskPreference(settings, requireComponents)
         setupAutofillPreferences(settings)
         setupNightModePreference(settings)
+        setupNewTabBehaviorPreference(settings)
         setupZenoPreferences()
     }
 
@@ -723,6 +724,19 @@ class SettingsFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFragment 
             } else {
                 topics.take(4).joinToString(", ")
             }
+    }
+
+    private fun setupNewTabBehaviorPreference(settings: Settings) {
+        findPreference<androidx.preference.ListPreference>(
+            getPreferenceKey(R.string.pref_key_zeno_new_tab_behavior),
+        )?.apply {
+            value = settings.newTabBehavior
+            setOnPreferenceChangeListener { _, newValue ->
+                val selected = newValue as String
+                settings.newTabBehavior = selected
+                true
+            }
+        }
     }
 
     private fun setupNightModePreference(settings: Settings) {

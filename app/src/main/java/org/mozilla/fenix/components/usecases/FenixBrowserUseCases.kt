@@ -16,6 +16,7 @@ import mozilla.components.feature.tabs.TabsUseCases
 import mozilla.components.support.ktx.kotlin.isUrl
 import mozilla.components.support.ktx.kotlin.toNormalizedUrl
 import org.mozilla.fenix.components.AppStore
+import org.mozilla.fenix.search.BrowserToolbarSearchMiddleware
 
 /**
  * Use cases for handling loading a URL and performing a search.
@@ -35,6 +36,7 @@ class FenixBrowserUseCases(
     private val homepageTitle: String,
     private val profiler: Profiler?,
     private val activeProfileContextId: () -> String? = { null },
+    private val isGoogleAiModeEnabled: () -> Boolean = { false },
 ) {
     /**
      * Loads a URL or performs a search depending on the value of [searchTermOrURL].
@@ -82,6 +84,11 @@ class FenixBrowserUseCases(
                 )
             }
         } else {
+            val effectiveSearchEngine =
+                BrowserToolbarSearchMiddleware.withGoogleAiModeIfEnabled(
+                    searchEngine = searchEngine,
+                    isAiModeEnabled = isGoogleAiModeEnabled(),
+                )
             if (newTab) {
                 val searchUseCase =
                     if (private) {
@@ -93,14 +100,14 @@ class FenixBrowserUseCases(
                     searchTerms = searchTermOrURL,
                     source = SessionState.Source.Internal.UserEntered,
                     selected = true,
-                    searchEngine = searchEngine,
+                    searchEngine = effectiveSearchEngine,
                     flags = flags,
                     additionalHeaders = additionalHeaders,
                 )
             } else {
                 searchUseCases.defaultSearch.invoke(
                     searchTerms = searchTermOrURL,
-                    searchEngine = searchEngine,
+                    searchEngine = effectiveSearchEngine,
                     flags = flags,
                     additionalHeaders = additionalHeaders,
                 )

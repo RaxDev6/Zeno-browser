@@ -88,7 +88,6 @@ class ZenoSettingsFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFragm
                     // Some file managers don't label JSON as such; the file's own contents decide.
                     onImport = { importFile.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
                 )
-            SettingsCategory.AppIcon -> ZenoAppIconPreferences.install(requireContext(), preferenceScreen)
             else -> ZenoSettings.installCategory(this, category)
         }
         // Fenix's settings search opens the category with the row key in `preference_to_scroll_to`.

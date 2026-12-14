@@ -6,7 +6,10 @@ package org.mozilla.fenix.settings
 
 import android.content.Context
 import android.os.Bundle
+import android.widget.Toast
 import androidx.annotation.VisibleForTesting
+import androidx.appcompat.app.AlertDialog
+import app.zeno.browser.ZenoHomeWidget
 import androidx.core.content.edit
 import androidx.navigation.findNavController
 import androidx.navigation.fragment.navArgs
@@ -75,6 +78,8 @@ class HomeSettingsFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFragm
             isChecked = fenixSettings.zenMinimalHomepage
             onPreferenceChangeListener = SharedPreferenceUpdater()
         }
+
+        setupHomeWidgetsPreference()
 
         requirePreference<SwitchPreferenceCompat>(R.string.pref_key_zeno_home_favorites).apply {
             isChecked = fenixSettings.showHomeFavorites
@@ -266,6 +271,55 @@ class HomeSettingsFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFragm
             isVisible = fenixSettings.enableHomepageWeatherWidget
             isChecked = fenixSettings.showHomepageWeatherWidget
             onPreferenceChangeListener = createMetricPreferenceChangeListener("weather")
+        }
+    }
+
+    private fun setupHomeWidgetsPreference() {
+        val pref = requirePreference<Preference>(R.string.pref_key_zeno_home_widgets)
+        fun updateSummary() {
+            val selected = ZenoHomeWidget.fromIds(fenixSettings.zenoHomeWidgets)
+            pref.summary =
+                if (selected.isEmpty()) {
+                    getString(R.string.zeno_home_widgets_summary_none)
+                } else {
+                    selected.joinToString(", ") { getString(it.titleRes) }
+                }
+        }
+        updateSummary()
+        pref.setOnPreferenceClickListener {
+            val allWidgets = ZenoHomeWidget.entries
+            val selectedSet = ZenoHomeWidget.fromIds(fenixSettings.zenoHomeWidgets).toMutableSet()
+            val labels = allWidgets.map { getString(it.titleRes) }.toTypedArray()
+            val checked = BooleanArray(allWidgets.size) { index -> allWidgets[index] in selectedSet }
+
+            AlertDialog.Builder(requireContext())
+                .setTitle(R.string.zeno_home_widgets_title)
+                .setMultiChoiceItems(labels, checked) { dialog, which, isChecked ->
+                    val widget = allWidgets[which]
+                    if (isChecked) {
+                        if (selectedSet.size >= ZenoHomeWidget.MAX_SELECTED_WIDGETS) {
+                            checked[which] = false
+                            (dialog as? AlertDialog)?.listView?.setItemChecked(which, false)
+                            Toast.makeText(
+                                requireContext(),
+                                R.string.zeno_home_widgets_limit_toast,
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                        } else {
+                            selectedSet.add(widget)
+                        }
+                    } else {
+                        selectedSet.remove(widget)
+                    }
+                }
+                .setPositiveButton(android.R.string.ok) { _, _ ->
+                    val ordered = allWidgets.filter { it in selectedSet }
+                    fenixSettings.zenoHomeWidgets = ZenoHomeWidget.toIds(ordered)
+                    updateSummary()
+                }
+                .setNegativeButton(android.R.string.cancel, null)
+                .show()
+            true
         }
     }
 }

@@ -89,7 +89,6 @@ internal object SettingsSearch {
         val screen = PreferenceManager(context).createPreferenceScreen(context)
         when (category) {
             SettingsCategory.Backup -> BackupPreferences.install(context, screen, onExport = {}, onImport = {})
-            SettingsCategory.AppIcon -> ZenoAppIconPreferences.install(context, screen)
             else -> SidebarPreferences.install(context, screen, category, tier, store)
         }
         return buildList { collect(screen, category, this) }
@@ -199,7 +198,6 @@ private val CATEGORY_KEYWORDS: Map<SettingsCategory, List<String>> =
         SettingsCategory.Tabs to listOf("tabs", "tab list", "closing", "essentials", "pinned", "sleep"),
         SettingsCategory.AddressBar to listOf("address", "url", "search", "popup", "toolbar"),
         SettingsCategory.LookAndFeel to listOf("look", "theme", "accent", "colour", "color", "animation", "haptics"),
-        SettingsCategory.AppIcon to listOf("app icon", "icon", "launcher", "colour", "color", "rings"),
         SettingsCategory.ZenSync to listOf("zen", "sync", "desktop", "account"),
         SettingsCategory.Backup to listOf("backup", "export", "import", "restore"),
     )

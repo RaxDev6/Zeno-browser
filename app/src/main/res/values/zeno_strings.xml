@@ -609,4 +609,30 @@
     <string name="zeno_home_show_section">Show</string>
     <string name="zeno_home_sections_customize">Home sections</string>
     <string name="zeno_home_frequently_visited_empty">Websites you visit often will appear here</string>
+
+    <!-- New Tab Behavior -->
+    <string name="zeno_new_tab_behavior_title">New Tab Behavior</string>
+    <string name="zeno_new_tab_behavior_full_page">Full Page</string>
+    <string name="zeno_new_tab_behavior_search_box">Search Box</string>
+    <string name="zeno_new_tab_behavior_full_page_value" translatable="false">full_page</string>
+    <string name="zeno_new_tab_behavior_search_box_value" translatable="false">search_box</string>
+
+    <!-- Google AI Mode -->
+    <string name="zeno_google_ai_mode_enable">Enable Google AI Mode</string>
+    <string name="zeno_google_ai_mode_disable">Disable Google AI Mode</string>
+
+    <!-- Homepage Widgets -->
+    <string name="zeno_home_widgets_title">Homepage widgets</string>
+    <string name="zeno_home_widgets_summary_none">No widgets selected</string>
+    <string name="zeno_home_widgets_limit_toast">You can select up to 3 widgets</string>
+    <string name="zeno_widget_ai_mode">AI Mode</string>
+    <string name="zeno_widget_quick_search">Search</string>
+    <string name="zeno_widget_bookmarks">Bookmarks</string>
+    <string name="zeno_widget_history">History</string>
+    <string name="zeno_widget_downloads">Downloads</string>
+    <string name="zeno_widget_tabs">Tabs</string>
+    <string name="zeno_widget_private_mode">Private</string>
+    <string name="zeno_widget_passwords">Passwords</string>
+    <string name="zeno_widget_settings">Settings</string>
+    <string name="zeno_widget_new_tab">New Tab</string>
 </resources>

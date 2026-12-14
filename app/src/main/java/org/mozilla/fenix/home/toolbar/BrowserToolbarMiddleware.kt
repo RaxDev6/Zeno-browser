@@ -208,8 +208,8 @@ class BrowserToolbarMiddleware(
                 updatePageOrigin(store)
                 updateStartBrowserActions(store)
                 updateEndPageActions(store)
-                updateEndBrowserActions(store)
                 scope.launch {
+                    updateEndBrowserActions(store)
                     updateNavigationActions(store)
                 }
                 updateToolbarActionsBasedOnOrientation(store)
@@ -334,11 +334,13 @@ class BrowserToolbarMiddleware(
         store: Store<BrowserToolbarState, BrowserToolbarAction>,
         browsingMode: BrowsingMode,
     ) {
-        if (settings.enableHomepageAsNewTab) {
+        if (settings.isNewTabSearchBoxMode) {
+            openNewTab(store, browsingMode)
+        } else if (settings.enableHomepageAsNewTab) {
             fenixBrowserUseCases.addNewHomepageTab(private = browsingMode.isPrivate)
             browsingModeManager.mode = browsingMode
         } else {
-            openNewTab(store, browsingMode)
+            browsingModeManager.mode = browsingMode
         }
     }
 
@@ -407,7 +409,7 @@ class BrowserToolbarMiddleware(
         store.dispatch(BrowserDisplayToolbarAction.BrowserActionsStartUpdated(buildStartBrowserActions()))
     }
 
-    private fun updateEndBrowserActions(store: Store<BrowserToolbarState, BrowserToolbarAction>) {
+    private suspend fun updateEndBrowserActions(store: Store<BrowserToolbarState, BrowserToolbarAction>) {
         store.dispatch(BrowserActionsEndUpdated(buildEndBrowserActions()))
     }
 
@@ -454,12 +456,19 @@ class BrowserToolbarMiddleware(
             .filter { config -> config.isVisible() }
             .map { config -> buildHomeAction(config.action, Source.AddressBar.BrowserStart) }
 
-    private fun buildEndBrowserActions(): List<Action> {
+    private suspend fun buildEndBrowserActions(): List<Action> {
         val isWideWindow = isWideScreen()
         val isTallWindow = isTallScreen()
         val shouldUseExpandedToolbar = settings.shouldUseExpandedToolbar
+        val primarySlotAction = ShortcutType.fromValue(settings.activeSimpleToolbarShortcutKey)?.toHomeToolbarAction()
 
-        return listOf(
+        return listOfNotNull(
+                primarySlotAction?.let {
+                    HomeToolbarActionConfig(it) {
+                        (!shouldUseExpandedToolbar || !isTallWindow || isWideWindow) &&
+                            !app.zeno.browser.SidebarGate.hidesShortcut(uiContext, it == HomeToolbarAction.NewTab)
+                    }
+                },
                 HomeToolbarActionConfig(HomeToolbarAction.TabCounter) {
                     // ZENO-HOOK: the Sidebar replaces the tab counter, except in Auto-Hide Mode with the Flap off
                     (!shouldUseExpandedToolbar || !isTallWindow || isWideWindow) &&
@@ -509,10 +518,7 @@ class BrowserToolbarMiddleware(
                     shouldUseExpandedToolbar && isTallWindow && !isWideWindow
                 },
                 HomeToolbarActionConfig(HomeToolbarAction.NewTab) {
-                    // Keep the add-tab shortcut available on the home page even when the
-                    // expanded-toolbar preference is off. NewTabBehaviour decides whether it
-                    // opens home, search, or a blank tab.
-                    isTallWindow && !isWideWindow
+                    shouldUseExpandedToolbar && isTallWindow && !isWideWindow
                 },
                 HomeToolbarActionConfig(HomeToolbarAction.TabCounter) {
                     shouldUseExpandedToolbar && isTallWindow && !isWideWindow
@@ -564,7 +570,7 @@ class BrowserToolbarMiddleware(
             distinctUntilChangedBy { it.orientation }
                 .collect {
                     updateStartBrowserActions(store)
-                    updateEndBrowserActions(store)
+                    scope.launch { updateEndBrowserActions(store) }
                     updateNavigationActions(store)
                 }
         }

@@ -52,4 +52,14 @@
     <string name="remote_settings_server_prod">production</string>
     <string name="remote_settings_server_dev">development</string>
     <string name="remote_settings_server_stage">staging</string>
+
+    <string-array name="zeno_new_tab_behavior_entries">
+        <item>@string/zeno_new_tab_behavior_full_page</item>
+        <item>@string/zeno_new_tab_behavior_search_box</item>
+    </string-array>
+
+    <string-array name="zeno_new_tab_behavior_entry_values">
+        <item>@string/zeno_new_tab_behavior_full_page_value</item>
+        <item>@string/zeno_new_tab_behavior_search_box_value</item>
+    </string-array>
 </resources>

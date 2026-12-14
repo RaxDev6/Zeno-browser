@@ -286,6 +286,13 @@ class DefaultTabManagerController(
             return
         }
         // ZENO-HOOK-END
+        if (settings.isNewTabSearchBoxMode) {
+            browsingModeManager.mode = BrowsingMode.fromBoolean(isPrivate)
+            navController.popBackStack()
+            appStore.dispatch(AppAction.SearchAction.SearchStarted())
+            TabsTray.closed.record(NoExtras())
+            return
+        }
         val startTime = profiler?.getProfilerTime()
         browsingModeManager.mode = BrowsingMode.fromBoolean(isPrivate)
 

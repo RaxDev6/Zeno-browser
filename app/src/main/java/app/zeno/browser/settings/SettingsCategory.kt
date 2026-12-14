@@ -40,12 +40,6 @@ enum class SettingsCategory(
         R.string.zeno_category_look_summary,
         R.drawable.zeno_ic_settings_look_24,
     ),
-    AppIcon(
-        R.string.zeno_category_app_icon,
-        R.string.zeno_category_app_icon_summary,
-        R.drawable.zeno_ic_settings_look_24,
-        needsSidebar = false,
-    ),
     ZenSync(
         R.string.zeno_zen_sync,
         R.string.zeno_category_zen_summary,

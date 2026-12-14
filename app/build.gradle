@@ -398,17 +398,18 @@ androidComponents {
             // builds.
             def versionName = buildType == 'nightly' ?
                     "${Config.nightlyVersionName(project)}" :
-                    "${Config.releaseVersionName(project)}"
+                    "1.0.0"
             project.logger.debug("versionName override: $versionName")
 
             variant.outputs.each { output ->
                 // We use the same version code generator, that we inherited from Fennec, across all channels - even on
                 // channels that never shipped a Fennec build.
                 def abi = output.filters.find { it.filterType == FilterConfiguration.FilterType.ABI }?.identifier ?: "universal"
-                def versionCodeOverride = Config.generateFennecVersionCode(abi)
+                def versionCodeOverride = 1
                 project.logger.debug("versionCode for $abi = $versionCodeOverride")
                 output.versionName.set(versionName)
                 output.versionCode.set(versionCodeOverride)
+                output.outputFileName.set("zeno-${abi}-${buildType}.apk")
             }
         } else if (gradle.hasProperty("localProperties.branchBuild.fenix.version")) {
             def versionName = gradle.getProperty("localProperties.branchBuild.fenix.version")

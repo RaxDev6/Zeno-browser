@@ -712,4 +712,7 @@
     <string name="pref_key_forced_dark_web_content" translatable="false">pref_key_forced_dark_web_content</string>
     <string name="pref_key_zeno_home_favorites" translatable="false">pref_key_zeno_home_favorites</string>
     <string name="pref_key_zeno_home_frequently_visited" translatable="false">pref_key_zeno_home_frequently_visited</string>
+    <string name="pref_key_zeno_new_tab_behavior" translatable="false">pref_key_zeno_new_tab_behavior</string>
+    <string name="pref_key_zeno_google_ai_mode" translatable="false">pref_key_zeno_google_ai_mode</string>
+    <string name="pref_key_zeno_home_widgets" translatable="false">pref_key_zeno_home_widgets</string>
 </resources>

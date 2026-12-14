@@ -30,6 +30,8 @@ import mozilla.components.browser.state.search.SearchEngine
 import mozilla.components.browser.state.search.SearchEngine.Type.APPLICATION
 import mozilla.components.browser.state.search.SearchEngine.Type.CUSTOM
 import mozilla.components.browser.state.selector.findTab
+import mozilla.components.browser.state.selector.selectedTab
+import mozilla.components.concept.engine.utils.ABOUT_HOME_URL
 import mozilla.components.browser.state.state.selectedOrDefaultSearchEngine
 import mozilla.components.browser.state.store.BrowserStore
 import mozilla.components.browser.toolbar.R as toolbarR
@@ -339,7 +341,9 @@ class BrowserToolbarSearchMiddleware(
                     ?.id)
         val newTab =
             if (settings.enableHomepageAsNewTab) {
-                false
+                val sourceTabId = appStore.state.searchState.sourceTabId
+                val selectedUrl = browserStore.state.selectedTab?.content?.url
+                sourceTabId == null && selectedUrl != ABOUT_HOME_URL
             } else {
                 // Create a new tab if the source for where the search originated is not available.
                 appStore.state.searchState.sourceTabId?.run {
@@ -744,6 +748,29 @@ class BrowserToolbarSearchMiddleware(
                     ),
                 menu = BrowserToolbarMenu { menuItems },
                 onClick = SearchSelectorClicked,
+            )
+        }
+
+        /**
+         * Returns a copy of [searchEngine] configured for Google AI Mode (`udm=50`) when enabled.
+         */
+        fun withGoogleAiModeIfEnabled(
+            searchEngine: SearchEngine,
+            isAiModeEnabled: Boolean,
+        ): SearchEngine {
+            if (!isAiModeEnabled || !searchEngine.isGoogleSearchEngine()) {
+                return searchEngine
+            }
+            return searchEngine.copy(
+                resultUrls =
+                    searchEngine.resultUrls.map { url ->
+                        if (url.contains("udm=50")) {
+                            url
+                        } else {
+                            val separator = if (url.contains('?')) '&' else '?'
+                            "$url${separator}udm=50"
+                        }
+                    },
             )
         }
 

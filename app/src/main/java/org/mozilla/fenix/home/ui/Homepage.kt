@@ -32,6 +32,9 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.platform.LocalView
+import androidx.navigation.findNavController
+import org.mozilla.fenix.NavGraphDirections
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
@@ -142,6 +145,7 @@ internal fun Homepage(
 
     if (isMinimalZen && state is HomepageState.Normal) {
         val context = LocalContext.current
+        val view = LocalView.current
         Column(
             modifier =
                 modifier
@@ -162,10 +166,12 @@ internal fun Homepage(
                 onSearchClicked = interactor::onNavigateSearch,
                 onPrivateModeClicked = browsingModeChanged,
                 onOpenUrl = { url ->
+                    val hasSelectedTab = context.components.core.store.state.selectedTabId != null
                     context.components.useCases.fenixBrowserUseCases.loadUrlOrSearch(
                         searchTermOrURL = url,
-                        newTab = false,
+                        newTab = !hasSelectedTab,
                     )
+                    runCatching { view.findNavController().navigate(NavGraphDirections.actionGlobalBrowser()) }
                 },
                 onOpenUrlInNewTab = { url, privateTab ->
                     context.components.useCases.fenixBrowserUseCases.loadUrlOrSearch(
@@ -173,7 +179,9 @@ internal fun Homepage(
                         newTab = true,
                         private = privateTab,
                     )
+                    runCatching { view.findNavController().navigate(NavGraphDirections.actionGlobalBrowser()) }
                 },
+                onBookmarksClicked = interactor::onShowAllBookmarksClicked,
                 modifier = Modifier.weight(1f),
             )
         }

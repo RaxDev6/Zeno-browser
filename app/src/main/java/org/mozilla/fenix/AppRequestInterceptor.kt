@@ -91,6 +91,7 @@ class AppRequestInterceptor(
         errorType: ErrorType,
         uri: String?,
     ): RequestInterceptor.ErrorResponse {
+        app.zeno.browser.ZenoHomeSitesStore.markNavigationFailed(uri)
         val improvedErrorType = improveErrorType(errorType)
         val riskLevel = getRiskLevel(improvedErrorType)
 

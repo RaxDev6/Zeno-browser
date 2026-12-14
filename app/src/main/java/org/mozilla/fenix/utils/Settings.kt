@@ -1325,6 +1325,33 @@ class Settings(
             default = true,
         )
 
+    /** Selected New Tab Behavior ("full_page" or "search_box"). */
+    var newTabBehavior by
+        stringPreference(
+            key = appContext.getPreferenceKey(R.string.pref_key_zeno_new_tab_behavior),
+            default = { appContext.getString(R.string.zeno_new_tab_behavior_full_page_value) },
+            persistDefaultIfNotExists = true,
+        )
+
+    /** True when New Tab Behavior is set to open an inline search/address box. */
+    val isNewTabSearchBoxMode: Boolean
+        get() = newTabBehavior == appContext.getString(R.string.zeno_new_tab_behavior_search_box_value)
+
+    /** Whether Google AI Mode is toggled ON in the search/address bar. */
+    var isGoogleAiModeEnabled by
+        booleanPreference(
+            key = appContext.getPreferenceKey(R.string.pref_key_zeno_google_ai_mode),
+            default = false,
+        )
+
+    /** Comma-separated IDs of up to 3 widgets shown in the homepage widget row. */
+    var zenoHomeWidgets by
+        stringPreference(
+            key = appContext.getPreferenceKey(R.string.pref_key_zeno_home_widgets),
+            default = { app.zeno.browser.ZenoHomeWidget.DEFAULT_WIDGET_IDS },
+            persistDefaultIfNotExists = true,
+        )
+
     var shouldUseHttpsOnly by
         booleanPreference(
             appContext.getPreferenceKey(R.string.pref_key_https_only),
@@ -2705,7 +2732,7 @@ class Settings(
     var enableHomepageAsNewTab by
         booleanPreference(
             key = appContext.getPreferenceKey(R.string.pref_key_enable_homepage_as_new_tab),
-            default = { FxNimbus.features.homepageAsNewTab.value().enabled },
+            default = true,
         )
 
     /** Whether the universal edge-to-edge wallpapers treatment is enabled. */
