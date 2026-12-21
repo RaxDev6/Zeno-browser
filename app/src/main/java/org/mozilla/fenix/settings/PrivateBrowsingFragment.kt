@@ -35,7 +35,7 @@ class PrivateBrowsingFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFr
 
     override fun onResume() {
         super.onResume()
-        showToolbar(getString(R.string.preferences_private_browsing_options))
+        showToolbar(getString(R.string.zeno_settings_incognito_title))
 
         // If user changes their device lock status (i.e. adds or removes device lock),
         // check the device pin status and determine if private browsing lock toggle

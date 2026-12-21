@@ -5,17 +5,25 @@
 package app.zeno.browser
 
 import android.app.Activity
+import android.app.AppOpsManager
 import android.app.PictureInPictureParams
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Process
 import android.util.Rational
 import android.widget.Toast
+import mozilla.components.browser.state.selector.findTabOrCustomTabOrSelectedTab
+import mozilla.components.browser.state.state.SessionState
 import mozilla.components.browser.state.state.TabSessionState
+import mozilla.components.browser.state.store.BrowserStore
+import mozilla.components.concept.engine.mediasession.MediaSession
 import org.mozilla.fenix.R
 
 /**
- * Address-bar Pop-Play (Picture-in-Picture) helper for YouTube and HTML5 video websites.
+ * Pop-Play (Picture-in-Picture) helper for manual address-bar PiP and automatic PiP
+ * on Home / minimise / app switch when a video is actively playing.
  */
 object ZenoMediaPip {
     private val videoHostPatterns =
@@ -28,9 +36,32 @@ object ZenoMediaPip {
             "netflix.com",
             "primevideo.com",
             "hotstar.com",
+            "zee5.com",
+            "instagram.com",
+            "tiktok.com",
             "kick.com",
             "bilibili.com",
         )
+
+    private val portraitUrlPatterns =
+        listOf(
+            "/shorts/",
+            "/reel/",
+            "/reels/",
+            "tiktok.com/",
+        )
+
+    @Volatile
+    private var inPipCount = 0
+
+    /** True while any Zeno activity is currently displaying in Picture-in-Picture mode. */
+    val isInPictureInPicture: Boolean
+        get() = inPipCount > 0
+
+    /** Records PiP transitions so background-play enforcement does not pause active PiP playback. */
+    fun onPictureInPictureModeChanged(isInPipMode: Boolean) {
+        inPipCount = if (isInPipMode) (inPipCount + 1).coerceAtLeast(1) else (inPipCount - 1).coerceAtLeast(0)
+    }
 
     /** Returns true when the tab has active media or is on a supported video site. */
     fun isVideoSupported(tab: TabSessionState?): Boolean {
@@ -41,10 +72,95 @@ object ZenoMediaPip {
         return videoHostPatterns.any { host -> url.contains(host) }
     }
 
-    /** Enters Android Picture-in-Picture mode for the hosting Activity. */
+    /** True when the device supports PiP and the user has not revoked Android's PiP app-op permission. */
+    fun isPipAllowed(activity: Activity): Boolean {
+        if (!activity.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)) {
+            return false
+        }
+        val appOps = activity.getSystemService(Context.APP_OPS_SERVICE) as? AppOpsManager ?: return true
+        val mode =
+            @Suppress("DEPRECATION")
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                appOps.unsafeCheckOpNoThrow(
+                    AppOpsManager.OPSTR_PICTURE_IN_PICTURE,
+                    Process.myUid(),
+                    activity.packageName,
+                )
+            } else {
+                appOps.checkOpNoThrow(
+                    AppOpsManager.OPSTR_PICTURE_IN_PICTURE,
+                    Process.myUid(),
+                    activity.packageName,
+                )
+            }
+        return mode == AppOpsManager.MODE_ALLOWED || mode == AppOpsManager.MODE_DEFAULT
+    }
+
+    /** True if [session] is currently actively playing media (video/audio via MediaSession). */
+    fun isActivelyPlaying(session: SessionState?): Boolean =
+        session?.mediaSessionState?.playbackState == MediaSession.PlaybackState.PLAYING
+
+    /** Resolves an Android-valid PiP aspect ratio, adapting for vertical videos (Shorts, Reels, etc.). */
+    fun resolveAspectRatio(session: SessionState?): Rational {
+        val url = session?.content?.url?.lowercase().orEmpty()
+        val isPortrait = portraitUrlPatterns.any { url.contains(it) }
+        return if (isPortrait) Rational(9, 16) else Rational(16, 9)
+    }
+
+    private fun buildPipParams(
+        session: SessionState?,
+        autoEnterEnabled: Boolean,
+    ): PictureInPictureParams {
+        val builder =
+            PictureInPictureParams.Builder()
+                .setAspectRatio(resolveAspectRatio(session))
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            builder.setAutoEnterEnabled(autoEnterEnabled)
+        }
+        return builder.build()
+    }
+
+    /** Keeps Android 12+ auto-enter PiP params synchronized with the active tab's playback state. */
+    fun updateAutoEnterParams(
+        activity: Activity,
+        store: BrowserStore,
+        customTabSessionId: String?,
+    ) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        if (!isPipAllowed(activity)) return
+        val session = store.state.findTabOrCustomTabOrSelectedTab(customTabSessionId)
+        val shouldAutoEnter =
+            ZenoMediaSettings.ensureLoaded(activity).autoPip &&
+                isActivelyPlaying(session)
+        runCatching {
+            activity.setPictureInPictureParams(buildPipParams(session, shouldAutoEnter))
+        }
+    }
+
+    /**
+     * Automatically enters Android PiP when the user leaves Zeno (Home, minimise, or app switch)
+     * if **Automatic Pop-up Video (PiP)** is ON and the currently active tab is actively playing.
+     * Returns true if PiP entry was triggered.
+     */
+    fun tryEnterAutoPip(
+        activity: Activity,
+        store: BrowserStore,
+        customTabSessionId: String?,
+    ): Boolean {
+        if (!ZenoMediaSettings.ensureLoaded(activity).autoPip) return false
+        if (activity.isInPictureInPictureMode) return true
+        if (!isPipAllowed(activity)) return false
+        val session = store.state.findTabOrCustomTabOrSelectedTab(customTabSessionId) ?: return false
+        if (!isActivelyPlaying(session)) return false
+        return runCatching {
+            activity.enterPictureInPictureMode(buildPipParams(session, autoEnterEnabled = false))
+        }.getOrDefault(false)
+    }
+
+    /** Manual PiP entry from the address-bar Pop-Play action. */
     fun enterPictureInPicture(context: Context) {
         val activity = context.findActivity() ?: return
-        if (!activity.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)) {
+        if (!isPipAllowed(activity)) {
             Toast.makeText(activity, R.string.zeno_pip_unavailable, Toast.LENGTH_SHORT).show()
             return
         }

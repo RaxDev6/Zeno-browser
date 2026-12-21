@@ -1441,6 +1441,22 @@ abstract class BaseBrowserFragment :
                 .distinctUntilChangedBy { tab -> tab.content.pictureInPictureEnabled }
                 .collect { tab -> pipModeChanged(tab) }
         }
+        // ZENO-HOOK: keep Android 12+ auto-enter PiP params synced with the active tab's playback state.
+        store.flowScoped(viewLifecycleOwner, Dispatchers.Main) { flow ->
+            flow
+                .mapNotNull { state -> state.findTabOrCustomTabOrSelectedTab(customTabSessionId) }
+                .distinctUntilChangedBy { tab ->
+                    Triple(tab.id, tab.mediaSessionState?.playbackState, tab.content.url)
+                }
+                .collect {
+                    app.zeno.browser.ZenoMediaPip.updateAutoEnterParams(
+                        requireActivity(),
+                        store,
+                        customTabSessionId,
+                    )
+                }
+        }
+        // ZENO-HOOK-END
 
         binding.swipeRefresh.isEnabled = shouldPullToRefreshBeEnabled(false)
 
@@ -2273,7 +2289,19 @@ abstract class BaseBrowserFragment :
         return requireComponents.core.store.state.findCustomTabOrSelectedTab(customTabSessionId)
     }
 
-    override fun onHomePressed() = pipFeature?.onHomePressed() ?: false
+    override fun onHomePressed(): Boolean {
+        if (pipFeature?.onHomePressed() == true) {
+            return true
+        }
+        // ZENO-HOOK: automatic PiP when leaving Zeno while the active tab's video is playing.
+        val host = activity ?: return false
+        return app.zeno.browser.ZenoMediaPip.tryEnterAutoPip(
+            activity = host,
+            store = requireComponents.core.store,
+            customTabSessionId = customTabSessionId,
+        )
+        // ZENO-HOOK-END
+    }
 
     /** Exit fullscreen mode when exiting PIP mode */
     private fun pipModeChanged(session: SessionState) {
@@ -2285,6 +2313,9 @@ abstract class BaseBrowserFragment :
 
     final override fun onPictureInPictureModeChanged(isInPipMode: Boolean) {
         if (isInPipMode) MediaState.pictureInPicture.record(NoExtras())
+        // ZENO-HOOK: track active PiP so background-play enforcement keeps PiP video/audio alive.
+        app.zeno.browser.ZenoMediaPip.onPictureInPictureModeChanged(isInPipMode)
+        // ZENO-HOOK-END
         pipFeature?.onPictureInPictureModeChanged(isInPipMode)
     }
 
@@ -2321,6 +2352,13 @@ abstract class BaseBrowserFragment :
             )
             // ZENO-HOOK: true edge-to-edge fullscreen in landscape only (portrait stays unchanged)
             app.zeno.browser.SidebarFullScreen.onFullScreenChanged(activity, inFullScreen = true)
+            // ZENO-HOOK: right-side orientation lock/unlock button during fullscreen video playback.
+            app.zeno.browser.FullscreenOrientationLockOverlay.onFullScreenChanged(
+                activity = activity,
+                rootContainer = binding.browserLayout,
+                touchHost = binding.gestureLayout,
+                inFullScreen = true,
+            )
             (view as? SwipeGestureLayout)?.isSwipeEnabled = false
             expandBrowserView()
 
@@ -2332,6 +2370,12 @@ abstract class BaseBrowserFragment :
             // ZENO-HOOK: restore landscape fullscreen overrides (no-op if not active), then reapply user setting
             app.zeno.browser.SidebarFullScreen.onFullScreenChanged(activity, inFullScreen = false)
             app.zeno.browser.SidebarFullScreen.reapply(activity)
+            app.zeno.browser.FullscreenOrientationLockOverlay.onFullScreenChanged(
+                activity = activity,
+                rootContainer = binding.browserLayout,
+                touchHost = binding.gestureLayout,
+                inFullScreen = false,
+            )
 
             (view as? SwipeGestureLayout)?.isSwipeEnabled = true
             (activity as? HomeActivity)?.let { homeActivity ->
@@ -2431,6 +2475,11 @@ abstract class BaseBrowserFragment :
      * Dereference these views when the fragment view is destroyed to prevent memory leaks
      */
     override fun onDestroyView() {
+        app.zeno.browser.FullscreenOrientationLockOverlay.release(
+            activity = activity,
+            rootContainer = _binding?.browserLayout,
+            touchHost = _binding?.gestureLayout,
+        )
         super.onDestroyView()
 
         // Diagnostic breadcrumb for "Display already aquired" crash:

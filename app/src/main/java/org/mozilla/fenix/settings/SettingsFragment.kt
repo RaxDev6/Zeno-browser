@@ -430,6 +430,12 @@ class SettingsFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFragment 
                     SettingsFragmentDirections.actionSettingsFragmentToCustomizationFragment()
                 }
 
+                // ZENO-HOOK: Settings -> Media
+                resources.getString(R.string.pref_key_zeno_media) -> {
+                    SettingsFragmentDirections.actionSettingsFragmentToZenoMediaSettingsFragment()
+                }
+                // ZENO-HOOK-END
+
                 resources.getString(R.string.pref_key_passwords) -> {
                     SettingsMetrics.passwords.record()
                     SettingsFragmentDirections.actionSettingsFragmentToSavedLoginsAuthFragment()

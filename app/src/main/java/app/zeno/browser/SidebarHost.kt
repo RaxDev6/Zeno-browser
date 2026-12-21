@@ -210,9 +210,8 @@ object SidebarHost {
         var cornerRadiusDp = PreferencesSidebarModeStore.get(activity).frameCornerRadius.value
 
         fun applyFrame() {
-            val effectiveFramed = framed && !landscapeFullScreen
             val effectiveDockedWidth = if (landscapeFullScreen) 0 else dockedWidthPx
-            val insets = frameInsets(effectiveDockedWidth, gutterPx, effectiveFramed, side)
+            val insets = frameInsets(effectiveDockedWidth, gutterPx = 0, framed = false, side = side)
             if (contentParams.marginStart != insets.start || contentParams.topMargin != insets.top ||
                 contentParams.marginEnd != insets.end || contentParams.bottomMargin != insets.bottom
             ) {
@@ -225,10 +224,10 @@ object SidebarHost {
                 contentContainer.layoutParams = contentParams
                 cornerMask.layoutParams = maskParams
             }
-            frame.background = if (effectiveFramed) lastFrameBackground else null
-            cornerMask.radius = if (effectiveFramed) cornerRadiusDp * density else 0f
-            cornerMask.visibility = if (landscapeFullScreen) View.GONE else View.VISIBLE
-            SidebarGate.frameLook.value = FrameLook(effectiveFramed, cornerMask.frameColor, cornerMask.radius)
+            frame.background = if (framed && !landscapeFullScreen) lastFrameBackground else null
+            cornerMask.radius = 0f
+            cornerMask.visibility = View.GONE
+            SidebarGate.frameLook.value = FrameLook(framed = false, color = cornerMask.frameColor, radiusPx = 0f)
         }
 
         val sidebar =
@@ -821,20 +820,20 @@ private fun SidebarRoot(
             } else {
                 null
             }
-        // Framed content: the frame shares the Sidebar's colours while the Sidebar is shown
-        // (unless Rounded frame is off: then content sits right against the Sidebar).
+        // Edge-to-edge webpages: keep the Sidebar/Space theme tint active on the frame, toolbar,
+        // and system bars while keeping the content container unframed (zero margins, no corner mask).
         val frameTop = (tint?.top ?: surface).toArgb()
         val frameBottom = (tint?.bottom ?: surface).toArgb()
-        LaunchedEffect(state.framesContent, frameTop, frameBottom, frameCornerRadius) {
-            onFrameChanged(state.framesContent, frameTop, frameBottom, frameCornerRadius)
+        val themeActive = state.isVisible
+        LaunchedEffect(themeActive, frameTop, frameBottom) {
+            onFrameChanged(themeActive, frameTop, frameBottom, 0f)
         }
-        // Frame colours only while the frame actually frames content: with Rounded frame off the bars
-        // keep Fenix's own surfaces instead of a band of the Sidebar's colour.
-        LaunchedEffect(state.framesContent, frameTop, frameBottom) {
-            activity.themeManager.setFrameColors(activity, (frameTop to frameBottom).takeIf { state.framesContent })
+        // Preserve Zeno's tinted system bars whenever the Sidebar theme is active.
+        LaunchedEffect(themeActive, frameTop, frameBottom) {
+            activity.themeManager.setFrameColors(activity, (frameTop to frameBottom).takeIf { themeActive })
         }
-        // Fenix's toolbar takes the Sidebar's colour only while the Sidebar frames content.
-        LaunchedEffect(state.framesContent, frameTop) { SidebarGate.sidebarSurface.value = frameTop.takeIf { state.framesContent } }
+        // Fenix's toolbar keeps the Sidebar's pastel tinted surface color.
+        LaunchedEffect(themeActive, frameTop) { SidebarGate.sidebarSurface.value = frameTop.takeIf { themeActive } }
         CompositionLocalProvider(
             app.zeno.browser.theme.LocalFrameTint provides tint,
             LocalFaviconLoader provides { url, size -> Favicon(url = url, size = size, isPrivate = state.isPrivate) },

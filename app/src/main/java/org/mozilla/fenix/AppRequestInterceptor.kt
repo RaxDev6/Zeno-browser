@@ -68,16 +68,27 @@ class AppRequestInterceptor(
         }
 
         val services = context.components.services
-        return services.appLinksInterceptor.onLoadRequest(
-            engineSession,
-            uri,
-            lastUri,
-            hasUserGesture,
-            isSameDomain,
-            isRedirect,
-            isDirectNavigation,
-            isSubframeRequest,
-        ) ?: services.storyUTMRequestInterceptor.onLoadRequest(
+        // ZENO-HOOK: keep YouTube links inside Zeno when "Open YouTube links in Zeno" is enabled.
+        val skipAppLinksForYoutube =
+            !isSubframeRequest &&
+                app.zeno.browser.ZenoMediaSettings.shouldOpenYoutubeInZeno(context) &&
+                app.zeno.browser.ZenoMediaSettings.isYoutubeUri(uri)
+        val appLinksResponse =
+            if (skipAppLinksForYoutube) {
+                null
+            } else {
+                services.appLinksInterceptor.onLoadRequest(
+                    engineSession,
+                    uri,
+                    lastUri,
+                    hasUserGesture,
+                    isSameDomain,
+                    isRedirect,
+                    isDirectNavigation,
+                    isSubframeRequest,
+                )
+            }
+        return appLinksResponse ?: services.storyUTMRequestInterceptor.onLoadRequest(
             engineSession,
             uri,
             lastUri,

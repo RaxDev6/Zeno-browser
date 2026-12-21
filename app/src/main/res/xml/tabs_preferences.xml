@@ -4,6 +4,11 @@
    - file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
 <androidx.preference.PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
+    <app.zeno.browser.settings.SidebarTabsHelpPreference
+        android:key="zeno_tabs_sidebar_help"
+        app:allowDividerAbove="false"
+        app:allowDividerBelow="false" />
+
     <androidx.preference.PreferenceCategory
         android:layout="@layout/preference_cat_style"
         android:title="@string/preferences_tab_layout"

@@ -664,10 +664,7 @@ fun SidebarContent(
         // Where the Flap sits along the edge; while it's being moved, wherever the finger has it.
         var movingFlap by remember { mutableStateOf<Float?>(null) }
         LaunchedEffect(state.flapPosition) { movingFlap = null }
-        val edge = FlapEdge(edgeHeightPx.toFloat(), with(density) { SwipeZoneHeight.toPx() }, movingFlap ?: state.flapPosition)
-        if (state.isVisible && state.showsSwipeZone) {
-            SwipeZone(pull = pull, panelWidthPx = panelWidthPx, edge = edge, onReveal = { onIntent(SidebarIntent.Reveal) })
-        }
+        val edge = FlapEdge(edgeHeightPx.toFloat(), with(density) { FlapTouchHeight.toPx() }, movingFlap ?: state.flapPosition)
         // Auto-Hide's overlay; Collapsed Mode also reveals it for the Inactive Tabs Section.
         if (state.isVisible && (state.mode == SidebarMode.AutoHide || (state.mode == SidebarMode.Collapsed && state.isRevealed))) {
             AutoHideOverlay(state = state, onIntent = onIntent, onOverlayActiveChanged = onOverlayActiveChanged, pull = pull, tray = tray, trayWidth = trayWidth)
@@ -1033,11 +1030,11 @@ private fun Modifier.revealOnMouseDwell(onReveal: () -> Unit): Modifier =
         }
     }
 
-/** Sidebar Flap: visible handle size, and its (larger) touch target. */
-private val FlapVisualWidth = 12.dp
-private val FlapVisualHeight = 64.dp
-private val FlapTouchWidth = 32.dp
-private val FlapTouchHeight = 96.dp
+/** Sidebar Flap: minimal edge-integrated handle size, and its compact touch target. */
+private val FlapVisualWidth = 10.dp
+private val FlapVisualHeight = 56.dp
+private val FlapTouchWidth = 36.dp
+private val FlapTouchHeight = 84.dp
 
 /**
  * The Sidebar Flap: the Auto-Hide tray's handle. Hidden, it sits at the edge; it comes
@@ -1075,6 +1072,9 @@ private fun BoxScope.SidebarFlap(
                     alpha = if (out > 0f) tray.alpha.value else 1f
                 }
                 .size(FlapTouchWidth, FlapTouchHeight)
+                // Only the compact visible handle excludes the system Back gesture;
+                // the rest of the screen edge stays completely free for Android gesture navigation.
+                .systemGestureExclusion()
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -1121,9 +1121,9 @@ private fun BoxScope.SidebarFlap(
             Box(
                 modifier =
                     Modifier
-                        .size(3.dp, 20.dp)
+                        .size(2.5.dp, 22.dp)
                         .clip(RoundedCornerShape(2.dp))
-                        .background(colors.onSurfaceVariant.copy(alpha = if (held) 1f else 0.6f)),
+                        .background(colors.onSurfaceVariant.copy(alpha = if (held) 1f else 0.55f)),
             )
         }
     }
@@ -2279,6 +2279,21 @@ private fun SidebarPanel(
         // The media controls, at the bottom where the thumb is: the tab playing audio, whatever
         // is on screen (ticket 31).
         state.media?.let { media -> MediaControls(media, showLabels, onIntent) }
+        // Home & Private Browsing navigation switcher pinned at the bottom of the sidebar.
+        SidebarModeNavRow(
+            isPrivate = state.isPrivate,
+            showLabels = showLabels,
+            onSelectHome = {
+                if (state.isPrivate) {
+                    onIntent(SidebarIntent.SwitchBrowsingMode)
+                }
+            },
+            onSelectPrivate = {
+                if (!state.isPrivate) {
+                    onIntent(SidebarIntent.SwitchBrowsingMode)
+                }
+            },
+        )
         // The Sidebar Address Bar at the bottom edge, where the thumb lands first.
         if (showLabels) {
             state.address?.let { address ->
@@ -2308,6 +2323,117 @@ private fun SidebarPanel(
     }
     }
 }
+}
+
+/**
+ * Home & Private Browsing mode switcher at the bottom of the sidebar.
+ * Switching modes preserves independent Normal and Private tab collections without closing tabs.
+ */
+@Composable
+private fun SidebarModeNavRow(
+    isPrivate: Boolean,
+    showLabels: Boolean,
+    onSelectHome: () -> Unit,
+    onSelectPrivate: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    if (!showLabels) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            ModeNavPill(
+                selected = !isPrivate,
+                label = stringResource(R.string.zeno_sidebar_nav_home),
+                iconRes = R.drawable.zeno_ic_home_outline_24,
+                showLabel = false,
+                onClick = onSelectHome,
+                modifier = Modifier.size(40.dp),
+            )
+            ModeNavPill(
+                selected = isPrivate,
+                label = stringResource(R.string.zeno_sidebar_nav_private),
+                iconRes = if (isPrivate) R.drawable.zeno_ic_private_fill_24 else R.drawable.zeno_ic_private_24,
+                showLabel = false,
+                onClick = onSelectPrivate,
+                modifier = Modifier.size(40.dp),
+            )
+        }
+        return
+    }
+
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 6.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(colors.surfaceContainerHigh.copy(alpha = 0.65f))
+                .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ModeNavPill(
+            selected = !isPrivate,
+            label = stringResource(R.string.zeno_sidebar_nav_home),
+            iconRes = R.drawable.zeno_ic_home_outline_24,
+            showLabel = true,
+            onClick = onSelectHome,
+            modifier = Modifier.weight(1f).height(36.dp),
+        )
+        ModeNavPill(
+            selected = isPrivate,
+            label = stringResource(R.string.zeno_sidebar_nav_private),
+            iconRes = if (isPrivate) R.drawable.zeno_ic_private_fill_24 else R.drawable.zeno_ic_private_24,
+            showLabel = true,
+            onClick = onSelectPrivate,
+            modifier = Modifier.weight(1f).height(36.dp),
+        )
+    }
+}
+
+@Composable
+private fun ModeNavPill(
+    selected: Boolean,
+    label: String,
+    iconRes: Int,
+    showLabel: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        modifier =
+            modifier
+                .clip(RoundedCornerShape(10.dp))
+                .background(if (selected) colors.surface else Color.Transparent)
+                .clickable(role = Role.Tab, onClick = onClick)
+                .semantics {
+                    this.selected = selected
+                    contentDescription = label
+                }
+                .padding(horizontal = if (showLabel) 10.dp else 0.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            painter = painterResource(iconRes),
+            contentDescription = null,
+            tint = if (selected) colors.primary else colors.onSurfaceVariant,
+            modifier = Modifier.size(18.dp),
+        )
+        if (showLabel) {
+            Spacer(Modifier.width(6.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                color = if (selected) colors.onSurface else colors.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
 }
 
 /**

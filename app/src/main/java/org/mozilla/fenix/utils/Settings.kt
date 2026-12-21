@@ -671,7 +671,7 @@ class Settings(
     var privateBrowsingLockedFeatureEnabled by
         booleanPreference(
             key = appContext.getPreferenceKey(R.string.pref_key_private_browsing_locked_enabled),
-            default = { FxNimbus.features.privateBrowsingLock.value().enabled },
+            default = true,
         )
 
     var privateBrowsingModeLocked by
@@ -1712,7 +1712,7 @@ class Settings(
     var shouldUseExpandedToolbar by
         booleanPreference(
             key = appContext.getPreferenceKey(R.string.pref_key_toolbar_expanded),
-            default = { FxNimbus.features.defaultExpandedToolbar.value().enabled },
+            default = false,
             persistDefaultIfNotExists = true,
         )
 
@@ -2928,12 +2928,8 @@ class Settings(
      *   rendered on. Don't use application's context!
      */
     fun getBrowserToolbarHeight(uiContext: Context): Int {
-        val isTallWindow = uiContext.resources.configuration.screenHeightDp > TALL_SCREEN_HEIGHT_DP
-        val isWideWindow = uiContext.resources.configuration.screenWidthDp > WIDE_SCREEN_WIDTH_DP
-        val isBottomExpandedOnTallNarrowWindow =
-            toolbarPosition == ToolbarPosition.BOTTOM && shouldUseExpandedToolbar && isTallWindow && !isWideWindow
         val dimen =
-            if (isBottomExpandedOnTallNarrowWindow) {
+            if (toolbarPosition == ToolbarPosition.BOTTOM) {
                 R.dimen.composable_browser_toolbar_height_small
             } else {
                 R.dimen.composable_browser_toolbar_height

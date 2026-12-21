@@ -947,6 +947,11 @@ open class FenixApplication : Application(), Provider, ThemeProvider {
                 onUpdatePermissionRequest = components.addonUpdater::onUpdatePermissionRequest,
             )
             app.zeno.browser.ZenoForcedDarkFeature.syncAtStartup(this, components.core.engine)
+            // ZENO-HOOK: Settings -> Media YouTube filters, playback speed controls, and background play enforcement.
+            app.zeno.browser.ZenoYoutubeFiltersFeature.syncAtStartup(this, components.core.engine)
+            app.zeno.browser.ZenoMediaControlsFeature.syncAtStartup(this, components.core.engine)
+            app.zeno.browser.ZenoMediaSettings.installBackgroundPlayObserver(this, components.core.store)
+            // ZENO-HOOK-END
         } catch (e: UnsupportedOperationException) {
             logger.error("Failed to initialize web extension support", e)
         }

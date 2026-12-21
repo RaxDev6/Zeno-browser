@@ -726,4 +726,7 @@
     <string name="pref_key_zeno_news_provider_id" translatable="false">pref_key_zeno_news_provider_id</string>
     <string name="pref_key_zeno_news_custom_providers" translatable="false">pref_key_zeno_news_custom_providers</string>
     <string name="pref_key_zeno_news_add_provider" translatable="false">pref_key_zeno_news_add_provider</string>
+
+    <!-- Zeno Media Settings -->
+    <string name="pref_key_zeno_media" translatable="false">pref_key_zeno_media</string>
 </resources>

@@ -686,4 +686,56 @@
     <string name="zeno_news_provider_remove">Remove</string>
     <string name="zeno_news_provider_set_default">Set as default</string>
     <string name="zeno_news_provider_switch">Switch provider</string>
+
+    <!-- Settings -> Media -->
+    <string name="zeno_media_settings_title">Media</string>
+    <string name="zeno_media_section_general">General</string>
+    <string name="zeno_media_section_youtube">YouTube</string>
+    <string name="zeno_media_widevine_title">Widevine DRM</string>
+    <string name="zeno_media_widevine_summary">Use Widevine digital rights management (DRM) to view protected media content in the browser.</string>
+    <string name="zeno_media_background_play_title">Background play</string>
+    <string name="zeno_media_background_play_summary">Allows audio to play when you switch to another tab in Zeno or another app or your device screen is off.</string>
+    <string name="zeno_media_auto_pip_title">Automatic Pop-up Video (Picture-in-Picture)</string>
+    <string name="zeno_media_auto_pip_summary">Automatically continues playing videos in a floating window when you press the Home button, minimise Zeno or switch to another app.</string>
+
+    <!-- Vertical Tabs Onboarding & Settings Help -->
+    <string name="zeno_setup_vertical_tabs_title">Meet your Vertical Tabs</string>
+    <string name="zeno_setup_vertical_tabs_body">Access all your open tabs from the left sidebar. Simply swipe right from the marked handle to open your tabs, and swipe left to close them.</string>
+    <string name="zeno_setup_vertical_tabs_try_hint">Swipe right from the handle to try it</string>
+    <string name="zeno_setup_vertical_tabs_try_close_hint">Great! Now swipe left to close</string>
+    <string name="zeno_setup_vertical_tabs_tried">Nice! You\'re ready to browse</string>
+    <string name="zeno_tabs_sidebar_help_title">How to access sidebar tabs</string>
+    <string name="zeno_tabs_sidebar_help_body">Swipe right from the small handle on the left side of your screen to access your vertical tabs.</string>
+    <string name="zeno_tabs_sidebar_help_try">Try it now</string>
+
+    <!-- Sidebar Home / Private Browsing & Settings -> Incognito -->
+    <string name="zeno_sidebar_nav_home">Home</string>
+    <string name="zeno_sidebar_nav_private">Private</string>
+    <string name="zeno_settings_incognito_title">Incognito</string>
+    <string name="zeno_lock_private_browsing_title">Lock Private Browsing</string>
+    <string name="zeno_lock_private_browsing_summary">Require fingerprint or device PIN, pattern, or password to unlock private tabs when Zeno returns from the background.</string>
+
+    <!-- 3-dot Menu Media Settings & Fullscreen Orientation Lock -->
+    <string name="zeno_menu_media_speed_summary">Speed: %1$s (Default: %2$s)</string>
+    <string name="zeno_menu_playback_speed">Playback speed</string>
+    <string name="zeno_menu_default_speed_label">Default: %1$s</string>
+    <string name="zeno_menu_default_speed_saved">Default speed: %1$s</string>
+    <string name="zeno_menu_set_as_default">Set as default</string>
+    <string name="zeno_fullscreen_orientation_lock">Lock screen orientation</string>
+    <string name="zeno_fullscreen_orientation_unlock">Unlock screen orientation</string>
+    <string name="zeno_media_open_youtube_title">Open YouTube links in Zeno</string>
+    <string name="zeno_media_block_shorts_title">Block YouTube Shorts</string>
+    <string name="zeno_media_block_shorts_summary">Blocks Shorts from the home page, trending page and search results on youtube.com.</string>
+    <string name="zeno_media_block_playables_title">Block YouTube Playables</string>
+    <string name="zeno_media_block_playables_summary">Blocks Playables from appearing on the youtube.com home page &amp; search results.</string>
+    <string name="zeno_media_block_recommended_title">Block YouTube recommended content</string>
+    <string name="zeno_media_block_recommended_summary">Blocks the up next and end card elements on youtube.com.</string>
+    <string name="zeno_media_block_distracting_title">Block YouTube distracting elements</string>
+    <string name="zeno_media_block_distracting_summary">Blocks the sign in, menu, comments, and video info elements on youtube.com.</string>
+    <string name="zeno_media_block_thumbnails_title">Block YouTube thumbnails</string>
+    <string name="zeno_media_block_thumbnails_summary">Blocks thumbnails from appearing on the youtube.com home page &amp; search results.</string>
+    <string name="zeno_media_block_auto_dubbed_title">Block YouTube auto-dubbed videos</string>
+    <string name="zeno_media_block_auto_dubbed_summary">Blocks auto-dubbed videos from appearing on the youtube.com home page &amp; search results.</string>
+    <string name="zeno_media_block_members_only_title">Block YouTube members-only videos</string>
+    <string name="zeno_media_block_members_only_summary">Blocks members-only videos from appearing on the youtube.com home page &amp; search results.</string>
 </resources>
