@@ -5,6 +5,7 @@
 package org.mozilla.fenix.gecko
 
 import android.content.Context
+import android.util.Log
 import androidx.annotation.VisibleForTesting
 import kotlinx.coroutines.CoroutineScope
 import mozilla.components.browser.engine.gecko.autofill.GeckoAutocompleteStorageDelegate
@@ -26,6 +27,11 @@ import org.mozilla.geckoview.GeckoRuntime
 import org.mozilla.geckoview.GeckoRuntimeSettings
 
 object GeckoProvider {
+    private const val SHIELDS_TAG = "ZenoShields"
+    private const val UBLOCK_ORIGIN_ID = "uBlock0@raymondhill.net"
+    private const val UBLOCK_ORIGIN_ASSET_URL = "resource://android/assets/ublock/"
+    private const val PREF_UBLOCK_PB_INITIALIZED = "zeno_ublock_private_browsing_initialized"
+
     private var runtime: GeckoRuntime? = null
 
     /**
@@ -72,6 +78,42 @@ object GeckoProvider {
         }
 
         val geckoRuntime = GeckoRuntime.create(appContext, runtimeSettings)
+
+        geckoRuntime.webExtensionController
+            .ensureBuiltIn(UBLOCK_ORIGIN_ASSET_URL, UBLOCK_ORIGIN_ID)
+            .accept(
+                { extension ->
+                    Log.i(
+                        SHIELDS_TAG,
+                        "uBlock Origin ready (id=${extension?.id}, version=${extension?.metaData?.version})",
+                    )
+                    if (extension != null && !settings.preferences.getBoolean(PREF_UBLOCK_PB_INITIALIZED, false)) {
+                        settings.preferences.edit().putBoolean(PREF_UBLOCK_PB_INITIALIZED, true).apply()
+                        if (!extension.metaData.allowedInPrivateBrowsing) {
+                            geckoRuntime.webExtensionController
+                                .setAllowedInPrivateBrowsing(extension, true)
+                                .accept(
+                                    { updated ->
+                                        Log.i(
+                                            SHIELDS_TAG,
+                                            "uBlock Origin enabled in private browsing (allowed=${updated?.metaData?.allowedInPrivateBrowsing})",
+                                        )
+                                    },
+                                    { throwable ->
+                                        Log.e(
+                                            SHIELDS_TAG,
+                                            "Failed to allow uBlock Origin in private browsing",
+                                            throwable,
+                                        )
+                                    },
+                                )
+                        }
+                    }
+                },
+                { throwable ->
+                    Log.e(SHIELDS_TAG, "Failed to install built-in uBlock Origin", throwable)
+                },
+            )
 
         geckoRuntime.autocompleteStorageDelegate =
             GeckoAutocompleteStorageDelegate(

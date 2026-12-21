@@ -39,7 +39,21 @@ class TrackingProtectionPolicyFactory(
                         getAllowConvenienceTrackingProtection(),
                     )
                 settings.useCustomTrackingProtection -> return createCustomTrackingProtectionPolicy()
-                else -> TrackingProtectionPolicy.recommended()
+                else ->
+                    TrackingProtectionPolicy.select(
+                        trackingCategories =
+                            arrayOf(
+                                TrackingProtectionPolicy.TrackingCategory.CRYPTOMINING,
+                                TrackingProtectionPolicy.TrackingCategory.FINGERPRINTING,
+                            ),
+                        cookiePolicy = CookiePolicy.ACCEPT_FIRST_PARTY_AND_ISOLATE_OTHERS,
+                        strictSocialTrackingProtection = false,
+                        cookiePurging = true,
+                        allowListBaselineTrackingProtection = getAllowBaselineTrackingProtection(),
+                        allowListConvenienceTrackingProtection = getAllowConvenienceTrackingProtection(),
+                        fingerprintingProtection = true,
+                        fingerprintingProtectionPrivateBrowsing = true,
+                    )
             }
 
         return when {
