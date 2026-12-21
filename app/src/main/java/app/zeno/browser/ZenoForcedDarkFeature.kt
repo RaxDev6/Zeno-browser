@@ -60,7 +60,9 @@ object ZenoForcedDarkFeature {
                 }
             },
         )
-        controller.install(engine)
+        if (enabled) {
+            controller.install(engine)
+        }
     }
 
     /** Toggles Night Mode immediately across GeckoView and all open tabs. */
