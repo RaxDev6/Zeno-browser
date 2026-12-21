@@ -4,6 +4,7 @@
 
 package app.zeno.browser.ui
 
+import app.zeno.browser.SidebarAppearance
 import app.zeno.browser.theme.SidebarFill
 import app.zeno.browser.theme.sidebarFill
 import androidx.compose.runtime.withFrameNanos
@@ -219,14 +220,18 @@ val PersistentSidebarWidth = SidebarWidth.Standard.dp.dp
 /** Collapsed Mode width. */
 val CollapsedSidebarWidth = 56.dp
 
+/** Slim vertical icon rail width for Compact appearance variant. */
+val CompactRailWidth = 48.dp
+
 /** Width the Sidebar takes for [mode] at [width] (Zeno Settings); 0 when hidden. */
 fun sidebarWidth(
     mode: SidebarMode?,
     width: SidebarWidth = SidebarWidth.Standard,
+    appearance: SidebarAppearance = SidebarAppearance.Minimal,
 ): Dp =
     when (mode) {
         SidebarMode.Persistent -> width.dp.dp
-        SidebarMode.Collapsed -> CollapsedSidebarWidth
+        SidebarMode.Collapsed -> if (appearance == SidebarAppearance.Compact) CompactRailWidth else CollapsedSidebarWidth
         SidebarMode.AutoHide, null -> 0.dp
     }
 
@@ -710,7 +715,7 @@ private fun DockedSidebar(
     onIntent: (SidebarIntent) -> Unit,
     onDockedWidthChanged: (Dp) -> Unit,
 ) {
-    val targetWidth = sidebarWidth(state.mode.takeIf { state.isVisible }, state.width)
+    val targetWidth = sidebarWidth(state.mode.takeIf { state.isVisible }, state.width, state.look.appearance)
     val dir = LocalSidebarSide.current.dir
     val width = remember { Animatable(targetWidth.value) }
     // Horizontal offset used to slide the docked Sidebar out to (and in from) Auto-Hide.
@@ -1030,10 +1035,10 @@ private fun Modifier.revealOnMouseDwell(onReveal: () -> Unit): Modifier =
         }
     }
 
-/** Sidebar Flap: minimal edge-integrated handle size, and its compact touch target. */
-private val FlapVisualWidth = 10.dp
-private val FlapVisualHeight = 56.dp
-private val FlapTouchWidth = 36.dp
+/** Sidebar Flap: minimal unobtrusive edge grip indicator with generous touch target. */
+private val FlapVisualWidth = 3.dp
+private val FlapVisualHeight = 28.dp
+private val FlapTouchWidth = 32.dp
 private val FlapTouchHeight = 84.dp
 
 /**
@@ -1108,24 +1113,21 @@ private fun BoxScope.SidebarFlap(
                 .testTag(SidebarTestTag.FLAP),
         contentAlignment = Alignment.CenterStart,
     ) {
+        // Minimal transparent edge grip line — no bulky solid/light-blue background container.
         Box(
             modifier =
                 Modifier
+                    .padding(start = 3.dp)
                     .size(FlapVisualWidth, FlapVisualHeight)
-                    .clip(RoundedCornerShape(topEnd = 8.dp, bottomEnd = 8.dp))
-                    // The Sidebar's own colour: the handle reads as part of the tray.
-                    .background(app.zeno.browser.theme.LocalFrameTint.current?.middle ?: colors.surface),
-            contentAlignment = Alignment.Center,
-        ) {
-            // A short grip line, brighter while held.
-            Box(
-                modifier =
-                    Modifier
-                        .size(2.5.dp, 22.dp)
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(colors.onSurfaceVariant.copy(alpha = if (held) 1f else 0.55f)),
-            )
-        }
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(
+                        if (held) {
+                            colors.primary.copy(alpha = 0.9f)
+                        } else {
+                            colors.onSurfaceVariant.copy(alpha = 0.38f)
+                        },
+                    ),
+        )
     }
 }
 
@@ -1389,6 +1391,50 @@ private fun SidebarPanel(
     modifier: Modifier = Modifier,
 ) {
     val showLabels = titleAlpha > 0f
+    val colors = MaterialTheme.colorScheme
+    val look = state.look
+    val panelModifier =
+        when {
+            state.isRevealed -> {
+                // Opened slide-out panel keeps a crisp, readable surface.
+                modifier
+                    .fillMaxHeight()
+                    .background(colors.surface.copy(alpha = 0.96f))
+            }
+            look.appearance == SidebarAppearance.Minimal -> {
+                // Transparent icon-only rail: blends directly with the webpage.
+                modifier
+                    .fillMaxHeight()
+                    .background(Color.Transparent)
+            }
+            look.appearance == SidebarAppearance.Floating -> {
+                // Subtle floating translucent container with soft rounded corners.
+                modifier
+                    .fillMaxHeight()
+                    .padding(horizontal = 4.dp, vertical = 12.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(colors.surface.copy(alpha = 0.78f))
+            }
+            look.appearance == SidebarAppearance.Compact -> {
+                // Slim vertical rail with minimal translucent tint.
+                modifier
+                    .fillMaxHeight()
+                    .background(colors.surface.copy(alpha = 0.08f))
+            }
+            look.appearance == SidebarAppearance.Custom -> {
+                val radius = look.customCornerRadiusDp.coerceIn(0f, 28f).dp
+                val alpha = look.customOpacity.coerceIn(0f, 1f)
+                modifier
+                    .fillMaxHeight()
+                    .then(if (radius > 0.dp) Modifier.padding(horizontal = 2.dp, vertical = 8.dp).clip(RoundedCornerShape(radius)) else Modifier)
+                    .background(colors.surface.copy(alpha = alpha))
+            }
+            else -> {
+                modifier
+                    .fillMaxHeight()
+                    .background(Color.Transparent)
+            }
+        }
     // The frame's geometry, for pieces that paint its gradient aligned to where they sit (45).
     var frameTopInRoot by remember { mutableFloatStateOf(0f) }
     var frameHeightPx by remember { mutableFloatStateOf(0f) }
@@ -1396,9 +1442,7 @@ private fun SidebarPanel(
     CompositionLocalProvider(LocalLayoutDirection provides LocalSidebarSide.current.contentDirection) {
     BoxWithConstraints(
         modifier =
-            modifier
-                .fillMaxHeight()
-                .frameBackground()
+            panelModifier
                 .onGloballyPositioned {
                     frameTopInRoot = it.positionInRoot().y
                     frameHeightPx = it.size.height.toFloat()

@@ -139,30 +139,55 @@ class CustomizationFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFrag
     }
 
     private fun updateToolbarShortcut() {
-        val category = requirePreference<PreferenceCategory>(R.string.pref_key_customization_category_toolbar_shortcut)
+        val category1 = requirePreference<PreferenceCategory>(R.string.pref_key_customization_category_toolbar_shortcut)
+        val category2 = requirePreference<PreferenceCategory>(R.string.pref_key_customization_category_toolbar_shortcut_2)
         val settings = requireComponents.settings
         val isExpandedToolbarEnabled = settings.shouldUseExpandedToolbar && isTallWindow() && !isWideWindow()
-        val isAnyShortcutSelectedForSimpleToolbar = settings.toolbarSimpleShortcutKey != ShortcutType.NONE.value
+        val isAnyShortcut1SelectedForSimpleToolbar = settings.toolbarSimpleShortcutKey != ShortcutType.NONE.value
+        val isAnyShortcut2SelectedForSimpleToolbar = settings.toolbarSimpleShortcut2Key != ShortcutType.NONE.value
 
-        val shortcutPreference =
+        val shortcut1Preference =
             if (isExpandedToolbarEnabled) {
                 buildExpandedToolbarCustomButtonSetting()
             } else if (settings.isTabStripEnabled) {
                 if (settings.toolbarTabStripShortcutKey != ShortcutType.NONE.value) {
-                    buildTabStripToolbarWithCustomButtonSelectedSetting()
+                    buildTabStripToolbarWithCustomButtonSelectedSetting(slot = 1)
                 } else {
-                    buildTabStripToolbarWithNoCustomButtonSelectedSetting()
+                    buildTabStripToolbarWithNoCustomButtonSelectedSetting(slot = 1)
                 }
-            } else if (isAnyShortcutSelectedForSimpleToolbar) {
-                buildSimpleToolbarWithCustomButtonSelectedSetting()
+            } else if (isAnyShortcut1SelectedForSimpleToolbar) {
+                buildSimpleToolbarWithCustomButtonSelectedSetting(slot = 1)
             } else {
-                buildSimpleToolbarWithNoCustomButtonSelectedSetting()
+                buildSimpleToolbarWithNoCustomButtonSelectedSetting(slot = 1)
             }
-        category.apply {
+        category1.apply {
             removeAll()
-            addPreference(shortcutPreference)
-            val shortcutOptions = shortcutPreference.getShortcutOptions()
-            shortcutOptions.forEach(::addPreference)
+            addPreference(shortcut1Preference)
+            shortcut1Preference.getShortcutOptions().forEach(::addPreference)
+        }
+
+        if (isExpandedToolbarEnabled) {
+            category2.isVisible = false
+            category2.removeAll()
+        } else {
+            category2.isVisible = true
+            val shortcut2Preference =
+                if (settings.isTabStripEnabled) {
+                    if (settings.toolbarTabStripShortcut2Key != ShortcutType.NONE.value) {
+                        buildTabStripToolbarWithCustomButtonSelectedSetting(slot = 2)
+                    } else {
+                        buildTabStripToolbarWithNoCustomButtonSelectedSetting(slot = 2)
+                    }
+                } else if (isAnyShortcut2SelectedForSimpleToolbar) {
+                    buildSimpleToolbarWithCustomButtonSelectedSetting(slot = 2)
+                } else {
+                    buildSimpleToolbarWithNoCustomButtonSelectedSetting(slot = 2)
+                }
+            category2.apply {
+                removeAll()
+                addPreference(shortcut2Preference)
+                shortcut2Preference.getShortcutOptions().forEach(::addPreference)
+            }
         }
     }
 
@@ -173,9 +198,12 @@ class CustomizationFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFrag
             isTranslationsFeatureEnabled = dynamicFeaturesStatus.isTranslationsFeatureEnabled
         }
 
-    private fun buildSimpleToolbarWithCustomButtonSelectedSetting() =
+    private fun buildSimpleToolbarWithCustomButtonSelectedSetting(slot: Int = 1) =
         ToolbarSimpleShortcutPreference(requireContext()).apply {
-            key = getString(R.string.pref_key_toolbar_simple_shortcut)
+            shortcutSlot = slot
+            key = getString(
+                if (slot == 2) R.string.pref_key_toolbar_simple_shortcut_2 else R.string.pref_key_toolbar_simple_shortcut,
+            )
             layoutResource = R.layout.preference_toolbar_shortcut
             isTranslationsFeatureEnabled = dynamicFeaturesStatus.isTranslationsFeatureEnabled
             optionChangedListener = { newOption ->
@@ -185,9 +213,16 @@ class CustomizationFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFrag
             }
         }
 
-    private fun buildSimpleToolbarWithNoCustomButtonSelectedSetting() =
+    private fun buildSimpleToolbarWithNoCustomButtonSelectedSetting(slot: Int = 1) =
         ToolbarSimpleNoShortcutPreference(requireContext()).apply {
-            key = getString(R.string.pref_key_toolbar_simple_no_shortcut)
+            shortcutSlot = slot
+            key = getString(
+                if (slot == 2) {
+                    R.string.pref_key_toolbar_simple_no_shortcut_2
+                } else {
+                    R.string.pref_key_toolbar_simple_no_shortcut
+                },
+            )
             layoutResource = R.layout.preference_toolbar_shortcut
             isTranslationsFeatureEnabled = dynamicFeaturesStatus.isTranslationsFeatureEnabled
             optionChangedListener = { newOption ->
@@ -197,9 +232,16 @@ class CustomizationFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFrag
             }
         }
 
-    private fun buildTabStripToolbarWithCustomButtonSelectedSetting() =
+    private fun buildTabStripToolbarWithCustomButtonSelectedSetting(slot: Int = 1) =
         ToolbarTabStripShortcutPreference(requireContext()).apply {
-            key = getString(R.string.pref_key_toolbar_tab_strip_shortcut)
+            shortcutSlot = slot
+            key = getString(
+                if (slot == 2) {
+                    R.string.pref_key_toolbar_tab_strip_shortcut_2
+                } else {
+                    R.string.pref_key_toolbar_tab_strip_shortcut
+                },
+            )
             layoutResource = R.layout.preference_toolbar_shortcut
             isTranslationsFeatureEnabled = dynamicFeaturesStatus.isTranslationsFeatureEnabled
             optionChangedListener = { newOption ->
@@ -209,9 +251,16 @@ class CustomizationFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFrag
             }
         }
 
-    private fun buildTabStripToolbarWithNoCustomButtonSelectedSetting() =
+    private fun buildTabStripToolbarWithNoCustomButtonSelectedSetting(slot: Int = 1) =
         ToolbarTabStripNoShortcutPreference(requireContext()).apply {
-            key = getString(R.string.pref_key_toolbar_tab_strip_no_shortcut)
+            shortcutSlot = slot
+            key = getString(
+                if (slot == 2) {
+                    R.string.pref_key_toolbar_tab_strip_no_shortcut_2
+                } else {
+                    R.string.pref_key_toolbar_tab_strip_no_shortcut
+                },
+            )
             layoutResource = R.layout.preference_toolbar_shortcut
             isTranslationsFeatureEnabled = dynamicFeaturesStatus.isTranslationsFeatureEnabled
             optionChangedListener = { newOption ->
@@ -516,11 +565,18 @@ object ToolbarShortcutSettingsSearchProvider : SettingsSearchProvider {
     override fun getSearchItems(context: Context) =
         listOf(
             SettingsSearchItem(
-                title = context.getString(R.string.preferences_toolbar_shortcut),
+                title = context.getString(R.string.zeno_preferences_toolbar_shortcut_1),
                 summary = "",
                 preferenceKey = context.getString(R.string.pref_key_customization_category_toolbar_shortcut),
                 categoryHeader = context.getString(preferenceFileInformation.categoryHeaderResourceId),
                 preferenceFileInformation = preferenceFileInformation,
-            )
+            ),
+            SettingsSearchItem(
+                title = context.getString(R.string.zeno_preferences_toolbar_shortcut_2),
+                summary = "",
+                preferenceKey = context.getString(R.string.pref_key_customization_category_toolbar_shortcut_2),
+                categoryHeader = context.getString(preferenceFileInformation.categoryHeaderResourceId),
+                preferenceFileInformation = preferenceFileInformation,
+            ),
         )
 }

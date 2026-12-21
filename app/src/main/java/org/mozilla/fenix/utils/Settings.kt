@@ -237,6 +237,29 @@ class Settings(
     val activeSimpleToolbarShortcutKey: String
         get() = if (isTabStripEnabled) toolbarTabStripShortcutKey else toolbarSimpleShortcutKey
 
+    /** Indicates what simple toolbar shortcut 2 key is currently selected. */
+    var toolbarSimpleShortcut2Key: String by
+        stringPreference(
+            key = appContext.getPreferenceKey(R.string.pref_key_toolbar_simple_shortcut_2),
+            default = { ShortcutType.SHARE.value },
+            persistDefaultIfNotExists = true,
+        )
+
+    /** Indicates what tab-strip toolbar shortcut 2 key is currently selected. */
+    var toolbarTabStripShortcut2Key: String by
+        stringPreference(
+            key = appContext.getPreferenceKey(R.string.pref_key_toolbar_tab_strip_shortcut_2),
+            default = { ShortcutType.BOOKMARK.value },
+            persistDefaultIfNotExists = true,
+        )
+
+    /**
+     * The shortcut key that the simple toolbar's secondary slot should currently use: the tab-strip specific key when
+     * the tab strip is enabled, otherwise the regular simple toolbar shortcut 2 key.
+     */
+    val activeSimpleToolbarShortcut2Key: String
+        get() = if (isTabStripEnabled) toolbarTabStripShortcut2Key else toolbarSimpleShortcut2Key
+
     /** Indicates if the Pocket recommendations homescreen section should also show sponsored stories. */
     @Suppress("DEPRECATION")
     val showPocketSponsoredStories by
@@ -2190,6 +2213,68 @@ class Settings(
         }
     }
 
+    /**
+     * Per-domain aware check for whether a specific [url] may be opened in an external app.
+     * Returns `true` to allow app-link handling, `false` to keep in Zeno, or `null` to defer to global setting.
+     */
+    fun shouldOpenSpecificUrlInApp(url: String): Boolean? {
+        val pref = app.zeno.browser.settings.DomainAppLinkPreferences.findForUrl(preferences, url) ?: return null
+        return when (pref.action) {
+            app.zeno.browser.settings.DomainLinkAction.ALWAYS_OPEN_IN_APP -> {
+                if (pref.packageName.isNotEmpty() &&
+                    !app.zeno.browser.settings.DomainAppLinkPreferences.isAppInstalled(appContext, pref.packageName)
+                ) {
+                    false
+                } else {
+                    true
+                }
+            }
+            app.zeno.browser.settings.DomainLinkAction.OPEN_IN_ZENO -> false
+            app.zeno.browser.settings.DomainLinkAction.ASK -> true
+        }
+    }
+
+    /**
+     * Per-domain aware check for whether the user should be prompted before opening [url] in [packageName].
+     */
+    fun shouldPromptForUrl(url: String, packageName: String): Boolean {
+        val pref = app.zeno.browser.settings.DomainAppLinkPreferences.findForUrl(preferences, url)
+            ?: return shouldPromptOpenLinksInApp()
+
+        return when (pref.action) {
+            app.zeno.browser.settings.DomainLinkAction.ALWAYS_OPEN_IN_APP -> {
+                val installed = pref.packageName.isEmpty() ||
+                    app.zeno.browser.settings.DomainAppLinkPreferences.isAppInstalled(appContext, pref.packageName)
+                // Bypass prompt only when the preferred app is installed and matches (or no specific pkg pinned).
+                !(installed && (pref.packageName.isEmpty() || pref.packageName == packageName))
+            }
+            app.zeno.browser.settings.DomainLinkAction.OPEN_IN_ZENO -> false
+            app.zeno.browser.settings.DomainLinkAction.ASK -> true
+        }
+    }
+
+    /** Saves a per-domain "Always open in this app" preference without modifying the global setting. */
+    fun saveAlwaysOpenDomainPreference(url: String, packageName: String, appName: String) {
+        val domain = app.zeno.browser.settings.DomainAppLinkPreferences.extractDomain(url) ?: return
+        val resolvedName = appName.ifBlank {
+            app.zeno.browser.settings.DomainAppLinkPreferences.getAppLabel(appContext, packageName)
+                ?: packageName
+        }
+        app.zeno.browser.settings.DomainAppLinkPreferences.save(
+            preferences,
+            app.zeno.browser.settings.DomainAppLinkPreference(
+                domain = domain,
+                packageName = packageName,
+                appName = resolvedName,
+                action = app.zeno.browser.settings.DomainLinkAction.ALWAYS_OPEN_IN_APP,
+            ),
+        )
+    }
+
+    /** Returns the saved domain link preference matching [url], if any. */
+    fun getDomainAppLinkPreference(url: String): app.zeno.browser.settings.DomainAppLinkPreference? =
+        app.zeno.browser.settings.DomainAppLinkPreferences.findForUrl(preferences, url)
+
     /** Check to see if we need to prompt the user if the link can be opened in an external app */
     fun shouldPromptOpenLinksInApp(): Boolean {
         return when (openLinksInExternalApp) {
@@ -3578,6 +3663,51 @@ class Settings(
             default = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS).path,
         )
 
+    var downloadManagerMode: app.zeno.browser.settings.DownloadManagerMode
+        get() {
+            val stored = preferences.getString(
+                appContext.getPreferenceKey(R.string.pref_key_download_manager_mode),
+                null,
+            )
+            if (stored != null) {
+                return app.zeno.browser.settings.DownloadManagerMode.fromStorageValue(stored)
+            }
+            // Migrate legacy boolean switch gracefully if user had it enabled.
+            val legacyExternal = preferences.getBoolean(
+                appContext.getPreferenceKey(R.string.pref_key_external_download_manager),
+                false,
+            )
+            return if (legacyExternal) {
+                app.zeno.browser.settings.DownloadManagerMode.ASK
+            } else {
+                app.zeno.browser.settings.DownloadManagerMode.ZENO
+            }
+        }
+        set(value) {
+            preferences.edit {
+                putString(
+                    appContext.getPreferenceKey(R.string.pref_key_download_manager_mode),
+                    value.storageValue,
+                )
+                putBoolean(
+                    appContext.getPreferenceKey(R.string.pref_key_external_download_manager),
+                    value != app.zeno.browser.settings.DownloadManagerMode.ZENO,
+                )
+            }
+        }
+
+    var externalDownloadManagerPackage by
+        stringPreference(
+            appContext.getPreferenceKey(R.string.pref_key_external_download_manager_package),
+            default = "",
+        )
+
+    var externalDownloadManagerName by
+        stringPreference(
+            appContext.getPreferenceKey(R.string.pref_key_external_download_manager_name),
+            default = "",
+        )
+
     /** Whether WebCompat Reporter enhancements is enabled. */
     var webCompatReporterEnhancementsEnabled by
         booleanPreference(
@@ -3760,17 +3890,31 @@ class Settings(
             default = "[]",
         )
 
-    /** Selected news language code (e.g. "mr", "hi", "en", "bn", "ta", "te", "gu", "kn", "ml"). */
+    /** Selected news language code (e.g. "mr", "hi", "en", "bn", "ta", "te", "gu", "kn", "ml", "pa", "or", "as", "ur"). */
     var zenoNewsLanguage by
         stringPreference(
             key = "pref_key_zeno_news_language",
             default = "en",
         )
 
-    /** JSON array of enabled regional newspaper source IDs (defaults to Sakal & Lokmat for Marathi). */
+    /** JSON array of selected news language codes for multi-language feeds. */
+    var zenoNewsLanguagesJson by
+        stringPreference(
+            key = "pref_key_zeno_news_languages",
+            default = "",
+        )
+
+    /** JSON array of enabled regional newspaper source IDs (defaults to Sakal, Lokmat, Pudhari, Punyanagari, Maharashtra Times, Loksatta, Divya Marathi for Marathi). */
     var zenoNewsRegionalSourcesJson by
         stringPreference(
             key = "pref_key_zeno_news_regional_sources",
             default = "",
+        )
+
+    /** JSON array of user-added custom regional newspaper sources. */
+    var zenoNewsCustomRegionalSourcesJson by
+        stringPreference(
+            key = "pref_key_zeno_news_custom_regional_sources",
+            default = "[]",
         )
 }

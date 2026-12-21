@@ -4,13 +4,16 @@
 
 package org.mozilla.fenix.theme
 
+import androidx.compose.foundation.text.selection.LocalTextSelectionColors
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
+import app.zeno.browser.theme.ZenoBrowserFonts
 import app.zeno.browser.theme.ZenoBrowserThemes
 import mozilla.components.compose.base.theme.AcornColors
 import mozilla.components.compose.base.theme.AcornGradientScheme
@@ -53,7 +56,9 @@ fun FirefoxTheme(
 
     val context = LocalContext.current
     ZenoBrowserThemes.ensureLoaded(context)
+    ZenoBrowserFonts.ensureLoaded(context)
     val selectedThemeKey by ZenoBrowserThemes.selectedThemeKey.collectAsState()
+    val selectedFontKey by ZenoBrowserFonts.selectedFontKey.collectAsState()
     val baseColorScheme: ColorScheme =
         when (theme) {
             Theme.Light -> acornLightColorScheme()
@@ -93,8 +98,20 @@ fun FirefoxTheme(
             colors = colors,
             colorScheme = colorScheme,
             gradients = gradients,
-            content = content,
-        )
+        ) {
+            val selectionColors = LocalTextSelectionColors.current
+            val typography = ZenoBrowserFonts.applyToTypography(MaterialTheme.typography, selectedFontKey)
+            MaterialTheme(
+                colorScheme = MaterialTheme.colorScheme,
+                shapes = MaterialTheme.shapes,
+                typography = typography,
+            ) {
+                CompositionLocalProvider(
+                    LocalTextSelectionColors provides selectionColors,
+                    content = content,
+                )
+            }
+        }
     }
 }
 

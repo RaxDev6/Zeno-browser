@@ -17,15 +17,19 @@ enum class NewsLanguage(
     val gl: String,
     val ceid: String,
 ) {
-    MARATHI("mr", "मराठी", "Marathi", "mr", "IN", "IN:mr"),
-    HINDI("hi", "हिन्दी", "Hindi", "hi", "IN", "IN:hi"),
     ENGLISH("en", "English", "English", "en-IN", "IN", "IN:en"),
+    HINDI("hi", "हिन्दी", "Hindi", "hi", "IN", "IN:hi"),
+    MARATHI("mr", "मराठी", "Marathi", "mr", "IN", "IN:mr"),
     BENGALI("bn", "বাংলা", "Bengali", "bn", "IN", "IN:bn"),
     TAMIL("ta", "தமிழ்", "Tamil", "ta", "IN", "IN:ta"),
     TELUGU("te", "తెలుగు", "Telugu", "te", "IN", "IN:te"),
-    GUJARATI("gu", "ગુજરાતી", "Gujarati", "gu", "IN", "IN:gu"),
     KANNADA("kn", "ಕನ್ನಡ", "Kannada", "kn", "IN", "IN:kn"),
     MALAYALAM("ml", "മലയാളം", "Malayalam", "ml", "IN", "IN:ml"),
+    GUJARATI("gu", "ગુજરાતી", "Gujarati", "gu", "IN", "IN:gu"),
+    PUNJABI("pa", "ਪੰਜਾਬੀ", "Punjabi", "pa", "IN", "IN:pa"),
+    ODIA("or", "ଓଡ଼ିଆ", "Odia", "or", "IN", "IN:or"),
+    ASSAMESE("as", "অসমীয়া", "Assamese", "as", "IN", "IN:as"),
+    URDU("ur", "اردو", "Urdu", "ur", "IN", "IN:ur"),
     ;
 
     val topStoriesUrl: String
@@ -47,6 +51,7 @@ data class RegionalNewsSource(
     val languageCode: String,
     val siteDomain: String,
     val isDefault: Boolean = false,
+    val isCustom: Boolean = false,
 ) {
     fun feedUrlFor(language: NewsLanguage, query: String? = null): String {
         val baseQuery =
@@ -79,11 +84,20 @@ data class RegionalNewsSource(
                     isDefault = true,
                 ),
                 RegionalNewsSource(
-                    id = "loksatta",
-                    name = "Loksatta",
-                    nativeName = "लोकसत्ता",
+                    id = "pudhari",
+                    name = "Pudhari",
+                    nativeName = "पुढारी",
                     languageCode = NewsLanguage.MARATHI.code,
-                    siteDomain = "loksatta.com",
+                    siteDomain = "pudhari.news",
+                    isDefault = true,
+                ),
+                RegionalNewsSource(
+                    id = "punyanagari",
+                    name = "Punyanagari",
+                    nativeName = "पुण्यनगरी",
+                    languageCode = NewsLanguage.MARATHI.code,
+                    siteDomain = "punyanagari.in",
+                    isDefault = true,
                 ),
                 RegionalNewsSource(
                     id = "maharashtratimes",
@@ -91,6 +105,23 @@ data class RegionalNewsSource(
                     nativeName = "महाराष्ट्र टाइम्स",
                     languageCode = NewsLanguage.MARATHI.code,
                     siteDomain = "maharashtratimes.com",
+                    isDefault = true,
+                ),
+                RegionalNewsSource(
+                    id = "loksatta",
+                    name = "Loksatta",
+                    nativeName = "लोकसत्ता",
+                    languageCode = NewsLanguage.MARATHI.code,
+                    siteDomain = "loksatta.com",
+                    isDefault = true,
+                ),
+                RegionalNewsSource(
+                    id = "divyamarathi",
+                    name = "Divya Marathi",
+                    nativeName = "दिव्य मराठी",
+                    languageCode = NewsLanguage.MARATHI.code,
+                    siteDomain = "divyamarathi.bhaskar.com",
+                    isDefault = true,
                 ),
                 RegionalNewsSource(
                     id = "tv9marathi",
@@ -107,6 +138,20 @@ data class RegionalNewsSource(
                     siteDomain = "marathi.abplive.com",
                 ),
             )
+
+        fun normalizeDomain(rawDomain: String): String? {
+            val cleaned =
+                rawDomain
+                    .trim()
+                    .removePrefix("https://")
+                    .removePrefix("http://")
+                    .removePrefix("www.")
+                    .substringBefore("/")
+                    .substringBefore("?")
+                    .trim()
+                    .lowercase()
+            return cleaned.takeIf { it.isNotEmpty() && it.contains('.') && !it.contains(' ') }
+        }
 
         fun sourcesFor(language: NewsLanguage): List<RegionalNewsSource> =
             when (language) {
@@ -132,45 +177,35 @@ enum class GoogleNewsTopic(
     private val topicKey: String?,
     private val searchQuery: String,
 ) {
-    SPORTS(
-        id = "sports",
-        emoji = "🏀",
-        label = "Sports",
-        marathiLabel = "क्रीडा",
-        hindiLabel = "खेल",
-        feedUrl = "https://news.google.com/rss/headlines/section/TOPIC/SPORTS?hl=en-IN&gl=IN&ceid=IN:en",
-        topicKey = "SPORTS",
-        searchQuery = "sports cricket",
-    ),
-    EDUCATION(
-        id = "education",
-        emoji = "🎓",
-        label = "Education",
-        marathiLabel = "शिक्षण",
-        hindiLabel = "शिक्षा",
-        feedUrl = "https://news.google.com/rss/search?q=education&hl=en-IN&gl=IN&ceid=IN:en",
+    TOP_STORIES(
+        id = "top_stories",
+        emoji = "🔥",
+        label = "Top Stories",
+        marathiLabel = "ताज्या बातम्या",
+        hindiLabel = "प्रमुख समाचार",
+        feedUrl = "https://news.google.com/rss?hl=en-IN&gl=IN&ceid=IN:en",
         topicKey = null,
-        searchQuery = "education",
+        searchQuery = "",
     ),
-    TECHNOLOGY(
-        id = "technology",
-        emoji = "💻",
-        label = "Technology",
-        marathiLabel = "तंत्रज्ञान",
-        hindiLabel = "तकनीक",
-        feedUrl = "https://news.google.com/rss/headlines/section/TOPIC/TECHNOLOGY?hl=en-IN&gl=IN&ceid=IN:en",
-        topicKey = "TECHNOLOGY",
-        searchQuery = "technology",
+    INDIA_NEWS(
+        id = "india_news",
+        emoji = "🇮🇳",
+        label = "India & Politics",
+        marathiLabel = "भारत व राजकारण",
+        hindiLabel = "भारत और राजनीति",
+        feedUrl = "https://news.google.com/rss/headlines/section/GEO/India?hl=en-IN&gl=IN&ceid=IN:en",
+        topicKey = "NATION",
+        searchQuery = "India politics",
     ),
-    SCIENCE(
-        id = "science",
-        emoji = "🔬",
-        label = "Science",
-        marathiLabel = "विज्ञान",
-        hindiLabel = "विज्ञान",
-        feedUrl = "https://news.google.com/rss/headlines/section/TOPIC/SCIENCE?hl=en-IN&gl=IN&ceid=IN:en",
-        topicKey = "SCIENCE",
-        searchQuery = "science",
+    MAHARASHTRA_NEWS(
+        id = "maharashtra_news",
+        emoji = "🗞️",
+        label = "Maharashtra News",
+        marathiLabel = "महाराष्ट्र बातम्या",
+        hindiLabel = "महाराष्ट्र समाचार",
+        feedUrl = "https://news.google.com/rss/search?q=Maharashtra+news&hl=en-IN&gl=IN&ceid=IN:en",
+        topicKey = null,
+        searchQuery = "Maharashtra news",
     ),
     WORLD_NEWS(
         id = "world_news",
@@ -182,15 +217,25 @@ enum class GoogleNewsTopic(
         topicKey = "WORLD",
         searchQuery = "world news",
     ),
-    INDIA_NEWS(
-        id = "india_news",
-        emoji = "🇮🇳",
-        label = "India",
-        marathiLabel = "महाराष्ट्र व देश",
-        hindiLabel = "भारत",
-        feedUrl = "https://news.google.com/rss/headlines/section/GEO/India?hl=en-IN&gl=IN&ceid=IN:en",
-        topicKey = "NATION",
-        searchQuery = "India",
+    SPORTS(
+        id = "sports",
+        emoji = "🏀",
+        label = "Sports",
+        marathiLabel = "क्रीडा",
+        hindiLabel = "खेल",
+        feedUrl = "https://news.google.com/rss/headlines/section/TOPIC/SPORTS?hl=en-IN&gl=IN&ceid=IN:en",
+        topicKey = "SPORTS",
+        searchQuery = "sports cricket",
+    ),
+    TECHNOLOGY(
+        id = "technology",
+        emoji = "💻",
+        label = "Technology",
+        marathiLabel = "तंत्रज्ञान",
+        hindiLabel = "तकनीक",
+        feedUrl = "https://news.google.com/rss/headlines/section/TOPIC/TECHNOLOGY?hl=en-IN&gl=IN&ceid=IN:en",
+        topicKey = "TECHNOLOGY",
+        searchQuery = "technology",
     ),
     BUSINESS(
         id = "business",
@@ -202,16 +247,6 @@ enum class GoogleNewsTopic(
         topicKey = "BUSINESS",
         searchQuery = "business",
     ),
-    GAMING(
-        id = "gaming",
-        emoji = "🎮",
-        label = "Gaming",
-        marathiLabel = "गेमिंग",
-        hindiLabel = "गेमिंग",
-        feedUrl = "https://news.google.com/rss/search?q=gaming+video+games&hl=en-IN&gl=IN&ceid=IN:en",
-        topicKey = null,
-        searchQuery = "gaming",
-    ),
     ENTERTAINMENT(
         id = "entertainment",
         emoji = "🎬",
@@ -221,6 +256,26 @@ enum class GoogleNewsTopic(
         feedUrl = "https://news.google.com/rss/headlines/section/TOPIC/ENTERTAINMENT?hl=en-IN&gl=IN&ceid=IN:en",
         topicKey = "ENTERTAINMENT",
         searchQuery = "entertainment",
+    ),
+    EDUCATION(
+        id = "education",
+        emoji = "🎓",
+        label = "Education",
+        marathiLabel = "शिक्षण",
+        hindiLabel = "शिक्षा",
+        feedUrl = "https://news.google.com/rss/search?q=education&hl=en-IN&gl=IN&ceid=IN:en",
+        topicKey = null,
+        searchQuery = "education",
+    ),
+    SCIENCE(
+        id = "science",
+        emoji = "🔬",
+        label = "Science",
+        marathiLabel = "विज्ञान",
+        hindiLabel = "विज्ञान",
+        feedUrl = "https://news.google.com/rss/headlines/section/TOPIC/SCIENCE?hl=en-IN&gl=IN&ceid=IN:en",
+        topicKey = "SCIENCE",
+        searchQuery = "science",
     ),
     HEALTH(
         id = "health",
@@ -235,12 +290,22 @@ enum class GoogleNewsTopic(
     AUTOMOBILE(
         id = "automobile",
         emoji = "🚗",
-        label = "Automobile",
+        label = "Auto",
         marathiLabel = "ऑटोमोबाईल",
         hindiLabel = "ऑटोमोबाइल",
         feedUrl = "https://news.google.com/rss/search?q=automobile+cars+EV&hl=en-IN&gl=IN&ceid=IN:en",
         topicKey = null,
         searchQuery = "automobile",
+    ),
+    GAMING(
+        id = "gaming",
+        emoji = "🎮",
+        label = "Gaming",
+        marathiLabel = "गेमिंग",
+        hindiLabel = "गेमिंग",
+        feedUrl = "https://news.google.com/rss/search?q=gaming+video+games&hl=en-IN&gl=IN&ceid=IN:en",
+        topicKey = null,
+        searchQuery = "gaming",
     ),
     LIFESTYLE(
         id = "lifestyle",
@@ -262,6 +327,7 @@ enum class GoogleNewsTopic(
         }
 
     fun feedUrlFor(language: NewsLanguage): String {
+        if (this == TOP_STORIES) return language.topStoriesUrl
         val localizedQuery =
             when (language) {
                 NewsLanguage.MARATHI -> marathiLabel
@@ -290,7 +356,10 @@ enum class GoogleNewsTopic(
             val trimmed = token.trim()
             return entries.firstOrNull {
                 it.id.equals(trimmed, ignoreCase = true) ||
-                    it.label.equals(trimmed, ignoreCase = true)
+                    it.label.equals(trimmed, ignoreCase = true) ||
+                    (it == INDIA_NEWS && trimmed.equals("India", ignoreCase = true)) ||
+                    (it == AUTOMOBILE && trimmed.equals("Automobile", ignoreCase = true)) ||
+                    (it == MAHARASHTRA_NEWS && trimmed.equals("Maharashtra", ignoreCase = true))
             }
         }
     }

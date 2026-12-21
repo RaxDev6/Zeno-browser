@@ -6,16 +6,43 @@
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
-    <org.mozilla.fenix.settings.RadioButtonPreference
-        android:key="@string/pref_key_open_links_in_apps_always"
-        android:title="@string/preferences_open_links_in_apps_always" />
+    <androidx.preference.PreferenceCategory
+        android:key="@string/pref_key_open_links_global_category"
+        android:layout="@layout/preference_category_no_icon_style"
+        android:title="@string/preferences_open_links_default_behavior_category"
+        app:allowDividerBelow="false">
 
-    <org.mozilla.fenix.settings.RadioButtonPreference
-        android:key="@string/pref_key_open_links_in_apps_ask"
-        android:title="@string/preferences_open_links_in_apps_ask" />
+        <org.mozilla.fenix.settings.RadioButtonPreference
+            android:key="@string/pref_key_open_links_in_apps_always"
+            android:summary="@string/preferences_open_links_in_apps_always_description"
+            android:title="@string/preferences_open_links_in_apps_always" />
 
-    <org.mozilla.fenix.settings.RadioButtonPreference
-        android:key="@string/pref_key_open_links_in_apps_never"
-        android:title="@string/preferences_open_links_in_apps_never" />
+        <org.mozilla.fenix.settings.RadioButtonPreference
+            android:key="@string/pref_key_open_links_in_apps_ask"
+            android:summary="@string/preferences_open_links_in_apps_ask_description"
+            android:title="@string/preferences_open_links_in_apps_ask" />
+
+        <org.mozilla.fenix.settings.RadioButtonPreference
+            android:key="@string/pref_key_open_links_in_apps_never"
+            android:summary="@string/preferences_open_links_in_apps_never_description"
+            android:title="@string/preferences_open_links_in_apps_never" />
+
+    </androidx.preference.PreferenceCategory>
+
+    <Preference
+        android:layout="@layout/preference_spacer"
+        android:selectable="false" />
+
+    <androidx.preference.PreferenceCategory
+        android:key="@string/pref_key_open_links_default_apps_category"
+        android:layout="@layout/preference_category_no_icon_style"
+        android:title="@string/preferences_open_links_default_apps_category"
+        app:allowDividerBelow="false">
+
+        <org.mozilla.fenix.settings.DefaultAppLinksComposePreference
+            android:key="@string/pref_key_open_links_default_apps_compose"
+            app:allowDividerAbove="false" />
+
+    </androidx.preference.PreferenceCategory>
 
 </androidx.preference.PreferenceScreen>

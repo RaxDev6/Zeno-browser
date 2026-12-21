@@ -22,6 +22,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.semantics.testTagsAsResourceId
@@ -127,21 +128,26 @@ internal class HomeToolbarComposable(
         }
 
         FirefoxTheme {
-            MaterialTheme(
-                colorScheme =
-                    // ZENO-HOOK: beside a Sidebar the toolbar takes its colour
-                    app.zeno.browser.SidebarToolbarColors.scheme(homepageToolbarColors(
-                        isPrivateMode = isPrivateMode,
-                        shouldUseEdgeToEdgeColors =
-                            hasWallpaperBackground &&
-                                if (settings.enableHomepageTrendingRecentSearch) {
-                                    !isSearching
-                                } else {
-                                    !isSearching || (currentQuery.isEmpty() && !queryWasPrefilled)
-                                },
-                    ))
-                    // ZENO-HOOK-END
-            ) {
+            val baseScheme =
+                // ZENO-HOOK: beside a Sidebar the toolbar takes its colour
+                app.zeno.browser.SidebarToolbarColors.scheme(homepageToolbarColors(
+                    isPrivateMode = isPrivateMode,
+                    shouldUseEdgeToEdgeColors =
+                        hasWallpaperBackground &&
+                            if (settings.enableHomepageTrendingRecentSearch) {
+                                !isSearching
+                            } else {
+                                !isSearching || (currentQuery.isEmpty() && !queryWasPrefilled)
+                            },
+                ))
+                // ZENO-HOOK-END
+            val adjustedScheme =
+                if (!isPrivateMode && baseScheme.surface.alpha == 0f && baseScheme.onSurface.luminance() > 0.5f) {
+                    baseScheme.copy(surfaceContainerHighest = Color.White.copy(alpha = 0.14f))
+                } else {
+                    baseScheme
+                }
+            MaterialTheme(colorScheme = adjustedScheme) {
                 ToolbarContent(wallpaperTextColor = wallpaperTextColor)
             }
         }

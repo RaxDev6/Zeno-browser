@@ -31,12 +31,12 @@ enum class SidebarMode {
                 SidebarTier.None -> emptyList()
             }
 
-        /** First-launch default: Persistent on Tablet Tier, Collapsed (vertical strip on left) on Phones and Large Phones. */
+        /** First-launch default: Compact (AutoHide) on all Qualifying Devices immediately after setup. */
         fun default(tier: SidebarTier): SidebarMode? =
             when (tier) {
-                SidebarTier.Tablet -> Persistent
-                SidebarTier.LargePhone -> Collapsed
-                SidebarTier.Phone -> Collapsed
+                SidebarTier.Tablet -> AutoHide
+                SidebarTier.LargePhone -> AutoHide
+                SidebarTier.Phone -> AutoHide
                 SidebarTier.None -> null
             }
 
@@ -84,6 +84,24 @@ enum class NewTabPosition { Top, Bottom }
  * bottom edge, by the address bar, and grows up (its Inactive and Desktop Tabs sections then above the tabs).
  */
 enum class TabListDirection { TopDown, BottomUp }
+
+/** How the Sidebar looks visually (Zeno Settings). */
+enum class SidebarAppearance {
+    /** Transparent icon-only sidebar that blends naturally with the webpage. */
+    Minimal,
+
+    /** Icons displayed inside a subtle floating translucent container. */
+    Floating,
+
+    /** Slim vertical icon rail (48dp). */
+    Compact,
+
+    /** Sidebar hides away and slides out when needed. */
+    AutoHide,
+
+    /** User-personalized opacity and corner radius. */
+    Custom,
+}
 
 /** The Sidebar's width in Persistent Mode (Zeno Settings). */
 enum class SidebarWidth(
@@ -289,6 +307,18 @@ open class SidebarModeStore(
 
     /** Whether the Sidebar Flap shows in Auto-Hide Mode. */
     val flapEnabled = flag(KEY_FLAP, true)
+
+    /** Visual appearance variant for the Sidebar rail and edge handle. */
+    val sidebarAppearance = choice(KEY_APPEARANCE, SidebarAppearance.Minimal)
+
+    /** Dedicated "Don't show sidebar" toggle: hides rail & visible handle while preserving gestures/controls. */
+    val hideSidebar = flag(KEY_HIDE_SIDEBAR, false)
+
+    /** Custom appearance background opacity (0f = fully transparent, 1f = solid). */
+    val customSidebarOpacity = number(KEY_CUSTOM_OPACITY, 0.15f)
+
+    /** Custom appearance corner radius in dp (0f..28f). */
+    val customSidebarCornerRadius = number(KEY_CUSTOM_CORNER_RADIUS, 16f)
 
     /** Where the Sidebar Flap sits along the edge: 0 at the top, 1 at the bottom (default ~60% down). */
     val flapPosition = number(KEY_FLAP_POSITION, 0.6f)
@@ -497,6 +527,10 @@ open class SidebarModeStore(
         const val KEY_SHOW_INACTIVE = "show_inactive_section"
         const val KEY_INACTIVE_EXPANDED = "inactive_expanded"
         const val KEY_FLAP = "flap_enabled"
+        const val KEY_APPEARANCE = "sidebar_appearance"
+        const val KEY_HIDE_SIDEBAR = "hide_sidebar"
+        const val KEY_CUSTOM_OPACITY = "custom_sidebar_opacity"
+        const val KEY_CUSTOM_CORNER_RADIUS = "custom_sidebar_corner_radius"
         const val KEY_PHONE_SIDEBAR = "phone_sidebar"
         const val KEY_PHONE_SWIPE_ZONE = "phone_swipe_zone_enabled"
         const val KEY_FLAP_POSITION = "flap_position"

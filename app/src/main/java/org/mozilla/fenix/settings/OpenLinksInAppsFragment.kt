@@ -37,6 +37,9 @@ class OpenLinksInAppsFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFr
         showToolbar(getString(R.string.preferences_open_links_in_apps))
 
         setupPreferences()
+        findPreference<DefaultAppLinksComposePreference>(
+            getString(R.string.pref_key_open_links_default_apps_compose)
+        )?.refresh()
         args.preferenceToScrollTo?.let {
             scrollToPreferenceWithHighlight(it)
         }

@@ -257,8 +257,7 @@ class SettingsFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFragment 
 
     override fun onResume() {
         super.onResume()
-        // ZENO-HOOK: the Zeno Settings entry
-        app.zeno.browser.settings.ZenoSettings.installEntry(this)
+        // ZENO-HOOK: organized top-level Zeno Settings are declared in preferences.xml
         // ZENO-HOOK-END
 
         // Use nimbus to set the title, and a trivial addition
@@ -428,6 +427,65 @@ class SettingsFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFragment 
 
                 resources.getString(R.string.pref_key_customize) -> {
                     SettingsFragmentDirections.actionSettingsFragmentToCustomizationFragment()
+                }
+
+                // Appearance preferences (Zeno)
+                resources.getString(R.string.pref_key_zeno_themes) -> {
+                    findNavController().navigate(
+                        R.id.action_global_zenoSettingsFragment,
+                        Bundle().apply {
+                            putString(
+                                app.zeno.browser.settings.ZenoSettings.ARG_CATEGORY,
+                                app.zeno.browser.settings.SettingsCategory.Themes.name,
+                            )
+                        },
+                    )
+                    null
+                }
+
+                resources.getString(R.string.pref_key_zeno_fonts) -> {
+                    findNavController().navigate(
+                        R.id.action_global_zenoSettingsFragment,
+                        Bundle().apply {
+                            putString(
+                                app.zeno.browser.settings.ZenoSettings.ARG_CATEGORY,
+                                app.zeno.browser.settings.SettingsCategory.Fonts.name,
+                            )
+                        },
+                    )
+                    null
+                }
+
+                resources.getString(R.string.pref_key_zeno_sidebar_settings) -> {
+                    findNavController().navigate(R.id.action_global_zenoSettingsFragment)
+                    null
+                }
+
+                // Browser features (Zeno)
+                resources.getString(R.string.pref_key_zeno_sync_settings) -> {
+                    findNavController().navigate(
+                        R.id.action_global_zenoSettingsFragment,
+                        Bundle().apply {
+                            putString(
+                                app.zeno.browser.settings.ZenoSettings.ARG_CATEGORY,
+                                app.zeno.browser.settings.SettingsCategory.ZenSync.name,
+                            )
+                        },
+                    )
+                    null
+                }
+
+                resources.getString(R.string.pref_key_zeno_backup) -> {
+                    findNavController().navigate(
+                        R.id.action_global_zenoSettingsFragment,
+                        Bundle().apply {
+                            putString(
+                                app.zeno.browser.settings.ZenoSettings.ARG_CATEGORY,
+                                app.zeno.browser.settings.SettingsCategory.Backup.name,
+                            )
+                        },
+                    )
+                    null
                 }
 
                 // ZENO-HOOK: Settings -> Media
@@ -619,6 +677,34 @@ class SettingsFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFragment 
                     SettingsFragmentDirections.actionSettingsFragmentToAboutFragment()
                 }
 
+                resources.getString(R.string.pref_key_zeno_whats_new) -> {
+                    app.zeno.browser.ZenoWhatsNew.show(parentFragmentManager)
+                    null
+                }
+
+                resources.getString(R.string.pref_key_zeno_support) -> {
+                    org.mozilla.fenix.settings.about.AboutFragment.showSupportDialog(
+                        context = requireContext(),
+                        layoutInflater = layoutInflater,
+                    )
+                    null
+                }
+
+                resources.getString(R.string.pref_key_zeno_feedback) -> {
+                    openInNewTab(app.zeno.browser.settings.SettingsRegistry.FEEDBACK_URL)
+                    null
+                }
+
+                resources.getString(R.string.pref_key_open_source_licenses) -> {
+                    findNavController().navigate(R.id.aboutLibrariesFragment)
+                    null
+                }
+
+                resources.getString(R.string.pref_key_zeno_replay_tour) -> {
+                    app.zeno.browser.ZenoTour.show(parentFragmentManager)
+                    null
+                }
+
                 // Only displayed when secret settings are enabled
                 resources.getString(R.string.pref_key_debug_settings) -> {
                     SettingsFragmentDirections.actionSettingsFragmentToSecretSettingsFragment()
@@ -713,7 +799,6 @@ class SettingsFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFragment 
         setupDnsOverHttpsPreference(settings)
         setupEmailMaskPreference(settings, requireComponents)
         setupAutofillPreferences(settings)
-        setupNightModePreference(settings)
         setupNewTabBehaviorPreference(settings)
         setupZenoPreferences()
     }
@@ -732,6 +817,12 @@ class SettingsFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFragment 
             } else {
                 topics.take(4).joinToString(", ")
             }
+        findPreference<Preference>(getPreferenceKey(R.string.pref_key_zeno_whats_new))?.summary =
+            when (val check = app.zeno.browser.ZenoUpdateRepository.cached()) {
+                is app.zeno.browser.UpdateCheck.Available ->
+                    getString(R.string.zeno_updates_available_summary, check.update.version)
+                else -> getString(R.string.zeno_updates_summary)
+            }
     }
 
     private fun setupNewTabBehaviorPreference(settings: Settings) {
@@ -742,20 +833,6 @@ class SettingsFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFragment 
             setOnPreferenceChangeListener { _, newValue ->
                 val selected = newValue as String
                 settings.newTabBehavior = selected
-                true
-            }
-        }
-    }
-
-    private fun setupNightModePreference(settings: Settings) {
-        findPreference<androidx.preference.SwitchPreferenceCompat>(
-            getPreferenceKey(R.string.pref_key_zeno_night_mode),
-        )?.apply {
-            isChecked = settings.forcedDarkWebContent
-            setOnPreferenceChangeListener { _, newValue ->
-                val enabled = newValue as Boolean
-                settings.forcedDarkWebContent = enabled
-                app.zeno.browser.ZenoForcedDarkFeature.setEnabled(requireContext(), enabled)
                 true
             }
         }

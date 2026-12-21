@@ -312,4 +312,11 @@
     <!-- Private mode circle fill colors for mozac_ic_private_mode_circle_fill_72 -->
     <color name="mozac_ic_private_mode_circle_fill_72_background_color" tools:ignore="UnusedResources">@color/fx_mobile_icon_private</color>
     <color name="mozac_ic_private_mode_circle_fill_72_icon_color" tools:ignore="UnusedResources">@color/private_mode_mask_gradient</color>
+
+    <!-- Zeno About screen colors (light theme) -->
+    <color name="zeno_about_background">#F2F3F5</color>
+    <color name="zeno_about_card_background">#FFFFFF</color>
+    <color name="zeno_about_title_text">#1C1E21</color>
+    <color name="zeno_about_body_text">#5F6368</color>
+    <color name="zeno_about_accent">#D95B38</color>
 </resources>

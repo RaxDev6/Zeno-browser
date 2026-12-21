@@ -32,10 +32,19 @@
 
     </androidx.preference.PreferenceCategory>
 
-    <SwitchPreferenceCompat
-        android:defaultValue="false"
-        android:key="@string/pref_key_external_download_manager"
-        android:title="@string/preferences_choose_app_for_downloads"
-        app:iconSpaceReserved="false"
-        app:allowDividerAbove="true" />
+    <Preference
+        android:layout="@layout/preference_spacer"
+        android:selectable="false" />
+
+    <androidx.preference.PreferenceCategory
+        android:key="@string/pref_key_download_manager_category"
+        android:layout="@layout/preference_category_no_icon_style"
+        android:title="@string/preferences_category_download_manager"
+        app:allowDividerBelow="false">
+
+        <org.mozilla.fenix.settings.downloads.DownloadManagerComposePreference
+            android:key="@string/pref_key_download_manager_compose"
+            app:allowDividerAbove="false" />
+
+    </androidx.preference.PreferenceCategory>
 </androidx.preference.PreferenceScreen>

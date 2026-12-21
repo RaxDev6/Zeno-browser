@@ -49,6 +49,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -78,8 +79,9 @@ import mozilla.components.ui.icons.R as iconsR
 import org.mozilla.fenix.R
 
 /**
- * First-time personalization (and topic editor) dialog for Google News.
- * Displays all 12 curated topics with Select All / Clear All, Continue, and Skip.
+ * First-time personalization (and language/topic editor) dialog for News.
+ * Step 1: Multi-select languages (English, Hindi, Marathi, and 10 major Indian languages).
+ * Step 2: Multi-select interests (Top Stories, India & Politics, Maharashtra News, World, Sports, etc.).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -89,10 +91,19 @@ fun GoogleNewsPersonalizationDialog(
     onContinue: (selectedIds: List<String>) -> Unit,
     onSkip: () -> Unit,
     onDismiss: () -> Unit,
+    initialSelectedLanguages: List<NewsLanguage> = listOf(NewsLanguage.ENGLISH),
+    onContinueWithLanguages: ((languages: List<NewsLanguage>, selectedIds: List<String>) -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
+    var step by remember(isFirstTimeSetup) { mutableIntStateOf(if (isFirstTimeSetup) 0 else 1) }
+    var selectedLanguages by remember(initialSelectedLanguages) {
+        mutableStateOf(initialSelectedLanguages.ifEmpty { listOf(NewsLanguage.ENGLISH) }.toSet())
+    }
     var selectedIds by remember(initialSelectedIds) {
         mutableStateOf(initialSelectedIds.toSet())
+    }
+    val primaryLanguage = remember(selectedLanguages) {
+        selectedLanguages.firstOrNull() ?: NewsLanguage.ENGLISH
     }
     val customInterests =
         remember(initialSelectedIds) {
@@ -133,7 +144,12 @@ fun GoogleNewsPersonalizationDialog(
                     )
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = stringResource(R.string.zeno_google_news_setup_title),
+                            text =
+                                if (step == 0) {
+                                    stringResource(R.string.zeno_news_language_setup_title)
+                                } else {
+                                    stringResource(R.string.zeno_google_news_setup_title)
+                                },
                             style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
                             color = colors.onSurface,
                         )
@@ -142,139 +158,264 @@ fun GoogleNewsPersonalizationDialog(
 
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = stringResource(R.string.zeno_google_news_setup_subtitle),
+                    text =
+                        if (step == 0) {
+                            stringResource(R.string.zeno_news_language_setup_subtitle)
+                        } else {
+                            stringResource(R.string.zeno_google_news_setup_subtitle)
+                        },
                     style = MaterialTheme.typography.bodyMedium,
                     color = colors.onSurfaceVariant,
                 )
 
                 Spacer(Modifier.height(14.dp))
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = stringResource(R.string.zeno_google_news_selected_count, selectedIds.size),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = colors.primary,
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        TextButton(
-                            onClick = {
-                                selectedIds =
-                                    GoogleNewsTopic.entries.map { it.id }.toSet() +
-                                    customInterests.map { it.id }
-                            },
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                        ) {
-                            Text(
-                                text = stringResource(R.string.zeno_google_news_select_all),
-                                style = MaterialTheme.typography.labelLarge,
-                            )
+                if (step == 0) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.zeno_google_news_selected_count, selectedLanguages.size),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = colors.primary,
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            TextButton(
+                                onClick = { selectedLanguages = NewsLanguage.entries.toSet() },
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.zeno_google_news_select_all),
+                                    style = MaterialTheme.typography.labelLarge,
+                                )
+                            }
+                            TextButton(
+                                onClick = { selectedLanguages = emptySet() },
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.zeno_google_news_clear_all),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = colors.onSurfaceVariant,
+                                )
+                            }
                         }
+                    }
+
+                    Spacer(Modifier.height(8.dp))
+
+                    Box(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 360.dp)
+                                .verticalScroll(rememberScrollState()),
+                    ) {
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            NewsLanguage.entries.forEach { lang ->
+                                val isSelected = selectedLanguages.contains(lang)
+                                val label =
+                                    if (lang.nativeName.equals(lang.displayName, ignoreCase = true)) {
+                                        lang.displayName
+                                    } else {
+                                        "${lang.nativeName} · ${lang.displayName}"
+                                    }
+                                TopicSelectionChip(
+                                    emoji = "🌐",
+                                    label = label,
+                                    selected = isSelected,
+                                    onClick = {
+                                        selectedLanguages =
+                                            if (isSelected) {
+                                                selectedLanguages - lang
+                                            } else {
+                                                selectedLanguages + lang
+                                            }
+                                    },
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.height(20.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         TextButton(
-                            onClick = { selectedIds = emptySet() },
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                            onClick = if (isFirstTimeSetup) onSkip else onDismiss,
                         ) {
                             Text(
-                                text = stringResource(R.string.zeno_google_news_clear_all),
-                                style = MaterialTheme.typography.labelLarge,
+                                text =
+                                    if (isFirstTimeSetup) {
+                                        stringResource(R.string.zeno_google_news_skip)
+                                    } else {
+                                        stringResource(android.R.string.cancel)
+                                    },
                                 color = colors.onSurfaceVariant,
                             )
                         }
+
+                        Button(
+                            onClick = {
+                                if (selectedLanguages.isEmpty()) {
+                                    selectedLanguages = setOf(NewsLanguage.ENGLISH)
+                                }
+                                step = 1
+                            },
+                            shape = CircleShape,
+                            colors =
+                                ButtonDefaults.buttonColors(
+                                    containerColor = colors.primary,
+                                    contentColor = colors.onPrimary,
+                                ),
+                            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 10.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.zeno_news_next),
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                            )
+                        }
                     }
-                }
-
-                Spacer(Modifier.height(8.dp))
-
-                Box(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = 360.dp)
-                            .verticalScroll(rememberScrollState()),
-                ) {
-                    FlowRow(
+                } else {
+                    Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        GoogleNewsTopic.entries.forEach { topic ->
-                            val isSelected = selectedIds.any { it.equals(topic.id, ignoreCase = true) }
-                            TopicSelectionChip(
-                                emoji = topic.emoji,
-                                label = topic.label,
-                                selected = isSelected,
-                                onClick = {
-                                    selectedIds =
-                                        if (isSelected) {
-                                            selectedIds.filterNot { it.equals(topic.id, ignoreCase = true) }.toSet()
-                                        } else {
-                                            selectedIds + topic.id
-                                        }
-                                },
-                            )
-                        }
-                        customInterests.forEach { custom ->
-                            val isSelected = selectedIds.any { it.equals(custom.id, ignoreCase = true) }
-                            TopicSelectionChip(
-                                emoji = custom.emoji,
-                                label = custom.label,
-                                selected = isSelected,
-                                onClick = {
-                                    selectedIds =
-                                        if (isSelected) {
-                                            selectedIds.filterNot { it.equals(custom.id, ignoreCase = true) }.toSet()
-                                        } else {
-                                            selectedIds + custom.id
-                                        }
-                                },
-                            )
-                        }
-                    }
-                }
-
-                Spacer(Modifier.height(20.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    TextButton(
-                        onClick = if (isFirstTimeSetup) onSkip else onDismiss,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text =
-                                if (isFirstTimeSetup) {
-                                    stringResource(R.string.zeno_google_news_skip)
-                                } else {
-                                    stringResource(android.R.string.cancel)
-                                },
-                            color = colors.onSurfaceVariant,
+                            text = stringResource(R.string.zeno_google_news_selected_count, selectedIds.size),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = colors.primary,
                         )
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            TextButton(
+                                onClick = {
+                                    selectedIds =
+                                        GoogleNewsTopic.entries.map { it.id }.toSet() +
+                                        customInterests.map { it.id }
+                                },
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.zeno_google_news_select_all),
+                                    style = MaterialTheme.typography.labelLarge,
+                                )
+                            }
+                            TextButton(
+                                onClick = { selectedIds = emptySet() },
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.zeno_google_news_clear_all),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = colors.onSurfaceVariant,
+                                )
+                            }
+                        }
                     }
 
-                    Button(
-                        onClick = { onContinue(selectedIds.toList()) },
-                        shape = CircleShape,
-                        colors =
-                            ButtonDefaults.buttonColors(
-                                containerColor = colors.primary,
-                                contentColor = colors.onPrimary,
-                            ),
-                        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 10.dp),
+                    Spacer(Modifier.height(8.dp))
+
+                    Box(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 360.dp)
+                                .verticalScroll(rememberScrollState()),
                     ) {
-                        Text(
-                            text =
-                                if (isFirstTimeSetup) {
-                                    stringResource(R.string.zeno_google_news_continue)
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            GoogleNewsTopic.entries.forEach { topic ->
+                                val isSelected = selectedIds.any { it.equals(topic.id, ignoreCase = true) }
+                                TopicSelectionChip(
+                                    emoji = topic.emoji,
+                                    label = topic.labelFor(primaryLanguage),
+                                    selected = isSelected,
+                                    onClick = {
+                                        selectedIds =
+                                            if (isSelected) {
+                                                selectedIds.filterNot { it.equals(topic.id, ignoreCase = true) }.toSet()
+                                            } else {
+                                                selectedIds + topic.id
+                                            }
+                                    },
+                                )
+                            }
+                            customInterests.forEach { custom ->
+                                val isSelected = selectedIds.any { it.equals(custom.id, ignoreCase = true) }
+                                TopicSelectionChip(
+                                    emoji = custom.emoji,
+                                    label = custom.label,
+                                    selected = isSelected,
+                                    onClick = {
+                                        selectedIds =
+                                            if (isSelected) {
+                                                selectedIds.filterNot { it.equals(custom.id, ignoreCase = true) }.toSet()
+                                            } else {
+                                                selectedIds + custom.id
+                                            }
+                                    },
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.height(20.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        TextButton(
+                            onClick = { step = 0 },
+                        ) {
+                            Text(
+                                text = stringResource(R.string.zeno_news_back),
+                                color = colors.onSurfaceVariant,
+                            )
+                        }
+
+                        Button(
+                            onClick = {
+                                val finalLangs = selectedLanguages.toList().ifEmpty { listOf(NewsLanguage.ENGLISH) }
+                                val finalIds = selectedIds.toList()
+                                if (onContinueWithLanguages != null) {
+                                    onContinueWithLanguages(finalLangs, finalIds)
                                 } else {
-                                    stringResource(R.string.zeno_space_save)
-                                },
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                        )
+                                    onContinue(finalIds)
+                                }
+                            },
+                            shape = CircleShape,
+                            colors =
+                                ButtonDefaults.buttonColors(
+                                    containerColor = colors.primary,
+                                    contentColor = colors.onPrimary,
+                                ),
+                            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 10.dp),
+                        ) {
+                            Text(
+                                text =
+                                    if (isFirstTimeSetup) {
+                                        stringResource(R.string.zeno_google_news_continue)
+                                    } else {
+                                        stringResource(R.string.zeno_space_save)
+                                    },
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                            )
+                        }
                     }
                 }
             }
@@ -566,15 +707,14 @@ fun GoogleNewsArticleCard(
     var thumbnail by remember(article.id, article.imageUrl) { mutableStateOf<Bitmap?>(null) }
 
     LaunchedEffect(article.id, article.imageUrl, featured) {
-        val resolvedUrl = GoogleNewsRepository.resolveArticleImageUrl(article, context)
-        if (resolvedUrl != null) {
-            thumbnail =
-                GoogleNewsRepository.loadThumbnail(
-                    imageUrl = resolvedUrl,
+        thumbnail =
+            runCatching {
+                GoogleNewsRepository.loadArticleThumbnail(
+                    article = article,
                     context = context,
                     targetSize = if (featured) 720 else 360,
                 )
-        }
+            }.getOrNull()
     }
 
     Surface(
@@ -898,8 +1038,11 @@ fun ZenoNewsScreen(
     val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
 
-    var language by remember { mutableStateOf(GoogleNewsRepository.getSelectedLanguage(context)) }
-    var enabledSourceIds by remember { mutableStateOf(GoogleNewsRepository.getEnabledRegionalSourceIds(context, language)) }
+    var selectedLanguages by remember { mutableStateOf(GoogleNewsRepository.getSelectedLanguages(context)) }
+    val language = selectedLanguages.firstOrNull() ?: NewsLanguage.ENGLISH
+    val hasMarathi = selectedLanguages.contains(NewsLanguage.MARATHI)
+    var customRegionalSources by remember { mutableStateOf(GoogleNewsRepository.getCustomRegionalSources(context, NewsLanguage.MARATHI)) }
+    var enabledSourceIds by remember { mutableStateOf(GoogleNewsRepository.getEnabledRegionalSourceIds(context, NewsLanguage.MARATHI)) }
     var activeProviderId by remember { mutableStateOf(NewsProviderRegistry.getActiveProviderId(context)) }
     var selectedTopicIds by remember { mutableStateOf(GoogleNewsRepository.getSelectedTopicIds(context)) }
     var activeFilterId by remember { mutableStateOf<String?>(null) }
@@ -911,14 +1054,20 @@ fun ZenoNewsScreen(
     var showSourcesDialog by remember { mutableStateOf(false) }
     var showTopicsDialog by remember { mutableStateOf(false) }
 
-    val availableRegionalSources = remember(language) { RegionalNewsSource.sourcesFor(language) }
+    val availableRegionalSources = remember(hasMarathi, customRegionalSources) {
+        if (hasMarathi) {
+            RegionalNewsSource.sourcesFor(NewsLanguage.MARATHI) + customRegionalSources
+        } else {
+            emptyList()
+        }
+    }
     val activeProvider = remember(activeProviderId) { NewsProviderRegistry.adapterFor(context, activeProviderId) }
     val interests =
         remember(selectedTopicIds, language) {
             if (selectedTopicIds.isNotEmpty()) {
                 selectedTopicIds.map { GoogleNewsInterest.fromToken(it, language) }
             } else {
-                GoogleNewsTopic.entries.take(6).map {
+                GoogleNewsTopic.entries.take(8).map {
                     GoogleNewsInterest(it.id, it.emoji, it.labelFor(language), it.feedUrlFor(language), false)
                 }
             }
@@ -931,7 +1080,7 @@ fun ZenoNewsScreen(
             else -> stringResource(R.string.zeno_news_all_stories)
         }
 
-    LaunchedEffect(activeProviderId, language, enabledSourceIds, selectedTopicIds, activeFilterId, refreshTrigger) {
+    LaunchedEffect(activeProviderId, selectedLanguages, enabledSourceIds, customRegionalSources, selectedTopicIds, activeFilterId, refreshTrigger) {
         val shouldForce = forceRefresh
         forceRefresh = false
         feedState = GoogleNewsFeedState.Loading
@@ -942,7 +1091,9 @@ fun ZenoNewsScreen(
                 filterTopicId = activeFilterId,
                 forceRefresh = shouldForce,
                 language = language,
+                languages = selectedLanguages,
                 enabledRegionalSourceIds = enabledSourceIds,
+                customRegionalSources = customRegionalSources,
             )
         feedState =
             result.fold(
@@ -988,7 +1139,12 @@ fun ZenoNewsScreen(
                             .clickable { showLanguageMenu = true },
                 ) {
                     Text(
-                        text = language.nativeName,
+                        text =
+                            if (selectedLanguages.size > 1) {
+                                "${language.nativeName} +${selectedLanguages.size - 1}"
+                            } else {
+                                language.nativeName
+                            },
                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                         color = colors.onPrimaryContainer,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
@@ -999,7 +1155,7 @@ fun ZenoNewsScreen(
                     onDismissRequest = { showLanguageMenu = false },
                 ) {
                     NewsLanguage.entries.forEach { lang ->
-                        val selected = lang == language
+                        val selected = selectedLanguages.contains(lang)
                         DropdownMenuItem(
                             text = {
                                 Text(
@@ -1008,10 +1164,18 @@ fun ZenoNewsScreen(
                                 )
                             },
                             onClick = {
-                                showLanguageMenu = false
-                                GoogleNewsRepository.saveSelectedLanguage(context, lang)
-                                language = lang
-                                enabledSourceIds = GoogleNewsRepository.getEnabledRegionalSourceIds(context, lang)
+                                val updated =
+                                    if (selected && selectedLanguages.size > 1) {
+                                        selectedLanguages.filterNot { it == lang }
+                                    } else if (selected) {
+                                        selectedLanguages
+                                    } else {
+                                        selectedLanguages + lang
+                                    }
+                                GoogleNewsRepository.saveSelectedLanguages(context, updated)
+                                selectedLanguages = updated
+                                enabledSourceIds = GoogleNewsRepository.getEnabledRegionalSourceIds(context, NewsLanguage.MARATHI)
+                                customRegionalSources = GoogleNewsRepository.getCustomRegionalSources(context, NewsLanguage.MARATHI)
                                 activeProviderId = BuiltInNewsProvider.NEWS.id
                                 NewsProviderRegistry.setActiveProviderId(context, activeProviderId)
                                 activeFilterId = null
@@ -1191,6 +1355,7 @@ fun ZenoNewsScreen(
     if (showTopicsDialog) {
         GoogleNewsPersonalizationDialog(
             initialSelectedIds = selectedTopicIds,
+            initialSelectedLanguages = selectedLanguages,
             isFirstTimeSetup = false,
             onContinue = { selected ->
                 GoogleNewsRepository.saveSelectedTopicIds(context, selected)
@@ -1198,6 +1363,20 @@ fun ZenoNewsScreen(
                 if (activeFilterId != null && selectedTopicIds.none { it.equals(activeFilterId, ignoreCase = true) }) {
                     activeFilterId = null
                 }
+                showTopicsDialog = false
+            },
+            onContinueWithLanguages = { languages, selected ->
+                GoogleNewsRepository.saveSelectedLanguages(context, languages)
+                selectedLanguages = GoogleNewsRepository.getSelectedLanguages(context)
+                enabledSourceIds = GoogleNewsRepository.getEnabledRegionalSourceIds(context, NewsLanguage.MARATHI)
+                customRegionalSources = GoogleNewsRepository.getCustomRegionalSources(context, NewsLanguage.MARATHI)
+                GoogleNewsRepository.saveSelectedTopicIds(context, selected)
+                selectedTopicIds = GoogleNewsRepository.getSelectedTopicIds(context)
+                if (activeFilterId != null && selectedTopicIds.none { it.equals(activeFilterId, ignoreCase = true) }) {
+                    activeFilterId = null
+                }
+                forceRefresh = true
+                refreshTrigger++
                 showTopicsDialog = false
             },
             onSkip = { showTopicsDialog = false },
@@ -1209,10 +1388,25 @@ fun ZenoNewsScreen(
         RegionalSourcesPickerDialog(
             sources = availableRegionalSources,
             initialSelectedIds = enabledSourceIds,
+            onAddSource = { name, domain ->
+                val added = GoogleNewsRepository.addCustomRegionalSource(context, NewsLanguage.MARATHI, name, domain)
+                if (added != null) {
+                    customRegionalSources = GoogleNewsRepository.getCustomRegionalSources(context, NewsLanguage.MARATHI)
+                    enabledSourceIds = GoogleNewsRepository.getEnabledRegionalSourceIds(context, NewsLanguage.MARATHI)
+                    true
+                } else {
+                    false
+                }
+            },
+            onRemoveCustomSource = { sourceId ->
+                GoogleNewsRepository.removeCustomRegionalSource(context, NewsLanguage.MARATHI, sourceId)
+                customRegionalSources = GoogleNewsRepository.getCustomRegionalSources(context, NewsLanguage.MARATHI)
+                enabledSourceIds = GoogleNewsRepository.getEnabledRegionalSourceIds(context, NewsLanguage.MARATHI)
+            },
             onSave = { selected ->
                 val finalIds =
                     if (selected.isEmpty()) {
-                        RegionalNewsSource.defaultSourceIdsFor(language)
+                        RegionalNewsSource.defaultSourceIdsFor(NewsLanguage.MARATHI)
                     } else {
                         selected
                     }
@@ -1231,11 +1425,16 @@ fun ZenoNewsScreen(
 private fun RegionalSourcesPickerDialog(
     sources: List<RegionalNewsSource>,
     initialSelectedIds: List<String>,
+    onAddSource: (name: String, domain: String) -> Boolean,
+    onRemoveCustomSource: (sourceId: String) -> Unit,
     onSave: (List<String>) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     var selectedIds by remember(initialSelectedIds) { mutableStateOf(initialSelectedIds.toSet()) }
+    var newName by remember { mutableStateOf("") }
+    var newDomain by remember { mutableStateOf("") }
+    var domainError by remember { mutableStateOf(false) }
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
@@ -1251,49 +1450,125 @@ private fun RegionalSourcesPickerDialog(
                     color = colors.onSurface,
                 )
                 Spacer(Modifier.height(10.dp))
-                sources.forEach { src ->
-                    val checked = selectedIds.any { it.equals(src.id, ignoreCase = true) }
-                    Row(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .clickable {
-                                    selectedIds =
-                                        if (checked) {
-                                            selectedIds.filterNot { it.equals(src.id, ignoreCase = true) }.toSet()
-                                        } else {
-                                            selectedIds + src.id
-                                        }
-                                }
-                                .padding(vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Checkbox(
-                            checked = checked,
-                            onCheckedChange = { isChecked ->
-                                selectedIds =
-                                    if (isChecked) {
-                                        selectedIds + src.id
-                                    } else {
-                                        selectedIds.filterNot { it.equals(src.id, ignoreCase = true) }.toSet()
+                Column(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 280.dp)
+                            .verticalScroll(rememberScrollState()),
+                ) {
+                    sources.forEach { src ->
+                        val checked = selectedIds.any { it.equals(src.id, ignoreCase = true) }
+                        Row(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable {
+                                        selectedIds =
+                                            if (checked) {
+                                                selectedIds.filterNot { it.equals(src.id, ignoreCase = true) }.toSet()
+                                            } else {
+                                                selectedIds + src.id
+                                            }
                                     }
-                            },
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Column {
-                            Text(
-                                text = "${src.nativeName} (${src.name})",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = colors.onSurface,
+                                    .padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Checkbox(
+                                checked = checked,
+                                onCheckedChange = { isChecked ->
+                                    selectedIds =
+                                        if (isChecked) {
+                                            selectedIds + src.id
+                                        } else {
+                                            selectedIds.filterNot { it.equals(src.id, ignoreCase = true) }.toSet()
+                                        }
+                                },
                             )
-                            Text(
-                                text = src.siteDomain,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = colors.onSurfaceVariant,
-                            )
+                            Spacer(Modifier.width(8.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text =
+                                        if (src.nativeName.equals(src.name, ignoreCase = true)) {
+                                            src.name
+                                        } else {
+                                            "${src.nativeName} (${src.name})"
+                                        },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = colors.onSurface,
+                                )
+                                Text(
+                                    text = src.siteDomain,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.onSurfaceVariant,
+                                )
+                            }
+                            if (src.isCustom) {
+                                IconButton(
+                                    onClick = {
+                                        selectedIds = selectedIds.filterNot { it.equals(src.id, ignoreCase = true) }.toSet()
+                                        onRemoveCustomSource(src.id)
+                                    },
+                                    modifier = Modifier.size(32.dp),
+                                ) {
+                                    Icon(
+                                        painter = painterResource(iconsR.drawable.mozac_ic_cross_24),
+                                        contentDescription = stringResource(R.string.zeno_news_source_remove),
+                                        tint = colors.onSurfaceVariant,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                }
+                            }
                         }
                     }
+                }
+                Spacer(Modifier.height(10.dp))
+                OutlinedTextField(
+                    value = newName,
+                    onValueChange = { newName = it },
+                    placeholder = { Text(stringResource(R.string.zeno_news_source_name_hint)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    OutlinedTextField(
+                        value = newDomain,
+                        onValueChange = {
+                            newDomain = it
+                            domainError = false
+                        },
+                        isError = domainError,
+                        placeholder = { Text(stringResource(R.string.zeno_news_source_domain_hint)) },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(
+                        onClick = {
+                            val ok = onAddSource(newName, newDomain)
+                            if (ok) {
+                                newName = ""
+                                newDomain = ""
+                                domainError = false
+                            } else {
+                                domainError = true
+                            }
+                        },
+                    ) {
+                        Text(stringResource(R.string.zeno_google_news_add_custom_action))
+                    }
+                }
+                if (domainError) {
+                    Text(
+                        text = stringResource(R.string.zeno_news_source_invalid_domain),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.error,
+                    )
                 }
                 Spacer(Modifier.height(14.dp))
                 Row(

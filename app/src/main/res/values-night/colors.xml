@@ -131,4 +131,11 @@
     <color name="mozac_ui_tabcounter_default_text" tools:ignore="UnusedResources">@color/fx_mobile_on_surface</color>
 
     <color name="preference_scroll_highlight">@color/fx_mobile_surface_container_highest</color>
+
+    <!-- Zeno About screen colors (dark theme) -->
+    <color name="zeno_about_background">#242526</color>
+    <color name="zeno_about_card_background">#303134</color>
+    <color name="zeno_about_title_text">#E8EAED</color>
+    <color name="zeno_about_body_text">#BDC1C6</color>
+    <color name="zeno_about_accent">#FF8A65</color>
 </resources>

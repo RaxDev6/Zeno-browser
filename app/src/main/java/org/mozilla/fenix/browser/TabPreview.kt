@@ -469,7 +469,9 @@ constructor(
         val settings = context.components.settings
         val isWideScreen = context.isWideWindow()
         val tabStripEnabled = settings.isTabStripEnabled
-        val shareShortcutEnabled = ShortcutType.fromValue(settings.toolbarSimpleShortcutKey) == ShortcutType.SHARE
+        val shareShortcutEnabled =
+            ShortcutType.fromValue(settings.activeSimpleToolbarShortcutKey) == ShortcutType.SHARE ||
+                ShortcutType.fromValue(settings.activeSimpleToolbarShortcut2Key) == ShortcutType.SHARE
 
         return listOf(
                 ToolbarActionConfig(ToolbarAction.Share) {
@@ -507,10 +509,17 @@ constructor(
         val shouldUseExpandedToolbar = settings.shouldUseExpandedToolbar
 
         val primarySlotAction = ShortcutType.fromValue(settings.activeSimpleToolbarShortcutKey)?.toToolbarAction(tab)
+        val secondarySlotAction = ShortcutType.fromValue(settings.activeSimpleToolbarShortcut2Key)?.toToolbarAction(tab)
 
         return listOfNotNull(
                 primarySlotAction?.let {
                     ToolbarActionConfig(primarySlotAction) {
+                        (!shouldUseExpandedToolbar || !isTallWindow || isWideWindow) &&
+                            tab?.content?.url != ABOUT_HOME_URL
+                    }
+                },
+                secondarySlotAction?.let {
+                    ToolbarActionConfig(secondarySlotAction) {
                         (!shouldUseExpandedToolbar || !isTallWindow || isWideWindow) &&
                             tab?.content?.url != ABOUT_HOME_URL
                     }

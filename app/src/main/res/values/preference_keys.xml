@@ -250,6 +250,11 @@
     <string name="pref_key_toolbar_expanded_shortcut" translatable="false">pref_key_toolbar_expanded_shortcut</string>
     <string name="pref_key_toolbar_tab_strip_shortcut" translatable="false">pref_key_toolbar_tab_strip_shortcut</string>
     <string name="pref_key_toolbar_tab_strip_no_shortcut" translatable="false">pref_key_toolbar_tab_strip_no_shortcut</string>
+    <string name="pref_key_customization_category_toolbar_shortcut_2" translatable="false">pref_key_customization_category_toolbar_shortcut_2</string>
+    <string name="pref_key_toolbar_simple_shortcut_2" translatable="false">pref_key_toolbar_simple_shortcut_2</string>
+    <string name="pref_key_toolbar_simple_no_shortcut_2" translatable="false">pref_key_toolbar_simple_no_shortcut_2</string>
+    <string name="pref_key_toolbar_tab_strip_shortcut_2" translatable="false">pref_key_toolbar_tab_strip_shortcut_2</string>
+    <string name="pref_key_toolbar_tab_strip_no_shortcut_2" translatable="false">pref_key_toolbar_tab_strip_no_shortcut_2</string>
 
     <!-- HTTPS Only Settings -->
     <string name="pref_key_https_only_settings" translatable="false">pref_key_https_only_settings</string>
@@ -336,6 +341,9 @@
     <string name="pref_key_open_links_in_apps_always" translatable="false">pref_key_open_links_in_apps_always</string>
     <string name="pref_key_open_links_in_apps_ask" translatable="false">pref_key_open_links_in_apps_ask</string>
     <string name="pref_key_open_links_in_apps_never" translatable="false">pref_key_open_links_in_apps_never</string>
+    <string name="pref_key_open_links_global_category" translatable="false">pref_key_open_links_global_category</string>
+    <string name="pref_key_open_links_default_apps_category" translatable="false">pref_key_open_links_default_apps_category</string>
+    <string name="pref_key_open_links_default_apps_compose" translatable="false">pref_key_open_links_default_apps_compose</string>
     <string name="pref_key_allow_screenshots_in_private_mode" translatable="false">pref_key_allow_screenshots_in_private_mode</string>
     <string name="pref_key_dev_debug_allow_capture_of_secure_screens" translatable="false">pref_key_dev_debug_allow_capture_of_secure_screens</string>
     <!-- This preference controls behaviour that corresponds to the private browsing mode lock feature being enabled. -->
@@ -637,6 +645,11 @@
     <string name="pref_key_downloads_storage_category" translatable="false">pref_key_downloads_storage_category</string>
     <string name="pref_key_downloads" translatable="false">pref_key_downloads</string>
     <string name="pref_key_external_download_manager" translatable="false">pref_key_external_download_manager</string>
+    <string name="pref_key_download_manager_category" translatable="false">pref_key_download_manager_category</string>
+    <string name="pref_key_download_manager_compose" translatable="false">pref_key_download_manager_compose</string>
+    <string name="pref_key_download_manager_mode" translatable="false">pref_key_download_manager_mode</string>
+    <string name="pref_key_external_download_manager_package" translatable="false">pref_key_external_download_manager_package</string>
+    <string name="pref_key_external_download_manager_name" translatable="false">pref_key_external_download_manager_name</string>
     <string name="pref_key_downloads_clean_up_files_automatically" translatable="false">pref_key_downloads_clean_up_files_automatically</string>
 
     <!-- Downloads Settings Radio Button-->
@@ -729,4 +742,20 @@
 
     <!-- Zeno Media Settings -->
     <string name="pref_key_zeno_media" translatable="false">pref_key_zeno_media</string>
+
+    <!-- Centralized Zeno Settings Categories & Entries -->
+    <string name="pref_key_category_appearance" translatable="false">pref_key_category_appearance</string>
+    <string name="pref_key_category_browser_features" translatable="false">pref_key_category_browser_features</string>
+    <string name="pref_key_category_autofill_passwords" translatable="false">pref_key_category_autofill_passwords</string>
+    <string name="pref_key_category_about_support" translatable="false">pref_key_category_about_support</string>
+    <string name="pref_key_zeno_themes" translatable="false">pref_key_zeno_themes</string>
+    <string name="pref_key_zeno_fonts" translatable="false">pref_key_zeno_fonts</string>
+    <string name="pref_key_zeno_sidebar_settings" translatable="false">pref_key_zeno_sidebar_settings</string>
+    <string name="pref_key_zeno_backup" translatable="false">pref_key_zeno_backup</string>
+    <string name="pref_key_zeno_sync_settings" translatable="false">pref_key_zeno_sync_settings</string>
+    <string name="pref_key_zeno_support" translatable="false">pref_key_zeno_support</string>
+    <string name="pref_key_zeno_feedback" translatable="false">pref_key_zeno_feedback</string>
+    <string name="pref_key_open_source_licenses" translatable="false">pref_key_open_source_licenses</string>
+    <string name="pref_key_zeno_whats_new" translatable="false">pref_key_zeno_whats_new</string>
+    <string name="pref_key_zeno_replay_tour" translatable="false">pref_key_zeno_replay_tour</string>
 </resources>

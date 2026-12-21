@@ -35,13 +35,10 @@
         android:title="@string/preferences_sync_debug"
         app:isPreferenceVisible="false" />
 
+    <!-- GENERAL -->
     <androidx.preference.PreferenceCategory
         android:title="@string/preferences_category_general"
         android:layout="@layout/preference_category_no_icon_style">
-        <androidx.preference.Preference
-            app:iconSpaceReserved="false"
-            android:key="@string/pref_key_search_settings"
-            android:title="@string/preferences_search" />
 
         <androidx.preference.Preference
             app:iconSpaceReserved="false"
@@ -51,14 +48,13 @@
 
         <androidx.preference.Preference
             app:iconSpaceReserved="false"
-            android:key="@string/pref_key_zeno_interests"
-            android:title="@string/zeno_interests_title"
-            android:summary="@string/zeno_interests_summary" />
+            android:key="@string/pref_key_search_settings"
+            android:title="@string/preferences_search" />
 
         <androidx.preference.Preference
             app:iconSpaceReserved="false"
-            android:key="@string/pref_key_tabs"
-            android:title="@string/preferences_tabs" />
+            android:key="@string/pref_key_home"
+            android:title="@string/preferences_home_2" />
 
         <androidx.preference.ListPreference
             app:iconSpaceReserved="false"
@@ -71,51 +67,14 @@
 
         <androidx.preference.Preference
             app:iconSpaceReserved="false"
-            android:key="@string/pref_key_home"
-            android:title="@string/preferences_home_2" />
-
-        <androidx.preference.Preference
-            android:key="@string/pref_key_customize"
-            app:iconSpaceReserved="false"
-            android:title="@string/preferences_customize" />
-
-        <androidx.preference.Preference
-            android:key="@string/pref_key_zeno_media"
-            app:iconSpaceReserved="false"
-            android:title="@string/zeno_media_settings_title" />
-
-        <androidx.preference.SwitchPreferenceCompat
-            android:defaultValue="false"
-            android:key="@string/pref_key_zeno_night_mode"
-            android:summary="@string/zeno_night_mode_summary"
-            android:title="@string/zeno_night_mode_title"
-            app:iconSpaceReserved="false" />
-
-        <androidx.preference.Preference
-            android:key="@string/pref_key_passwords"
-            app:iconSpaceReserved="false"
-            android:title="@string/preferences_passwords_logins_and_passwords_2" />
-
-        <androidx.preference.Preference
-            android:key="@string/pref_key_email_masks"
-            android:title="@string/preferences_email_masks"
-            app:iconSpaceReserved="false"
-            app:isPreferenceVisible="false" />
-
-        <androidx.preference.Preference
-            app:iconSpaceReserved="false"
-            android:key="@string/pref_key_credit_cards"
-            android:title="@string/preferences_credit_cards_2" />
-
-        <androidx.preference.Preference
-            android:key="@string/pref_key_accessibility"
-            app:iconSpaceReserved="false"
-            android:title="@string/preferences_accessibility" />
+            android:key="@string/pref_key_tabs"
+            android:title="@string/preferences_tabs" />
 
         <androidx.preference.Preference
             android:key="@string/pref_key_language"
             app:iconSpaceReserved="false"
-            android:title="@string/preferences_language" />
+            android:title="@string/preferences_language"
+            android:summary="@string/zeno_settings_language_summary" />
 
         <androidx.preference.Preference
             android:key="@string/pref_key_translation"
@@ -124,22 +83,10 @@
             android:title="@string/preferences_translations" />
 
         <androidx.preference.Preference
-            android:key="@string/pref_key_page_summaries"
             app:iconSpaceReserved="false"
-            app:isPreferenceVisible="false"
-            android:title="@string/preferences_page_summaries" />
-
-        <androidx.preference.Preference
-            android:key="@string/pref_key_ai_controls"
-            app:iconSpaceReserved="false"
-            app:isPreferenceVisible="false"
-            android:title="@string/preferences_ai_controls" />
-
-        <androidx.preference.Preference
-            android:key="@string/pref_key_import_bookmarks"
-            app:iconSpaceReserved="false"
-            app:isPreferenceVisible="false"
-            android:title="@string/preferences_import_bookmarks" />
+            android:key="@string/pref_key_zeno_interests"
+            android:title="@string/zeno_interests_title"
+            android:summary="@string/zeno_interests_summary" />
 
         <org.mozilla.fenix.settings.DefaultBrowserPreference
             android:key="@string/pref_key_make_default_browser"
@@ -147,21 +94,53 @@
             android:title="@string/preferences_set_as_default_browser" />
     </androidx.preference.PreferenceCategory>
 
+    <!-- APPEARANCE -->
+    <androidx.preference.PreferenceCategory
+        android:key="@string/pref_key_category_appearance"
+        android:title="@string/zeno_settings_category_appearance"
+        android:layout="@layout/preference_category_no_icon_style">
+
+        <androidx.preference.Preference
+            android:key="@string/pref_key_customize"
+            app:iconSpaceReserved="false"
+            android:title="@string/preferences_customize"
+            android:summary="@string/zeno_settings_customize_summary" />
+
+        <androidx.preference.Preference
+            android:key="@string/pref_key_zeno_themes"
+            app:iconSpaceReserved="false"
+            android:title="@string/zeno_category_themes"
+            android:summary="@string/zeno_category_themes_summary" />
+
+        <androidx.preference.Preference
+            android:key="@string/pref_key_zeno_fonts"
+            app:iconSpaceReserved="false"
+            android:title="@string/zeno_category_fonts"
+            android:summary="@string/zeno_category_fonts_summary" />
+
+        <androidx.preference.Preference
+            android:key="@string/pref_key_accessibility"
+            app:iconSpaceReserved="false"
+            android:title="@string/preferences_accessibility"
+            android:summary="@string/zeno_settings_accessibility_summary" />
+
+        <androidx.preference.Preference
+            android:key="@string/pref_key_zeno_sidebar_settings"
+            app:iconSpaceReserved="false"
+            android:title="@string/zeno_settings_menu_title"
+            android:summary="@string/zeno_settings_menu_summary" />
+    </androidx.preference.PreferenceCategory>
+
+    <!-- PRIVACY & SECURITY -->
     <androidx.preference.PreferenceCategory
         android:title="@string/preferences_category_privacy_security"
         android:key="@string/pref_key_privacy_security_category"
         android:layout="@layout/preference_category_no_icon_style">
 
         <androidx.preference.Preference
-            android:key="@string/pref_key_private_browsing"
+            android:key="@string/pref_key_tracking_protection_settings"
             app:iconSpaceReserved="false"
-            android:title="@string/zeno_settings_incognito_title" />
-
-        <org.mozilla.fenix.settings.IPProtectionPreference
-            android:key="@string/pref_key_ip_protection_settings"
-            app:iconSpaceReserved="false"
-            app:isPreferenceVisible="false"
-            app:allowDividerAbove="false"/>
+            android:title="@string/preference_enhanced_tracking_protection" />
 
         <androidx.preference.Preference
             android:key="@string/pref_key_https_only_settings"
@@ -174,20 +153,29 @@
             app:isPreferenceVisible="false"
             android:title="@string/preference_doh_title" />
 
-        <androidx.preference.Preference
-            android:key="@string/pref_key_tracking_protection_settings"
+        <org.mozilla.fenix.settings.IPProtectionPreference
+            android:key="@string/pref_key_ip_protection_settings"
             app:iconSpaceReserved="false"
-            android:title="@string/preference_enhanced_tracking_protection" />
+            app:isPreferenceVisible="false"
+            app:allowDividerAbove="false" />
 
         <androidx.preference.Preference
             android:key="@string/pref_key_site_permissions"
             app:iconSpaceReserved="false"
-            android:title="@string/preferences_site_settings" />
+            android:title="@string/preferences_site_settings"
+            android:summary="@string/zeno_settings_site_permissions_summary" />
+
+        <androidx.preference.Preference
+            android:key="@string/pref_key_private_browsing"
+            app:iconSpaceReserved="false"
+            android:title="@string/zeno_settings_incognito_title"
+            android:summary="@string/zeno_settings_private_browsing_summary" />
 
         <androidx.preference.Preference
             android:key="@string/pref_key_delete_browsing_data"
             app:iconSpaceReserved="false"
-            android:title="@string/preferences_delete_browsing_data" />
+            android:title="@string/preferences_delete_browsing_data"
+            android:summary="@string/zeno_settings_delete_data_summary" />
 
         <androidx.preference.Preference
             android:key="@string/pref_key_delete_browsing_data_on_quit_preference"
@@ -198,16 +186,114 @@
             android:key="@string/pref_key_notifications"
             app:iconSpaceReserved="false"
             android:title="@string/preferences_notifications" />
+
+        <androidx.preference.Preference
+            android:key="@string/pref_key_local_network_access"
+            app:iconSpaceReserved="false"
+            android:title="@string/preferences_local_network_access" />
+
+        <androidx.preference.Preference
+            android:key="@string/pref_key_page_summaries"
+            app:iconSpaceReserved="false"
+            app:isPreferenceVisible="false"
+            android:title="@string/preferences_page_summaries" />
+
+        <androidx.preference.Preference
+            android:key="@string/pref_key_ai_controls"
+            app:iconSpaceReserved="false"
+            app:isPreferenceVisible="false"
+            android:title="@string/preferences_ai_controls" />
     </androidx.preference.PreferenceCategory>
 
+    <!-- BROWSER FEATURES -->
+    <androidx.preference.PreferenceCategory
+        android:key="@string/pref_key_category_browser_features"
+        android:title="@string/zeno_settings_category_browser_features"
+        android:layout="@layout/preference_category_no_icon_style">
+
+        <androidx.preference.Preference
+            android:key="@string/pref_key_addons"
+            app:iconSpaceReserved="false"
+            android:title="@string/preferences_extensions"
+            android:summary="@string/zeno_settings_extensions_summary" />
+
+        <androidx.preference.Preference
+            android:key="@string/pref_key_downloads"
+            app:iconSpaceReserved="false"
+            android:title="@string/preferences_downloads_2"
+            android:summary="@string/zeno_settings_downloads_summary" />
+
+        <androidx.preference.Preference
+            android:key="@string/pref_key_zeno_media"
+            app:iconSpaceReserved="false"
+            android:title="@string/zeno_media_settings_title"
+            android:summary="@string/zeno_category_media_summary" />
+
+        <androidx.preference.Preference
+            android:key="@string/pref_key_open_links_in_apps"
+            android:title="@string/preferences_open_links_in_apps"
+            app:iconSpaceReserved="false" />
+
+        <androidx.preference.Preference
+            android:key="@string/pref_key_link_sharing"
+            app:iconSpaceReserved="false"
+            android:title="@string/preferences_link_sharing" />
+
+        <androidx.preference.Preference
+            android:key="@string/pref_key_import_bookmarks"
+            app:iconSpaceReserved="false"
+            app:isPreferenceVisible="false"
+            android:title="@string/preferences_import_bookmarks" />
+
+        <androidx.preference.Preference
+            android:key="@string/pref_key_zeno_sync_settings"
+            app:iconSpaceReserved="false"
+            android:title="@string/zeno_zen_sync"
+            android:summary="@string/zeno_settings_sync_summary" />
+
+        <androidx.preference.Preference
+            android:key="@string/pref_key_zeno_backup"
+            app:iconSpaceReserved="false"
+            android:title="@string/zeno_group_backup"
+            android:summary="@string/zeno_settings_backup_summary" />
+    </androidx.preference.PreferenceCategory>
+
+    <!-- AUTOFILL & PASSWORDS -->
+    <androidx.preference.PreferenceCategory
+        android:key="@string/pref_key_category_autofill_passwords"
+        android:title="@string/zeno_settings_category_autofill_passwords"
+        android:layout="@layout/preference_category_no_icon_style">
+
+        <androidx.preference.Preference
+            android:key="@string/pref_key_passwords"
+            app:iconSpaceReserved="false"
+            android:title="@string/preferences_passwords_logins_and_passwords_2"
+            android:summary="@string/zeno_settings_passwords_summary" />
+
+        <androidx.preference.Preference
+            android:key="@string/pref_key_credit_cards"
+            app:iconSpaceReserved="false"
+            android:title="@string/preferences_credit_cards_2"
+            android:summary="@string/zeno_settings_autofill_summary" />
+
+        <androidx.preference.Preference
+            android:key="@string/pref_key_email_masks"
+            android:title="@string/preferences_email_masks"
+            app:iconSpaceReserved="false"
+            app:isPreferenceVisible="false" />
+    </androidx.preference.PreferenceCategory>
+
+    <!-- ADVANCED -->
     <PreferenceCategory
         android:title="@string/preferences_category_advanced"
         android:key="@string/pref_key_advanced"
         android:layout="@layout/preference_category_no_icon_style">
+
         <androidx.preference.Preference
-            android:key="@string/pref_key_addons"
+            android:key="@string/pref_key_firefox_labs"
             app:iconSpaceReserved="false"
-            android:title="@string/preferences_extensions" />
+            android:title="@string/firefox_labs_title"
+            android:summary="@string/zeno_settings_experimental_summary" />
 
         <androidx.preference.Preference
             android:key="@string/pref_key_install_local_addon"
@@ -219,26 +305,6 @@
             android:key="@string/pref_key_override_amo_collection"
             app:iconSpaceReserved="false"
             android:title="@string/preferences_customize_extension_collection" />
-
-        <androidx.preference.Preference
-            android:key="@string/pref_key_link_sharing"
-            app:iconSpaceReserved="false"
-            android:title="@string/preferences_link_sharing" />
-
-        <androidx.preference.Preference
-            android:key="@string/pref_key_open_links_in_apps"
-            android:title="@string/preferences_open_links_in_apps"
-            app:iconSpaceReserved="false" />
-
-        <androidx.preference.Preference
-            android:key="@string/pref_key_downloads"
-            app:iconSpaceReserved="false"
-            android:title="@string/preferences_downloads_2" />
-
-        <androidx.preference.Preference
-            android:key="@string/pref_key_firefox_labs"
-            app:iconSpaceReserved="false"
-            android:title="@string/firefox_labs_title" />
 
         <androidx.preference.SwitchPreferenceCompat
             android:key="@string/pref_key_leakcanary"
@@ -257,21 +323,50 @@
             android:key="@string/pref_key_enable_gecko_logs"
             app:iconSpaceReserved="false"
             android:title="@string/preferences_enable_gecko_logs" />
-
-        <androidx.preference.Preference
-            android:key="@string/pref_key_local_network_access"
-            app:iconSpaceReserved="false"
-            android:title="@string/preferences_local_network_access" />
     </PreferenceCategory>
 
+    <!-- ABOUT & SUPPORT -->
     <androidx.preference.PreferenceCategory
-        android:title="@string/preferences_category_about"
+        android:key="@string/pref_key_category_about_support"
+        android:title="@string/zeno_settings_category_about_support"
         app:iconSpaceReserved="false"
         android:layout="@layout/preference_category_no_icon_style">
+
         <androidx.preference.Preference
             android:key="@string/pref_key_about"
             app:iconSpaceReserved="false"
-            android:title="@string/preferences_about" />
+            android:title="@string/preferences_about"
+            android:summary="@string/zeno_settings_about_summary" />
+
+        <androidx.preference.Preference
+            android:key="@string/pref_key_zeno_whats_new"
+            app:iconSpaceReserved="false"
+            android:title="@string/zeno_updates"
+            android:summary="@string/zeno_updates_summary" />
+
+        <androidx.preference.Preference
+            android:key="@string/pref_key_zeno_support"
+            app:iconSpaceReserved="false"
+            android:title="@string/zeno_settings_support_title"
+            android:summary="@string/zeno_settings_support_summary" />
+
+        <androidx.preference.Preference
+            android:key="@string/pref_key_zeno_feedback"
+            app:iconSpaceReserved="false"
+            android:title="@string/zeno_settings_feedback_title"
+            android:summary="@string/zeno_settings_feedback_summary" />
+
+        <androidx.preference.Preference
+            android:key="@string/pref_key_open_source_licenses"
+            app:iconSpaceReserved="false"
+            android:title="@string/zeno_settings_licenses_title"
+            android:summary="@string/zeno_settings_licenses_summary" />
+
+        <androidx.preference.Preference
+            android:key="@string/pref_key_zeno_replay_tour"
+            app:iconSpaceReserved="false"
+            android:title="@string/zeno_tour_replay"
+            android:summary="@string/zeno_tour_replay_summary" />
 
         <androidx.preference.Preference
             android:key="@string/pref_key_debug_settings"
@@ -284,6 +379,7 @@
             app:iconSpaceReserved="false"
             android:title="@string/preferences_nimbus_experiments"
             app:isPreferenceVisible="false" />
+
         <androidx.preference.Preference
             android:key="@string/pref_key_start_profiler"
             app:iconSpaceReserved="false"

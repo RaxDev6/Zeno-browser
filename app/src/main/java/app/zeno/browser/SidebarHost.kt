@@ -170,6 +170,7 @@ internal fun rememberSidebarUiState(
                 desktopTabs = desktopTabs,
                 desktopTabsExpanded = desktopTabsExpanded,
                 desktopTabIcons = desktopTabIcons,
+                look = look,
             ).copy(
                 animateModeChanges = animateModeChanges,
                 syncProblem = syncProblem,
@@ -323,6 +324,10 @@ private fun SidebarRoot(
     val inactiveExpanded by modeStore.inactiveExpanded.collectAsState()
     val flapEnabled by modeStore.flapEnabled.collectAsState()
     val flapPosition by modeStore.flapPosition.collectAsState()
+    val sidebarAppearance by modeStore.sidebarAppearance.collectAsState()
+    val hideSidebar by modeStore.hideSidebar.collectAsState()
+    val customSidebarOpacity by modeStore.customSidebarOpacity.collectAsState()
+    val customSidebarCornerRadius by modeStore.customSidebarCornerRadius.collectAsState()
     val controlPlaces = modeStore.collectControlPlaces()
     // Arrange Mode: on until Done, leaving Collapsed Mode, or the app going to the background.
     var arranging by remember { mutableStateOf(false) }
@@ -497,6 +502,10 @@ private fun SidebarRoot(
                         animations = animations,
                         roundedFrame = roundedFrame,
                         spacesShown = spacesShown,
+                        appearance = sidebarAppearance,
+                        hideSidebar = hideSidebar,
+                        customOpacity = customSidebarOpacity,
+                        customCornerRadiusDp = customSidebarCornerRadius,
                     ),
                 animateModeChanges = animateModeChanges,
                 syncProblem = zenStatus.problem != null,
@@ -770,7 +779,12 @@ private fun SidebarRoot(
                 mediaPrevious = { tabId ->
                     components.core.store.state.findTab(tabId)?.mediaSessionState?.controller?.previousTrack()
                 },
-                popPlayPip = { ZenoMediaPip.enterPictureInPicture(activity) },
+                popPlayPip = {
+                    ZenoMediaPip.enterPictureInPicture(
+                        context = activity,
+                        store = components.core.store,
+                    )
+                },
             )
         }
 

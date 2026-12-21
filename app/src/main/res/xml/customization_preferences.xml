@@ -110,11 +110,17 @@
             app:trueOptionTitle="@string/preference_expanded_toolbar" />
     </androidx.preference.PreferenceCategory>
 
-    <!-- Toolbar shortcut picker -->
+    <!-- Toolbar shortcut 1 & 2 pickers -->
     <androidx.preference.PreferenceCategory
         android:key="@string/pref_key_customization_category_toolbar_shortcut"
         android:layout="@layout/preference_cat_style"
-        android:title="@string/preferences_toolbar_shortcut"
+        android:title="@string/zeno_preferences_toolbar_shortcut_1"
+        app:iconSpaceReserved="false" />
+
+    <androidx.preference.PreferenceCategory
+        android:key="@string/pref_key_customization_category_toolbar_shortcut_2"
+        android:layout="@layout/preference_cat_style"
+        android:title="@string/zeno_preferences_toolbar_shortcut_2"
         app:iconSpaceReserved="false" />
 
     <androidx.preference.PreferenceCategory

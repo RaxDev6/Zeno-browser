@@ -133,11 +133,29 @@ abstract class AddonPopupBaseFragment :
                             notificationsDelegate = requireContext().components.notificationsDelegate,
                         ),
                     shouldForwardToThirdParties = {
-                        PreferenceManager.getDefaultSharedPreferences(requireContext())
-                            .getBoolean(
-                                requireContext().getPreferenceKey(R.string.pref_key_external_download_manager),
-                                false,
-                            )
+                        requireComponents.settings.downloadManagerMode !=
+                            app.zeno.browser.settings.DownloadManagerMode.ZENO
+                    },
+                    preferredExternalDownloader = {
+                        if (requireComponents.settings.downloadManagerMode ==
+                            app.zeno.browser.settings.DownloadManagerMode.EXTERNAL
+                        ) {
+                            requireComponents.settings.externalDownloadManagerPackage.ifBlank { null }
+                        } else {
+                            null
+                        }
+                    },
+                    onExternalDownloaderUnavailable = { _ ->
+                        val ctx = context ?: return@DownloadsFeature
+                        val appLabel =
+                            ctx.components.settings.externalDownloadManagerName.ifBlank {
+                                ctx.getString(R.string.preferences_download_manager_external)
+                            }
+                        android.widget.Toast.makeText(
+                            ctx,
+                            ctx.getString(R.string.preferences_download_manager_fallback_toast, appLabel),
+                            android.widget.Toast.LENGTH_LONG,
+                        ).show()
                     },
                     promptsStyling =
                         DownloadsFeature.PromptsStyling(

@@ -248,6 +248,12 @@ class InstalledAddonDetailsFragment : Fragment(), SystemInsetsPaddedFragment {
         isEnabling: Boolean,
     ) {
         runIfFragmentIsAttached {
+            if (updatedAddon.id == org.mozilla.fenix.gecko.GeckoProvider.UBLOCK_ORIGIN_ID) {
+                requireContext().components.settings.preferences
+                    .edit()
+                    .putBoolean(org.mozilla.fenix.gecko.GeckoProvider.PREF_UBLOCK_REMOVED_BY_USER, !isEnabling)
+                    .apply()
+            }
             this.addon = updatedAddon
             switch.isClickable = true
             switch.setCheckedSilently(updatedAddon.isEnabled())
@@ -438,6 +444,12 @@ class InstalledAddonDetailsFragment : Fragment(), SystemInsetsPaddedFragment {
                         addon,
                         onSuccess = {
                             runIfFragmentIsAttached {
+                                if (addon.id == org.mozilla.fenix.gecko.GeckoProvider.UBLOCK_ORIGIN_ID) {
+                                    requireContext().components.settings.preferences
+                                        .edit()
+                                        .putBoolean(org.mozilla.fenix.gecko.GeckoProvider.PREF_UBLOCK_REMOVED_BY_USER, true)
+                                        .apply()
+                                }
                                 setAllInteractiveViewsClickable(binding, true)
                                 binding.root.findNavController().popBackStack()
                             }

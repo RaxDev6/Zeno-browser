@@ -4,8 +4,12 @@
 
 package org.mozilla.fenix.settings.about
 
+import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.drawable.Drawable
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -13,40 +17,35 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.Toast
 import androidx.annotation.VisibleForTesting
+import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import androidx.core.content.pm.PackageInfoCompat
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
 import androidx.navigation.fragment.findNavController
-import androidx.recyclerview.widget.DividerItemDecoration
+import com.google.android.material.bottomsheet.BottomSheetDialog
 import mozilla.components.support.utils.ext.packageManagerCompatHelper
-import org.mozilla.fenix.BuildConfig
-import org.mozilla.fenix.GleanMetrics.Events
+import mozilla.components.ui.icons.R as iconsR
 import org.mozilla.fenix.R
+import org.mozilla.fenix.databinding.DialogZenoSupportUpiBinding
 import org.mozilla.fenix.databinding.FragmentAboutBinding
 import org.mozilla.fenix.e2e.SystemInsetsPaddedFragment
 import org.mozilla.fenix.ext.components
 import org.mozilla.fenix.ext.openToBrowser
-import org.mozilla.fenix.ext.requireComponents
-import org.mozilla.fenix.ext.showToolbar
-import org.mozilla.fenix.settings.SupportUtils
-import org.mozilla.fenix.settings.about.AboutItemType.GITHUB
-import org.mozilla.fenix.settings.about.AboutItemType.LICENSING_INFO
-import org.mozilla.fenix.settings.about.AboutItemType.PRIVACY_NOTICE
-import org.mozilla.fenix.settings.about.AboutItemType.RIGHTS
-import org.mozilla.fenix.settings.about.AboutItemType.SUPPORT
-import org.mozilla.fenix.settings.about.AboutItemType.SUPPORT_STAR
-import org.mozilla.fenix.settings.about.AboutItemType.WHATS_NEW
+import org.mozilla.fenix.ext.showToolbarWithIconButton
 import org.mozilla.fenix.utils.Settings
-import org.mozilla.fenix.whatsnew.WhatsNew
+import java.io.File
+import java.io.FileOutputStream
+import java.util.Calendar
 import org.mozilla.geckoview.BuildConfig as GeckoViewBuildConfig
 
-/** Displays the logo and information about the app, including library versions. */
+/** Displays dynamically fetched version, OS, legal information, and developer support options for Zeno. */
 class AboutFragment(private val toastHandler: ToastHandler = DefaultToastHandler()) :
-    Fragment(), AboutPageListener, SystemInsetsPaddedFragment {
+    Fragment(), SystemInsetsPaddedFragment {
 
     private lateinit var appName: String
-    private var aboutPageAdapter: AboutPageAdapter? = null
     private var _binding: FragmentAboutBinding? = null
+    private var previousActionBarBackground: Drawable? = null
 
     private val binding
         get() = _binding!!
@@ -63,54 +62,48 @@ class AboutFragment(private val toastHandler: ToastHandler = DefaultToastHandler
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        if (aboutPageAdapter == null) {
-            aboutPageAdapter = AboutPageAdapter(this)
+        setupDebugMenu(binding.cardAppVersion, view.context.components.settings, lifecycle)
+        populateAboutCards()
+
+        binding.cardSupportDeveloper.setOnClickListener {
+            showSupportDialog()
         }
-
-        binding.aboutList.run {
-            adapter = aboutPageAdapter
-            addItemDecoration(
-                DividerItemDecoration(
-                    context,
-                    DividerItemDecoration.VERTICAL,
-                )
-            )
-        }
-
-        setupDebugMenu(binding.wordmark, view.context.components.settings, lifecycle)
-
-        populateAboutHeader()
-        aboutPageAdapter?.submitList(populateAboutList())
     }
 
     override fun onResume() {
         super.onResume()
-        showToolbar(getString(R.string.preferences_about, appName))
+        val toolbar = activity?.findViewById<View>(R.id.navigationToolbar)
+        if (toolbar != null) {
+            previousActionBarBackground = toolbar.background
+            toolbar.setBackgroundColor(
+                ContextCompat.getColor(requireContext(), R.color.zeno_about_background),
+            )
+        }
+
+        showToolbarWithIconButton(
+            title = getString(R.string.preferences_about, appName),
+            contentDescription = getString(R.string.zeno_support_dialog_close),
+            iconResId = iconsR.drawable.mozac_ic_cross_24,
+            onClick = { findNavController().openToBrowser() },
+        )
+    }
+
+    override fun onPause() {
+        super.onPause()
+        val toolbar = activity?.findViewById<View>(R.id.navigationToolbar)
+        if (toolbar != null) {
+            toolbar.background = previousActionBarBackground
+        }
+        previousActionBarBackground = null
     }
 
     override fun onDestroyView() {
         super.onDestroyView()
-        binding.aboutList.adapter = null
-        aboutPageAdapter = null
         _binding = null
     }
 
     /**
-     * Sets up the secret debug menu trigger.
-     *
-     * This function configures a secret debug menu that can be activated by multiple clicks on the view. It uses a
-     * [SecretDebugMenuTrigger] to handle the click detection and menu activation.
-     *
-     * The [SecretDebugMenuTrigger] also observes the provided [Lifecycle] to properly handle lifecycle events.
-     *
-     * @param view The [View] that will trigger the debug menu when clicked.
-     * @param settings The [Settings] object used to determine if the secret debug menu should be enabled this session.
-     *   If `showSecretDebugMenuThisSession` is true, the debug menu trigger will be disabled.
-     * @param lifecycle The [Lifecycle] of the component to which this debug menu is attached. This is used to add the
-     *   [SecretDebugMenuTrigger] as an observer, allowing it to react to lifecycle events.
-     * @see SecretDebugMenuTrigger
-     * @see Settings
-     * @see Lifecycle
+     * Sets up the secret debug menu trigger on the application version card.
      */
     @VisibleForTesting
     internal fun setupDebugMenu(view: View, settings: Settings, lifecycle: Lifecycle) {
@@ -129,7 +122,7 @@ class AboutFragment(private val toastHandler: ToastHandler = DefaultToastHandler
         lifecycle.addObserver(secretDebugMenuTrigger)
     }
 
-    /** Handles a click on the application logo, which is used as part of the debug menu activation process. */
+    /** Handles a click on the application version card for debug menu activation. */
     @VisibleForTesting
     internal fun onLogoClicked(context: Context, clicksLeft: Int) {
         toastHandler.showToast(
@@ -150,169 +143,149 @@ class AboutFragment(private val toastHandler: ToastHandler = DefaultToastHandler
         )
     }
 
-    private fun populateAboutHeader() {
-        val aboutText =
-            try {
-                val packageInfo =
-                    requireContext()
-                        .packageManagerCompatHelper
-                        .getPackageInfoCompat(
-                            requireContext().packageName,
-                            0,
-                        )
-                val versionCode = PackageInfoCompat.getLongVersionCode(packageInfo).toString()
-                val maybeFenixVcsHash = if (BuildConfig.VCS_HASH.isNotBlank()) ", ${BuildConfig.VCS_HASH}" else ""
-                val maybeGecko = getString(R.string.gecko_view_abbreviation)
-                val geckoVersion = GeckoViewBuildConfig.MOZ_APP_VERSION + "-" + GeckoViewBuildConfig.MOZ_APP_BUILDID
-                val appServicesAbbreviation = getString(R.string.app_services_abbreviation)
-                val appServicesVersion = mozilla.components.Build.APPLICATION_SERVICES_VERSION
-                val operatingSystemAbbrevation = "OS"
-                val operatingSystemVersion = "Android ${Build.VERSION.RELEASE}"
-                val abi = Build.SUPPORTED_ABIS.firstOrNull() ?: "universal"
-
-                String.format(
-                    "%s %s (Build #%s)%s\n%s: %s\n%s: %s\n%s: %s · ABI: %s\nLicense: MPL-2.0",
-                    appName,
-                    packageInfo.versionName,
-                    versionCode,
-                    maybeFenixVcsHash,
-                    maybeGecko,
-                    geckoVersion,
-                    appServicesAbbreviation,
-                    appServicesVersion,
-                    operatingSystemAbbrevation,
-                    operatingSystemVersion,
-                    abi,
-                )
-            } catch (e: PackageManager.NameNotFoundException) {
-                ""
-            }
-
-        val content = getString(R.string.zeno_about_tagline)
-        val buildDate = BuildConfig.BUILD_DATE
-
-        binding.aboutText.text = aboutText
-        binding.aboutContent.text = content
-        binding.buildDate.text = buildDate
-    }
-
-    private fun populateAboutList(): List<AboutPageItem> {
+    private fun populateAboutCards() {
         val context = requireContext()
 
-        return listOf(
-            AboutPageItem(
-                AboutItem.ExternalLink(
-                    GITHUB,
-                    ZENO_GITHUB_URL,
-                ),
-                getString(R.string.zeno_about_github),
-            ),
-            AboutPageItem(
-                AboutItem.ExternalLink(
-                    SUPPORT_STAR,
-                    ZENO_GITHUB_URL,
-                ),
-                getString(R.string.zeno_about_support_star),
-            ),
-            AboutPageItem(
-                AboutItem.ExternalLink(
-                    WHATS_NEW,
-                    ZENO_RELEASES_URL,
-                ),
-                getString(R.string.about_whats_new, appName),
-            ),
-            AboutPageItem(
-                AboutItem.ExternalLink(
-                    SUPPORT,
-                    ZENO_GITHUB_URL,
-                ),
-                getString(R.string.about_support),
-            ),
-            AboutPageItem(
-                AboutItem.Crashes,
-                getString(R.string.about_crashes),
-            ),
-            AboutPageItem(
-                AboutItem.ExternalLink(
-                    PRIVACY_NOTICE,
-                    SupportUtils.getMozillaPageUrl(SupportUtils.MozillaPage.PRIVACY_NOTICE),
-                ),
-                getString(R.string.about_privacy_notice),
-            ),
-            AboutPageItem(
-                AboutItem.ExternalLink(
-                    RIGHTS,
-                    SupportUtils.getSumoURLForTopic(context, SupportUtils.SumoTopic.YOUR_RIGHTS),
-                ),
-                getString(R.string.about_know_your_rights),
-            ),
-            AboutPageItem(
-                AboutItem.ExternalLink(LICENSING_INFO, ABOUT_LICENSE_URL),
-                getString(R.string.about_licensing_information),
-            ),
-            AboutPageItem(
-                AboutItem.Libraries,
-                getString(R.string.about_other_open_source_libraries),
-            ),
-        )
-    }
+        val (versionName, versionCode) = try {
+            val packageInfo = context.packageManagerCompatHelper.getPackageInfoCompat(context.packageName, 0)
+            val name = packageInfo.versionName.orEmpty()
+            val code = PackageInfoCompat.getLongVersionCode(packageInfo).toString()
+            name to code
+        } catch (e: PackageManager.NameNotFoundException) {
+            "" to ""
+        }
 
-    private fun openLinkInNormalTab(url: String) {
-        findNavController().openToBrowser()
-        requireComponents.useCases.fenixBrowserUseCases.loadUrlOrSearch(
-            searchTermOrURL = url,
-            newTab = true,
-        )
-    }
-
-    private fun openLibrariesPage() {
-        val navController = findNavController()
-        navController.navigate(R.id.action_aboutFragment_to_aboutLibrariesFragment)
-    }
-
-    override fun onAboutItemClicked(item: AboutItem) {
-        when (item) {
-            is AboutItem.ExternalLink -> {
-                when (item.type) {
-                    WHATS_NEW -> {
-                        WhatsNew.userViewedWhatsNew(requireContext())
-                        Events.whatsNewTapped.record(Events.WhatsNewTappedExtra(source = "ABOUT"))
-                    }
-                    GITHUB,
-                    SUPPORT_STAR,
-                    SUPPORT,
-                    PRIVACY_NOTICE,
-                    LICENSING_INFO,
-                    RIGHTS -> {} // no telemetry needed
-                }
-
-                openLinkInNormalTab(item.url)
-            }
-            is AboutItem.Libraries -> {
-                openLibrariesPage()
-            }
-            is AboutItem.Crashes -> {
-                val navController = findNavController()
-                navController.navigate(R.id.action_aboutFragment_to_crashListFragment)
+        val engineVersion = buildString {
+            append(GeckoViewBuildConfig.MOZ_APP_VERSION)
+            if (GeckoViewBuildConfig.MOZ_APP_BUILDID.isNotBlank()) {
+                append("-")
+                append(GeckoViewBuildConfig.MOZ_APP_BUILDID)
             }
         }
+
+        binding.aboutAppVersion.text = getString(
+            R.string.zeno_about_card_app_version_line,
+            appName,
+            versionName,
+            versionCode,
+        )
+        binding.aboutEngineVersion.text = getString(
+            R.string.zeno_about_card_engine_line,
+            engineVersion,
+        )
+
+        val buildIdentifier = Build.ID.takeIf { it.isNotBlank() } ?: Build.DISPLAY
+        binding.aboutOsVersion.text = getString(
+            R.string.zeno_about_card_os_android_line,
+            Build.VERSION.RELEASE,
+        )
+        binding.aboutOsBuild.text = getString(
+            R.string.zeno_about_card_os_build_line,
+            buildIdentifier,
+        )
+
+        val currentYear = Calendar.getInstance().get(Calendar.YEAR)
+        binding.aboutLegalCopyright.text = getString(
+            R.string.zeno_about_card_legal_copyright,
+            currentYear,
+        )
+    }
+
+    private fun showSupportDialog() {
+        showSupportDialog(requireContext(), layoutInflater, toastHandler)
     }
 
     companion object {
-        private const val ABOUT_LICENSE_URL = "about:license"
-        private const val ZENO_GITHUB_URL = "https://github.com/RaxDev6/Zeno-browser"
-        private const val ZENO_RELEASES_URL = "https://github.com/RaxDev6/Zeno-browser/releases"
+        private const val SUPPORT_UPI_ID = "shreyas.rakshe@superyes"
+        private const val SUPPORT_PAYEE_NAME = "Shreyas Santosh Rakshe"
+        private const val SUPPORT_QR_CACHE_FILE_NAME = "zeno_support_upi_qr.jpg"
+
+        /** Shows the Support Zeno (UPI QR) bottom sheet from About or Settings. */
+        fun showSupportDialog(
+            context: Context,
+            layoutInflater: LayoutInflater,
+            toastHandler: ToastHandler = DefaultToastHandler(),
+        ) {
+            val dialog = BottomSheetDialog(context)
+            val dialogBinding = DialogZenoSupportUpiBinding.inflate(layoutInflater)
+            dialog.setContentView(dialogBinding.root)
+
+            dialogBinding.supportOpenUpiButton.setOnClickListener {
+                openUpiApp(context, toastHandler)
+            }
+            dialogBinding.supportCloseButton.setOnClickListener {
+                dialog.dismiss()
+            }
+
+            dialog.show()
+        }
+
+        private fun openUpiApp(context: Context, toastHandler: ToastHandler) {
+            if (SUPPORT_UPI_ID.isNotBlank()) {
+                val upiUri = Uri.Builder()
+                    .scheme("upi")
+                    .authority("pay")
+                    .appendQueryParameter("pa", SUPPORT_UPI_ID)
+                    .appendQueryParameter("pn", SUPPORT_PAYEE_NAME)
+                    .appendQueryParameter("cu", "INR")
+                    .build()
+
+                val intent = Intent(Intent.ACTION_VIEW, upiUri)
+                try {
+                    context.startActivity(
+                        Intent.createChooser(
+                            intent,
+                            context.getString(R.string.zeno_support_upi_chooser_title),
+                        ),
+                    )
+                    return
+                } catch (_: ActivityNotFoundException) {
+                    toastHandler.showToast(
+                        context,
+                        context.getString(R.string.zeno_support_upi_unavailable),
+                        Toast.LENGTH_SHORT,
+                    )
+                    return
+                }
+            }
+
+            try {
+                val qrFile = File(context.cacheDir, SUPPORT_QR_CACHE_FILE_NAME)
+                context.resources.openRawResource(R.drawable.zeno_support_upi_qr).use { input ->
+                    FileOutputStream(qrFile).use { output ->
+                        input.copyTo(output)
+                    }
+                }
+                val qrUri = FileProvider.getUriForFile(
+                    context,
+                    "${context.packageName}.fileprovider",
+                    qrFile,
+                )
+                val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                    type = "image/jpeg"
+                    putExtra(Intent.EXTRA_STREAM, qrUri)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                context.startActivity(
+                    Intent.createChooser(
+                        shareIntent,
+                        context.getString(R.string.zeno_support_upi_chooser_title),
+                    ),
+                )
+            } catch (_: Exception) {
+                toastHandler.showToast(
+                    context,
+                    context.getString(R.string.zeno_support_upi_unavailable),
+                    Toast.LENGTH_SHORT,
+                )
+            }
+        }
     }
 
     /** Helper functions for handling Toast messages. */
     interface ToastHandler {
         /**
          * Displays a Toast message to the user.
-         *
-         * @param context The application context.
-         * @param message The message to be displayed in the Toast.
-         * @param duration The duration of the Toast. Can be either [Toast.LENGTH_SHORT] or [Toast.LENGTH_LONG].
-         * @see Toast
          */
         fun showToast(context: Context, message: String, duration: Int)
     }
@@ -321,18 +294,9 @@ class AboutFragment(private val toastHandler: ToastHandler = DefaultToastHandler
     class DefaultToastHandler : ToastHandler {
         private var currentToast: Toast? = null
 
-        /**
-         * Displays a Toast message to the user, while ensuring that only one Toast is shown at a time.
-         *
-         * @param context The application context used to create the Toast.
-         * @param message The message to be displayed in the Toast.
-         * @param duration The duration for which the Toast should be displayed.
-         */
         override fun showToast(context: Context, message: String, duration: Int) {
-            // Because the user will mostly likely tap the logo in rapid succession,
-            // we ensure only 1 toast is shown at any given time.
             cancelCurrentToast()
-            val toast = Toast.makeText(context, message, duration)
+            val toast = Toast.makeText(context.applicationContext, message, duration)
             currentToast = toast
             toast.show()
         }

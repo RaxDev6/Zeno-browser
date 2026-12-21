@@ -471,9 +471,16 @@ class BrowserToolbarMiddleware(
         val isTallWindow = isTallScreen()
         val shouldUseExpandedToolbar = settings.shouldUseExpandedToolbar
         val primarySlotAction = ShortcutType.fromValue(settings.activeSimpleToolbarShortcutKey)?.toHomeToolbarAction()
+        val secondarySlotAction = ShortcutType.fromValue(settings.activeSimpleToolbarShortcut2Key)?.toHomeToolbarAction()
 
         return listOfNotNull(
                 primarySlotAction?.let {
+                    HomeToolbarActionConfig(it) {
+                        (!shouldUseExpandedToolbar || !isTallWindow || isWideWindow) &&
+                            !app.zeno.browser.SidebarGate.hidesShortcut(uiContext, it == HomeToolbarAction.NewTab)
+                    }
+                },
+                secondarySlotAction?.let {
                     HomeToolbarActionConfig(it) {
                         (!shouldUseExpandedToolbar || !isTallWindow || isWideWindow) &&
                             !app.zeno.browser.SidebarGate.hidesShortcut(uiContext, it == HomeToolbarAction.NewTab)

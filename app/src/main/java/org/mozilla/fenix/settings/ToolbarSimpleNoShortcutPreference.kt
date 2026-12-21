@@ -35,13 +35,25 @@ constructor(
     override fun isOptionEnabled(option: ShortcutOption): Boolean =
         option.key != ShortcutType.SUMMARIZE || isBrowsingInNormalMode
 
+    /** Which toolbar shortcut slot this preference configures (1 or 2). */
+    var shortcutSlot: Int = 1
+
     /** Optional callback for when a new shortcut option is selected. */
     var optionChangedListener: ((ShortcutOption?) -> Unit)? = null
 
-    override fun readSelectedKey(): String = context.components.settings.toolbarSimpleShortcutKey
+    override fun readSelectedKey(): String =
+        if (shortcutSlot == 2) {
+            context.components.settings.toolbarSimpleShortcut2Key
+        } else {
+            context.components.settings.toolbarSimpleShortcutKey
+        }
 
     override fun writeSelectedKey(key: String) {
-        context.components.settings.toolbarSimpleShortcutKey = key
+        if (shortcutSlot == 2) {
+            context.components.settings.toolbarSimpleShortcut2Key = key
+        } else {
+            context.components.settings.toolbarSimpleShortcutKey = key
+        }
         optionChangedListener?.invoke((options.firstOrNull { it.key.value == key }))
     }
 

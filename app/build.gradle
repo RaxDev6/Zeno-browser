@@ -218,6 +218,9 @@ android {
             matchingFallbacks = ['debug']
         }
         zenoRelease releaseTemplate >> {
+            if (signingConfigs.release.storeFile != null) {
+                signingConfig = signingConfigs.release
+            }
             buildConfigField "boolean", "USE_RELEASE_VERSIONING", "true"
             // ZENO-HOOK: Zeno release ID, scheme and sharedUserId
             applicationIdSuffix ".browser"

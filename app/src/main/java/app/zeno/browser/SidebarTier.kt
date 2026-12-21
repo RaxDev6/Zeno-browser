@@ -120,12 +120,23 @@ object SidebarGate {
         chosenMode: SidebarMode?,
         flapEnabled: Boolean,
         tabButtons: Boolean = false,
-    ): Boolean = !showsSidebar(tier) || tabButtons || (SidebarMode.effective(chosenMode, tier) == SidebarMode.AutoHide && !flapEnabled)
+        hideSidebar: Boolean = false,
+    ): Boolean =
+        !showsSidebar(tier) ||
+            tabButtons ||
+            hideSidebar ||
+            (SidebarMode.effective(chosenMode, tier) == SidebarMode.AutoHide && !flapEnabled)
 
     /** [showsTabCounter] for the window a UI [Context] belongs to. */
     fun showsTabCounter(context: Context): Boolean =
         PreferencesSidebarModeStore.get(context).let { store ->
-            showsTabCounter(SidebarTier.from(context), store.chosenMode.value, store.flapEnabled.value, store.toolbarTabButtons.value)
+            showsTabCounter(
+                SidebarTier.from(context),
+                store.chosenMode.value,
+                store.flapEnabled.value,
+                store.toolbarTabButtons.value,
+                store.hideSidebar.value,
+            )
         }
 
     /**
@@ -161,8 +172,14 @@ object SidebarGate {
     /** Emits whenever the Sidebar Mode, the Flap or the toolbar's tab buttons change, so the toolbar can rebuild its buttons. */
     fun modeChanges(context: Context): Flow<Any?> =
         PreferencesSidebarModeStore.get(context).let { store ->
-            kotlinx.coroutines.flow.combine(store.chosenMode.flow, store.flapEnabled.flow, store.phoneSidebar.flow, store.toolbarTabButtons.flow) { mode, flap, phone, buttons ->
-                listOf(mode, flap, phone, buttons)
+            kotlinx.coroutines.flow.combine(
+                store.chosenMode.flow,
+                store.flapEnabled.flow,
+                store.phoneSidebar.flow,
+                store.toolbarTabButtons.flow,
+                store.hideSidebar.flow,
+            ) { mode, flap, phone, buttons, hide ->
+                listOf(mode, flap, phone, buttons, hide)
             }
         }
 
@@ -175,8 +192,13 @@ object SidebarGate {
      */
     fun revealIfAutoHide(context: Context): Boolean {
         val tier = SidebarTier.from(context)
-        val mode = SidebarMode.effective(PreferencesSidebarModeStore.get(context).chosenMode.value, tier)
-        if (!showsSidebar(tier) || mode != SidebarMode.AutoHide) return false
+        val store = PreferencesSidebarModeStore.get(context)
+        val mode = SidebarMode.effective(store.chosenMode.value, tier)
+        val isAutoHideOrHidden =
+            mode == SidebarMode.AutoHide ||
+                store.hideSidebar.value ||
+                store.sidebarAppearance.value == SidebarAppearance.AutoHide
+        if (!showsSidebar(tier) || !isAutoHideOrHidden) return false
         revealed.value = true
         return true
     }

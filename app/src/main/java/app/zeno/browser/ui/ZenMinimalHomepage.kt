@@ -58,6 +58,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
@@ -240,6 +243,7 @@ fun ZenMinimalHomepage(
 
     val activeProfile = remember { ZenoProfiles.activeProfile(context) }
     val colors = MaterialTheme.colorScheme
+    val isDark = colors.onSurface.luminance() > 0.5f
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -259,8 +263,8 @@ fun ZenMinimalHomepage(
                     if (googleNewsEnabled) {
                         Surface(
                             shape = CircleShape,
-                            color = colors.surfaceContainerHigh.copy(alpha = 0.6f),
-                            border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.4f)),
+                            color = if (isDark) Color.White.copy(alpha = 0.10f) else colors.surfaceContainerHigh.copy(alpha = 0.6f),
+                            border = BorderStroke(1.dp, if (isDark) Color.White.copy(alpha = 0.14f) else colors.outlineVariant.copy(alpha = 0.4f)),
                             modifier =
                                 Modifier
                                     .clip(CircleShape)
@@ -350,9 +354,9 @@ fun ZenMinimalHomepage(
                                     )
                                 },
                         shape = RoundedCornerShape(28.dp),
-                        color = colors.surfaceContainerHigh,
-                        border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.6f)),
-                        tonalElevation = 2.dp,
+                        color = if (isDark) Color.White.copy(alpha = 0.12f) else colors.surfaceContainerHigh,
+                        border = BorderStroke(1.dp, if (isDark) Color.White.copy(alpha = 0.16f) else colors.outlineVariant.copy(alpha = 0.6f)),
+                        tonalElevation = if (isDark) 0.dp else 2.dp,
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
@@ -561,8 +565,21 @@ fun ZenMinimalHomepage(
     if (showNewsSetupDialog) {
         GoogleNewsPersonalizationDialog(
             initialSelectedIds = selectedNewsTopicIds,
+            initialSelectedLanguages = GoogleNewsRepository.getSelectedLanguages(context),
             isFirstTimeSetup = true,
             onContinue = { selected ->
+                GoogleNewsRepository.saveSelectedTopicIds(context, selected)
+                settings.zenoGoogleNewsSetupCompleted = true
+                settings.zenoGoogleNewsEnabled = true
+                settings.zenoGoogleNewsFeedVisible = true
+                selectedNewsTopicIds = GoogleNewsRepository.getSelectedTopicIds(context)
+                activeNewsFilterId = null
+                googleNewsEnabled = true
+                googleNewsFeedVisible = true
+                showNewsSetupDialog = false
+            },
+            onContinueWithLanguages = { languages, selected ->
+                GoogleNewsRepository.saveSelectedLanguages(context, languages)
                 GoogleNewsRepository.saveSelectedTopicIds(context, selected)
                 settings.zenoGoogleNewsSetupCompleted = true
                 settings.zenoGoogleNewsEnabled = true
@@ -589,8 +606,18 @@ fun ZenMinimalHomepage(
     if (showNewsEditTopicsDialog) {
         GoogleNewsPersonalizationDialog(
             initialSelectedIds = selectedNewsTopicIds,
+            initialSelectedLanguages = GoogleNewsRepository.getSelectedLanguages(context),
             isFirstTimeSetup = false,
             onContinue = { selected ->
+                GoogleNewsRepository.saveSelectedTopicIds(context, selected)
+                selectedNewsTopicIds = GoogleNewsRepository.getSelectedTopicIds(context)
+                if (activeNewsFilterId != null && selectedNewsTopicIds.none { it.equals(activeNewsFilterId, ignoreCase = true) }) {
+                    activeNewsFilterId = null
+                }
+                showNewsEditTopicsDialog = false
+            },
+            onContinueWithLanguages = { languages, selected ->
+                GoogleNewsRepository.saveSelectedLanguages(context, languages)
                 GoogleNewsRepository.saveSelectedTopicIds(context, selected)
                 selectedNewsTopicIds = GoogleNewsRepository.getSelectedTopicIds(context)
                 if (activeNewsFilterId != null && selectedNewsTopicIds.none { it.equals(activeNewsFilterId, ignoreCase = true) }) {
@@ -649,14 +676,15 @@ private fun HomeSitesSectionCard(
     onRemoveSite: (HomeShortcutUi) -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
+    val isDark = colors.onSurface.luminance() > 0.5f
     Surface(
         modifier =
             Modifier
                 .widthIn(max = 560.dp)
                 .fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
-        color = colors.surfaceContainerHigh.copy(alpha = 0.72f),
-        border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.45f)),
+        color = if (isDark) Color.White.copy(alpha = 0.08f) else colors.surfaceContainerHigh.copy(alpha = 0.72f),
+        border = BorderStroke(1.dp, if (isDark) Color.White.copy(alpha = 0.12f) else colors.outlineVariant.copy(alpha = 0.45f)),
     ) {
         Column(
             modifier =
@@ -677,7 +705,7 @@ private fun HomeSitesSectionCard(
                 Text(
                     text = stringResource(R.string.zeno_home_hide_section),
                     style = MaterialTheme.typography.labelMedium,
-                    color = colors.primary,
+                    color = if (isDark) colors.primary.brightenedForDarkSurface() else colors.primary,
                     modifier =
                         Modifier
                             .clip(RoundedCornerShape(8.dp))
@@ -737,6 +765,7 @@ private fun HomeSiteTile(
     onRemove: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
+    val isDark = colors.onSurface.luminance() > 0.5f
     var menuExpanded by remember { mutableStateOf(false) }
 
     Box(modifier = Modifier.width(74.dp)) {
@@ -757,7 +786,7 @@ private fun HomeSiteTile(
                     Modifier
                         .size(48.dp)
                         .clip(CircleShape)
-                        .background(colors.surfaceContainerHighest),
+                        .background(if (isDark) Color.White.copy(alpha = 0.12f) else colors.surfaceContainerHighest),
                 contentAlignment = Alignment.Center,
             ) {
                 Favicon(
@@ -833,6 +862,7 @@ private fun HomeSiteTile(
 @Composable
 private fun AddSiteTile(onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
+    val isDark = colors.onSurface.luminance() > 0.5f
     Column(
         modifier =
             Modifier
@@ -847,7 +877,7 @@ private fun AddSiteTile(onClick: () -> Unit) {
                 Modifier
                     .size(48.dp)
                     .clip(CircleShape)
-                    .background(colors.surfaceContainerHighest),
+                    .background(if (isDark) Color.White.copy(alpha = 0.12f) else colors.surfaceContainerHighest),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -875,9 +905,11 @@ private fun SectionRestoreChip(
     label: String,
     onClick: () -> Unit,
 ) {
+    val colors = MaterialTheme.colorScheme
+    val isDark = colors.onSurface.luminance() > 0.5f
     Surface(
         shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        color = if (isDark) Color.White.copy(alpha = 0.10f) else colors.surfaceContainer,
         modifier =
             Modifier
                 .clip(CircleShape)
@@ -886,11 +918,18 @@ private fun SectionRestoreChip(
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.primary,
+            color = if (isDark) colors.primary.brightenedForDarkSurface() else colors.primary,
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
         )
     }
 }
+
+private fun Color.brightenedForDarkSurface(): Color =
+    if (luminance() < 0.32f) {
+        lerp(this, Color.White, 0.28f)
+    } else {
+        this
+    }
 
 @Composable
 private fun FavoriteSiteDialog(

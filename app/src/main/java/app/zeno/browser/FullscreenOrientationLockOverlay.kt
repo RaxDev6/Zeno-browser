@@ -23,6 +23,12 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.coordinatorlayout.widget.CoordinatorLayout
 import androidx.core.content.ContextCompat
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import java.lang.ref.WeakReference
 import mozilla.components.ui.icons.R as iconsR
 import org.mozilla.fenix.R
 import org.mozilla.fenix.browser.SwipeGestureLayout
@@ -48,7 +54,7 @@ object FullscreenOrientationLockOverlay {
     private const val TAG_CONTAINER = "zeno_fullscreen_media_overlay"
     private const val TAG_LEGACY_BUTTON = "zeno_fullscreen_orientation_lock"
 
-    private val FULLSCREEN_SPEEDS = listOf(0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 1.75f, 2.0f)
+    private val FULLSCREEN_SPEEDS = listOf(0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 1.75f, 2.0f, 2.5f, 3.0f)
 
     private val COLOR_BG_IDLE = Color.argb(150, 24, 24, 28)
     private val COLOR_BG_ACTIVE = Color.argb(215, 232, 121, 165) // soft Zeno rose tint
@@ -56,23 +62,29 @@ object FullscreenOrientationLockOverlay {
     private val COLOR_CHIP_SELECTED = Color.argb(225, 232, 121, 165)
 
     private val handler = Handler(Looper.getMainLooper())
+    private val overlayScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var statusJob: Job? = null
     private var hideRunnable: Runnable? = null
     private var locked = false
     private var speedPickerOpen = false
+    private var hiddenForPip = false
+    private var onPipClickAction: (() -> Unit)? = null
 
-    private var containerRef: LinearLayout? = null
-    private var orientationButtonRef: ImageButton? = null
-    private var speedButtonRef: TextView? = null
-    private var speedPanelRef: HorizontalScrollView? = null
-    private val speedChipViews = mutableListOf<Pair<Float, TextView>>()
-    private var observedTouchHost: SwipeGestureLayout? = null
+    private var containerRef: WeakReference<LinearLayout>? = null
+    private var orientationButtonRef: WeakReference<ImageButton>? = null
+    private var speedButtonRef: WeakReference<TextView>? = null
+    private var pipButtonRef: WeakReference<ImageButton>? = null
+    private var speedPanelRef: WeakReference<HorizontalScrollView>? = null
+    private val speedChipViews = mutableListOf<Pair<Float, WeakReference<TextView>>>()
+    private var observedTouchHost: WeakReference<SwipeGestureLayout>? = null
 
-    /** Shows or hides the fullscreen orientation and playback speed controls. */
+    /** Shows or hides the fullscreen orientation, playback speed, and PiP controls. */
     fun onFullScreenChanged(
         activity: Activity,
         rootContainer: ViewGroup,
         touchHost: View,
         inFullScreen: Boolean,
+        onPipClick: (() -> Unit)? = null,
     ) {
         if (!inFullScreen) {
             release(activity, rootContainer, touchHost)
@@ -80,6 +92,8 @@ object FullscreenOrientationLockOverlay {
         }
 
         ZenoMediaControlsFeature.ensureLoaded(activity)
+        onPipClickAction = onPipClick
+        hiddenForPip = activity.isInPictureInPictureMode
 
         // Rebuild cleanly so we never accumulate duplicate buttons or stale Activity listeners.
         clearOverlayViews(rootContainer)
@@ -87,18 +101,31 @@ object FullscreenOrientationLockOverlay {
 
         val container = createOverlay(activity)
         rootContainer.addView(container)
-        containerRef = container
+        containerRef = WeakReference(container)
 
-        updateOrientationAppearance(orientationButtonRef)
-        updateSpeedAppearance(ZenoMediaControlsFeature.currentSpeed.value)
-        showTemporarily(container)
+        updateOrientationAppearance(orientationButtonRef?.get())
+        updateSpeedAppearance(ZenoMediaControlsFeature.playbackStatus.value.actualSpeed)
+        if (!hiddenForPip) {
+            showTemporarily(container)
+        } else {
+            container.visibility = View.GONE
+            container.alpha = 0f
+        }
+
+        statusJob?.cancel()
+        statusJob =
+            overlayScope.launch {
+                ZenoMediaControlsFeature.currentSpeed.collect { speed ->
+                    updateSpeedAppearance(speed)
+                }
+            }
 
         val gestureLayout = touchHost as? SwipeGestureLayout
         if (gestureLayout != null) {
-            observedTouchHost = gestureLayout
+            observedTouchHost = WeakReference(gestureLayout)
             gestureLayout.onTouchObserver = { event ->
-                if (event.actionMasked == MotionEvent.ACTION_DOWN) {
-                    val overlay = containerRef
+                if (!hiddenForPip && event.actionMasked == MotionEvent.ACTION_DOWN) {
+                    val overlay = containerRef?.get()
                     if (overlay != null) {
                         val insideOverlay = isTouchInsideView(overlay, event)
                         if (speedPickerOpen) {
@@ -109,13 +136,29 @@ object FullscreenOrientationLockOverlay {
                                 cancelAutoHide()
                             }
                         } else {
-                            // Refresh speed label in case it was changed from the 3-dot menu.
+                            // Refresh speed label in case it was changed from the 3-dot menu or site controls.
                             updateSpeedAppearance(ZenoMediaControlsFeature.currentSpeed.value)
                             showTemporarily(overlay)
                         }
                     }
                 }
             }
+        }
+    }
+
+    /** Hides fullscreen overlay buttons while in PiP mode and restores visibility on exit. */
+    fun setHiddenForPip(hidden: Boolean) {
+        hiddenForPip = hidden
+        val container = containerRef?.get() ?: return
+        if (hidden) {
+            cancelAutoHide()
+            hideSpeedPicker()
+            container.animate().cancel()
+            container.alpha = 0f
+            container.visibility = View.GONE
+        } else {
+            updateSpeedAppearance(ZenoMediaControlsFeature.currentSpeed.value)
+            showTemporarily(container)
         }
     }
 
@@ -126,7 +169,11 @@ object FullscreenOrientationLockOverlay {
         touchHost: View?,
     ) {
         cancelAutoHide()
+        statusJob?.cancel()
+        statusJob = null
         speedPickerOpen = false
+        hiddenForPip = false
+        onPipClickAction = null
         clearTouchObserver(touchHost)
         clearOverlayViews(rootContainer)
 
@@ -137,13 +184,13 @@ object FullscreenOrientationLockOverlay {
     }
 
     private fun clearTouchObserver(touchHost: View?) {
-        observedTouchHost?.onTouchObserver = null
+        observedTouchHost?.get()?.onTouchObserver = null
         observedTouchHost = null
         (touchHost as? SwipeGestureLayout)?.onTouchObserver = null
     }
 
     private fun clearOverlayViews(rootContainer: ViewGroup?) {
-        containerRef?.let { existing ->
+        containerRef?.get()?.let { existing ->
             existing.animate().cancel()
             (existing.parent as? ViewGroup)?.removeView(existing)
         }
@@ -158,6 +205,7 @@ object FullscreenOrientationLockOverlay {
         containerRef = null
         orientationButtonRef = null
         speedButtonRef = null
+        pipButtonRef = null
         speedPanelRef = null
         speedChipViews.clear()
     }
@@ -197,7 +245,7 @@ object FullscreenOrientationLockOverlay {
                 marginEnd = gapPx
             }
         root.addView(speedPanel, panelParams)
-        speedPanelRef = speedPanel
+        speedPanelRef = WeakReference(speedPanel)
 
         // Right-side vertical stack: orientation lock + playback speed button.
         val buttonColumn =
@@ -228,7 +276,7 @@ object FullscreenOrientationLockOverlay {
             orientationButton,
             LinearLayout.LayoutParams(buttonSizePx, buttonSizePx),
         )
-        orientationButtonRef = orientationButton
+        orientationButtonRef = WeakReference(orientationButton)
 
         val speedButton =
             TextView(activity).apply {
@@ -252,7 +300,34 @@ object FullscreenOrientationLockOverlay {
                 topMargin = gapPx
             }
         buttonColumn.addView(speedButton, speedButtonParams)
-        speedButtonRef = speedButton
+        speedButtonRef = WeakReference(speedButton)
+
+        if (onPipClickAction != null && ZenoMediaPip.isPipAllowed(activity)) {
+            val pipButton =
+                ImageButton(activity).apply {
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    setPadding(padPx, padPx, padPx, padPx)
+                    background =
+                        GradientDrawable().apply {
+                            shape = GradientDrawable.OVAL
+                            setColor(COLOR_BG_IDLE)
+                        }
+                    val drawable = ContextCompat.getDrawable(activity, R.drawable.ic_zeno_pip_24)?.mutate()
+                    drawable?.setTint(Color.WHITE)
+                    setImageDrawable(drawable)
+                    contentDescription = activity.getString(R.string.zeno_fullscreen_enter_pip)
+                    setOnClickListener {
+                        hideSpeedPicker()
+                        onPipClickAction?.invoke()
+                    }
+                }
+            val pipButtonParams =
+                LinearLayout.LayoutParams(buttonSizePx, buttonSizePx).apply {
+                    topMargin = gapPx
+                }
+            buttonColumn.addView(pipButton, pipButtonParams)
+            pipButtonRef = WeakReference(pipButton)
+        }
 
         root.addView(
             buttonColumn,
@@ -308,13 +383,13 @@ object FullscreenOrientationLockOverlay {
                     setPadding(chipHPad, chipVPad, chipHPad, chipVPad)
                     setOnClickListener {
                         ZenoMediaControlsFeature.setPlaybackSpeed(
-                            context = activity,
+                            context = it.context,
                             speed = speed,
                             saveAsDefault = false,
                         )
                         updateSpeedAppearance(speed)
                         hideSpeedPicker()
-                        containerRef?.let(::showTemporarily)
+                        containerRef?.get()?.let(::showTemporarily)
                     }
                 }
             val lp =
@@ -325,7 +400,7 @@ object FullscreenOrientationLockOverlay {
                     if (index > 0) marginStart = chipGap
                 }
             row.addView(chip, lp)
-            speedChipViews.add(speed to chip)
+            speedChipViews.add(speed to WeakReference(chip))
         }
 
         scroll.addView(row)
@@ -360,7 +435,7 @@ object FullscreenOrientationLockOverlay {
 
     private fun updateSpeedAppearance(speed: Float) {
         val isCustomSpeed = abs(speed - 1.0f) > 0.001f
-        speedButtonRef?.let { btn ->
+        speedButtonRef?.get()?.let { btn ->
             btn.text = ZenoMediaControlsFeature.formatSpeed(speed)
             btn.background =
                 GradientDrawable().apply {
@@ -368,8 +443,9 @@ object FullscreenOrientationLockOverlay {
                     setColor(if (isCustomSpeed) COLOR_BG_ACTIVE else COLOR_BG_IDLE)
                 }
         }
-        val density = speedButtonRef?.resources?.displayMetrics?.density ?: 1f
-        speedChipViews.forEach { (chipSpeed, chipView) ->
+        val density = speedButtonRef?.get()?.resources?.displayMetrics?.density ?: 1f
+        speedChipViews.forEach { (chipSpeed, chipViewRef) ->
+            val chipView = chipViewRef.get() ?: return@forEach
             val selected = abs(chipSpeed - speed) < 0.001f
             chipView.typeface =
                 Typeface.create(
@@ -401,7 +477,7 @@ object FullscreenOrientationLockOverlay {
         }
         container.animate().alpha(1f).setDuration(FADE_DURATION_MS).start()
 
-        speedPanelRef?.let { panel ->
+        speedPanelRef?.get()?.let { panel ->
             panel.animate().cancel()
             panel.alpha = 0f
             panel.visibility = View.VISIBLE
@@ -411,7 +487,7 @@ object FullscreenOrientationLockOverlay {
 
     private fun hideSpeedPicker() {
         speedPickerOpen = false
-        speedPanelRef?.let { panel ->
+        speedPanelRef?.get()?.let { panel ->
             panel.animate().cancel()
             if (panel.visibility == View.VISIBLE) {
                 panel.animate()

@@ -738,7 +738,10 @@ class BrowserToolbarMiddleware(
             }
 
             is PopPlayPipClicked -> {
-                app.zeno.browser.ZenoMediaPip.enterPictureInPicture(uiContext)
+                app.zeno.browser.ZenoMediaPip.enterPictureInPicture(
+                    context = uiContext,
+                    store = browserStore,
+                )
                 next(action)
             }
 
@@ -854,8 +857,11 @@ class BrowserToolbarMiddleware(
         val isWideScreen = isWideScreen()
         val tabStripEnabled = settings.isTabStripEnabled
         val simpleShortcut = ShortcutType.fromValue(settings.activeSimpleToolbarShortcutKey)
-        val translateShortcutEnabled = simpleShortcut == ShortcutType.TRANSLATE
-        val shareShortcutEnabled = simpleShortcut == ShortcutType.SHARE
+        val simpleShortcut2 = ShortcutType.fromValue(settings.activeSimpleToolbarShortcut2Key)
+        val translateShortcutEnabled =
+            simpleShortcut == ShortcutType.TRANSLATE || simpleShortcut2 == ShortcutType.TRANSLATE
+        val shareShortcutEnabled =
+            simpleShortcut == ShortcutType.SHARE || simpleShortcut2 == ShortcutType.SHARE
 
         return listOf(
                 ToolbarActionConfig(ToolbarAction.PopPlayPip) {
@@ -887,10 +893,19 @@ class BrowserToolbarMiddleware(
         val isTallWindow = isTallScreen()
         val shouldUseExpandedToolbar = settings.shouldUseExpandedToolbar
         val primarySlotAction = ShortcutType.fromValue(settings.activeSimpleToolbarShortcutKey)?.toToolbarAction()
+        val secondarySlotAction = ShortcutType.fromValue(settings.activeSimpleToolbarShortcut2Key)?.toToolbarAction()
 
         val configs =
             listOfNotNull(
                 primarySlotAction?.let {
+                    ToolbarActionConfig(it, true) {
+                        // ZENO-HOOK: no second New Tab beside the Sidebar's
+                        (!shouldUseExpandedToolbar || !isTallWindow || isWideWindow) &&
+                            !app.zeno.browser.SidebarGate.hidesShortcut(uiContext, it == ToolbarAction.NewTab)
+                        // ZENO-HOOK-END
+                    }
+                },
+                secondarySlotAction?.let {
                     ToolbarActionConfig(it, true) {
                         // ZENO-HOOK: no second New Tab beside the Sidebar's
                         (!shouldUseExpandedToolbar || !isTallWindow || isWideWindow) &&
@@ -1203,7 +1218,10 @@ class BrowserToolbarMiddleware(
             distinctUntilChangedBy { it.pageTranslationStatus }
                 .collect {
                     updateEndPageActions(store)
-                    if (ShortcutType.fromValue(settings.activeSimpleToolbarShortcutKey) == ShortcutType.TRANSLATE) {
+                    if (
+                        ShortcutType.fromValue(settings.activeSimpleToolbarShortcutKey) == ShortcutType.TRANSLATE ||
+                        ShortcutType.fromValue(settings.activeSimpleToolbarShortcut2Key) == ShortcutType.TRANSLATE
+                    ) {
                         updateEndBrowserActions(store)
                     }
                     if (ShortcutType.fromValue(settings.toolbarExpandedShortcutKey) == ShortcutType.TRANSLATE) {
@@ -1223,7 +1241,10 @@ class BrowserToolbarMiddleware(
             }
                 .collect {
                     updateStartBrowserActions(store)
-                    if (ShortcutType.fromValue(settings.activeSimpleToolbarShortcutKey) == ShortcutType.BACK) {
+                    if (
+                        ShortcutType.fromValue(settings.activeSimpleToolbarShortcutKey) == ShortcutType.BACK ||
+                        ShortcutType.fromValue(settings.activeSimpleToolbarShortcut2Key) == ShortcutType.BACK
+                    ) {
                         updateEndBrowserActions(store)
                     }
                     if (ShortcutType.fromValue(settings.toolbarExpandedShortcutKey) == ShortcutType.BACK) {
@@ -1252,7 +1273,10 @@ class BrowserToolbarMiddleware(
                 it.snackbarState is SnackbarState.BookmarkAdded || it.snackbarState is SnackbarState.BookmarkDeleted
             }
                 .collect { isBookmarked ->
-                    if (ShortcutType.fromValue(settings.activeSimpleToolbarShortcutKey) == ShortcutType.BOOKMARK) {
+                    if (
+                        ShortcutType.fromValue(settings.activeSimpleToolbarShortcutKey) == ShortcutType.BOOKMARK ||
+                        ShortcutType.fromValue(settings.activeSimpleToolbarShortcut2Key) == ShortcutType.BOOKMARK
+                    ) {
                         updateEndBrowserActions(store)
                     }
                     if (ShortcutType.fromValue(settings.toolbarExpandedShortcutKey) == ShortcutType.BOOKMARK) {

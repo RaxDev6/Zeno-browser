@@ -47,6 +47,7 @@ class Services(
         AppLinksInterceptor(
             context = context,
             launchInApp = { context.components.settings.shouldOpenLinksInApp() },
+            shouldOpenUrlInApp = { url -> context.components.settings.shouldOpenSpecificUrlInApp(url) },
             launchFromInterceptor = false,
             store = store,
         )

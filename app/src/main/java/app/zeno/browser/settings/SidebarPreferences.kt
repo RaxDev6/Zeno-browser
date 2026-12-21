@@ -22,7 +22,6 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import org.mozilla.fenix.R
 import app.zeno.browser.AddressBarLayout
 import app.zeno.browser.AddressBarShortcut
-import org.mozilla.fenix.settings.ShortcutType
 import app.zeno.browser.AnimationLevel
 import app.zeno.browser.CloseButtons
 import app.zeno.browser.ControlPlace
@@ -36,6 +35,7 @@ import app.zeno.browser.PreferencesSidebarModeStore
 import app.zeno.browser.Setting
 import app.zeno.browser.SidebarGate
 import app.zeno.browser.SidebarMode
+import app.zeno.browser.SidebarAppearance
 import app.zeno.browser.SidebarModeStore
 import app.zeno.browser.SidebarSide
 import app.zeno.browser.SleepTimer
@@ -56,6 +56,10 @@ object SidebarPreferences {
     const val POPUP_KEYBOARD_KEY = "zeno_popup_keyboard"
     const val POPUP_OUTSIDE_KEY = "zeno_popup_outside"
     const val MODE_KEY = "zeno_sidebar_mode"
+    const val APPEARANCE_KEY = "zeno_sidebar_appearance"
+    const val HIDE_SIDEBAR_KEY = "zeno_hide_sidebar"
+    const val CUSTOM_OPACITY_KEY = "zeno_sidebar_custom_opacity"
+    const val CUSTOM_RADIUS_KEY = "zeno_sidebar_custom_radius"
     const val PLACE_KEY_PREFIX = "zeno_place"
     const val PHONE_SIDEBAR_KEY = "zeno_phone_sidebar"
     const val SWIPE_ZONE_KEY = "zeno_sidebar_swipe_zone"
@@ -85,7 +89,6 @@ object SidebarPreferences {
     const val ADDRESS_SWIPE_TABS_KEY = "zeno_address_swipe_tabs"
     const val ADDRESS_SHORTCUTS_MANAGE_KEY = "zeno_address_shortcuts_manage"
     const val ADDRESS_SHORTCUT_KEY_PREFIX = "zeno_address_shortcut."
-    const val TOOLBAR_SHORTCUT_KEY = "zeno_toolbar_shortcut_customize"
     const val TOOLBAR_TAB_BUTTONS_KEY = "zeno_toolbar_tab_buttons"
     const val SLEEP_TIMER_KEY = "zeno_sleep_timer"
     const val SPACE_THEMES_KEY = "zeno_space_themes"
@@ -142,6 +145,16 @@ object SidebarPreferences {
                     return
                 }
                 bindMode(context, group("zeno_group_mode", R.string.zeno_group_mode), tier, store)
+                val appearance = group("zeno_group_appearance", R.string.zeno_group_appearance)
+                bindAppearance(context, appearance, store)
+                switchFor(
+                    context,
+                    appearance,
+                    HIDE_SIDEBAR_KEY,
+                    store.hideSidebar,
+                    R.string.zeno_sidebar_hide_title,
+                    R.string.zeno_sidebar_hide_summary,
+                )
                 val place = group("zeno_group_place", R.string.zeno_group_place)
                 bindSide(context, place, store)
                 bindWidth(context, place, store)
@@ -184,7 +197,6 @@ object SidebarPreferences {
                 val layout = group("zeno_group_layout", R.string.zeno_settings_layout)
                 val tabButtons = bindToolbarTabButtons(context, layout, store)
                 bindLayout(context, layout, store) { tabButtons.isVisible = it == AddressBarLayout.Top }
-                bindToolbarShortcutCustomize(context, group("zeno_group_toolbar_shortcut", R.string.zeno_group_toolbar_shortcut))
                 val gestures = group("zeno_group_gestures", R.string.zeno_group_gestures)
                 switchFor(context, gestures, ADDRESS_SWIPE_NEW_TAB_KEY, store.addressSwipeNewTab, R.string.zeno_settings_address_swipe_new_tab, null)
                 switchFor(context, gestures, ADDRESS_SWIPE_TABS_KEY, store.addressSwipeTabs, R.string.zeno_settings_address_swipe_tabs, null)
@@ -232,6 +244,7 @@ object SidebarPreferences {
             SettingsCategory.Backup,
             SettingsCategory.GoogleNews,
             SettingsCategory.Themes,
+            SettingsCategory.Fonts,
             SettingsCategory.Media,
             SettingsCategory.IncognitoSecurity,
             -> Unit
@@ -331,44 +344,6 @@ object SidebarPreferences {
     ): Pair<SwitchPreferenceCompat, SwitchPreferenceCompat> =
         switchFor(context, group, POPUP_KEYBOARD_KEY, store.popupCloseOnKeyboardHide, R.string.zeno_settings_popup_keyboard, R.string.zeno_settings_popup_keyboard_summary) to
             switchFor(context, group, POPUP_OUTSIDE_KEY, store.popupCloseOnTapOutside, R.string.zeno_settings_popup_outside, null)
-
-    /**
-     * Fenix's toolbar primary shortcut customization (New tab, Share, Bookmark).
-     * Reuses Fenix's existing `toolbarSimpleShortcutKey` setting (default remains New tab).
-     */
-    internal fun bindToolbarShortcutCustomize(
-        context: Context,
-        group: PreferenceGroup,
-    ) {
-        val fenix = fenixSettings(context) ?: return
-        val current = ShortcutType.fromValue(fenix.toolbarSimpleShortcutKey) ?: ShortcutType.NEW_TAB
-        val options =
-            listOf(
-                Option(ShortcutType.NEW_TAB, R.string.toolbar_customize_shortcut_new_tab),
-                Option(ShortcutType.SHARE, R.string.toolbar_customize_shortcut_share),
-                Option(ShortcutType.BOOKMARK, R.string.zeno_shortcut_bookmarks),
-            )
-        findOrAdd(group, TOOLBAR_SHORTCUT_KEY, current) {
-            SegmentedPreference(
-                context = context,
-                options = options,
-                initial = current,
-                onChoose = { chosen ->
-                    fenix.toolbarSimpleShortcutKey = chosen.value
-                },
-                summaryFor = { chosen ->
-                    when (chosen) {
-                        ShortcutType.NEW_TAB -> R.string.zeno_toolbar_shortcut_new_tab_summary
-                        ShortcutType.SHARE -> R.string.zeno_toolbar_shortcut_share_summary
-                        ShortcutType.BOOKMARK -> R.string.zeno_toolbar_shortcut_bookmark_summary
-                        else -> null
-                    }
-                },
-            ).apply {
-                title = context.getString(R.string.zeno_settings_toolbar_shortcut_title)
-            }
-        }
-    }
 
     /** Customizable quick shortcuts for the Address Bar: arrange dialog + individual toggles. */
     internal fun bindAddressBarShortcuts(
@@ -576,6 +551,131 @@ object SidebarPreferences {
             SidebarMode.Collapsed -> if (right) R.drawable.zeno_ic_sidebar_collapsed_right_24 else R.drawable.zeno_ic_sidebar_collapsed_24
             SidebarMode.AutoHide -> if (right) R.drawable.zeno_ic_sidebar_autohide_right_24 else R.drawable.zeno_ic_sidebar_autohide_24
         }
+
+    /** Sidebar visual appearance variant: Minimal, Floating, Compact, Auto-hide, or Custom. */
+    internal fun bindAppearance(
+        context: Context,
+        group: PreferenceGroup,
+        store: SidebarModeStore,
+    ) {
+        val options = SidebarAppearance.entries
+        val stylePref =
+            group.findPreference<Preference>(APPEARANCE_KEY)
+                ?: Preference(context).apply {
+                    key = APPEARANCE_KEY
+                    title = context.getString(R.string.zeno_sidebar_appearance_title)
+                    isPersistent = false
+                    isIconSpaceReserved = false
+                    group.addPreference(this)
+                }
+
+        fun labelFor(style: SidebarAppearance): String =
+            when (style) {
+                SidebarAppearance.Minimal -> context.getString(R.string.zeno_sidebar_appearance_minimal)
+                SidebarAppearance.Floating -> context.getString(R.string.zeno_sidebar_appearance_floating)
+                SidebarAppearance.Compact -> context.getString(R.string.zeno_sidebar_appearance_compact)
+                SidebarAppearance.AutoHide -> context.getString(R.string.zeno_sidebar_appearance_autohide)
+                SidebarAppearance.Custom -> context.getString(R.string.zeno_sidebar_appearance_custom)
+            }
+
+        fun summaryFor(style: SidebarAppearance): String =
+            when (style) {
+                SidebarAppearance.Minimal -> context.getString(R.string.zeno_sidebar_appearance_minimal_summary)
+                SidebarAppearance.Floating -> context.getString(R.string.zeno_sidebar_appearance_floating_summary)
+                SidebarAppearance.Compact -> context.getString(R.string.zeno_sidebar_appearance_compact_summary)
+                SidebarAppearance.AutoHide -> context.getString(R.string.zeno_sidebar_appearance_autohide_summary)
+                SidebarAppearance.Custom -> context.getString(R.string.zeno_sidebar_appearance_custom_summary)
+            }
+
+        val opacityPref =
+            group.findPreference<Preference>(CUSTOM_OPACITY_KEY)
+                ?: Preference(context).apply {
+                    key = CUSTOM_OPACITY_KEY
+                    isPersistent = false
+                    isIconSpaceReserved = false
+                    group.addPreference(this)
+                }
+        val radiusPref =
+            group.findPreference<Preference>(CUSTOM_RADIUS_KEY)
+                ?: Preference(context).apply {
+                    key = CUSTOM_RADIUS_KEY
+                    isPersistent = false
+                    isIconSpaceReserved = false
+                    group.addPreference(this)
+                }
+
+        fun refresh() {
+            val current = store.sidebarAppearance.value
+            stylePref.summary = "${labelFor(current)} — ${summaryFor(current)}"
+            val isCustom = current == SidebarAppearance.Custom
+            opacityPref.isVisible = isCustom
+            radiusPref.isVisible = isCustom
+            opacityPref.title =
+                context.getString(
+                    R.string.zeno_sidebar_custom_opacity,
+                    (store.customSidebarOpacity.value * 100f).roundToInt(),
+                )
+            radiusPref.title =
+                context.getString(
+                    R.string.zeno_sidebar_custom_radius,
+                    store.customSidebarCornerRadius.value.roundToInt(),
+                )
+        }
+        refresh()
+
+        stylePref.setOnPreferenceClickListener {
+            val currentIndex = options.indexOf(store.sidebarAppearance.value).coerceAtLeast(0)
+            val labels = options.map { "${labelFor(it)} — ${summaryFor(it)}" }.toTypedArray()
+            MaterialAlertDialogBuilder(context)
+                .setTitle(R.string.zeno_sidebar_appearance_title)
+                .setSingleChoiceItems(labels, currentIndex) { dialog, which ->
+                    val chosen = options[which]
+                    store.sidebarAppearance.set(chosen)
+                    when (chosen) {
+                        SidebarAppearance.AutoHide -> store.chosenMode.set(SidebarMode.AutoHide)
+                        SidebarAppearance.Compact -> store.chosenMode.set(SidebarMode.Collapsed)
+                        else -> Unit
+                    }
+                    dialog.dismiss()
+                    refresh()
+                }
+                .setNegativeButton(android.R.string.cancel, null)
+                .show()
+            true
+        }
+
+        opacityPref.setOnPreferenceClickListener {
+            val steps = listOf(0, 10, 20, 35, 50, 70, 85, 100)
+            val currentPct = (store.customSidebarOpacity.value * 100f).roundToInt()
+            val checked = steps.indexOfFirst { it >= currentPct }.coerceAtLeast(0)
+            MaterialAlertDialogBuilder(context)
+                .setTitle(context.getString(R.string.zeno_sidebar_custom_opacity, currentPct))
+                .setSingleChoiceItems(steps.map { "$it%" }.toTypedArray(), checked) { dialog, which ->
+                    store.customSidebarOpacity.set(steps[which] / 100f)
+                    dialog.dismiss()
+                    refresh()
+                }
+                .setNegativeButton(android.R.string.cancel, null)
+                .show()
+            true
+        }
+
+        radiusPref.setOnPreferenceClickListener {
+            val steps = listOf(0, 8, 12, 16, 20, 24, 28)
+            val currentDp = store.customSidebarCornerRadius.value.roundToInt()
+            val checked = steps.indexOfFirst { it >= currentDp }.coerceAtLeast(0)
+            MaterialAlertDialogBuilder(context)
+                .setTitle(context.getString(R.string.zeno_sidebar_custom_radius, currentDp))
+                .setSingleChoiceItems(steps.map { "$it dp" }.toTypedArray(), checked) { dialog, which ->
+                    store.customSidebarCornerRadius.set(steps[which].toFloat())
+                    dialog.dismiss()
+                    refresh()
+                }
+                .setNegativeButton(android.R.string.cancel, null)
+                .show()
+            true
+        }
+    }
 
     /** Where new tabs appear: the top or the bottom of the Tab List. */
     internal fun bindNewTabPosition(

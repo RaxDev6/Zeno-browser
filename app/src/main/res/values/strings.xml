@@ -903,10 +903,57 @@
     <string name="preferences_open_links_in_apps">Open links in apps</string>
     <!-- Preference for open links in third party apps always open in apps option -->
     <string name="preferences_open_links_in_apps_always">Always</string>
+    <string name="preferences_open_links_in_apps_always_description">Automatically open supported links in installed apps</string>
     <!-- Preference for open links in third party apps ask before opening option -->
     <string name="preferences_open_links_in_apps_ask">Ask before opening</string>
+    <string name="preferences_open_links_in_apps_ask_description">Show a dialog to choose between Zeno and the associated app</string>
     <!-- Preference for open links in third party apps never open in apps option -->
     <string name="preferences_open_links_in_apps_never">Never</string>
+    <string name="preferences_open_links_in_apps_never_description">Keep all links inside Zeno unless a domain rule allows an app</string>
+    <!-- Smart per-domain default app preferences -->
+    <string name="preferences_open_links_default_behavior_category">Default behavior</string>
+    <string name="preferences_open_links_default_apps_category">Default app preferences</string>
+    <string name="preferences_open_links_default_apps_description">Set independent rules for specific websites. Per-domain choices override the default behavior above and fall back to Zeno if the app is unavailable.</string>
+    <string name="preferences_open_links_add_domain">Add domain preference</string>
+    <string name="preferences_open_links_edit_domain">Edit domain preference</string>
+    <string name="preferences_open_links_domain_hint">Domain (e.g. youtube.com)</string>
+    <string name="preferences_open_links_suggested_domains">Suggested domains</string>
+    <string name="preferences_open_links_choose_app">Preferred app</string>
+    <string name="preferences_open_links_verified_app_link">Verified App Link</string>
+    <string name="preferences_open_links_handles_domain">Handles this domain</string>
+    <string name="preferences_open_links_action_always_app">Always open in app</string>
+    <string name="preferences_open_links_action_open_in_zeno">Open in Zeno</string>
+    <string name="preferences_open_links_action_ask">Ask before opening</string>
+    <string name="preferences_open_links_app_unavailable">App not installed — opens in Zeno</string>
+    <string name="preferences_open_links_reset_domain">Reset</string>
+    <string name="preferences_open_links_reset_all">Reset all domain preferences</string>
+    <string name="preferences_open_links_no_domains_saved">No domain preferences configured yet. Tap “Add domain preference” to choose how individual websites open.</string>
+    <string name="preferences_open_links_show_all_apps">Show all apps</string>
+    <string name="preferences_open_links_no_matching_apps">No dedicated app found for this domain. You can still pick an installed app or open in Zeno.</string>
+    <string name="preferences_open_links_save">Save</string>
+    <string name="preferences_open_links_remove">Remove</string>
+    <string name="preferences_open_links_cancel">Cancel</string>
+    <string name="applinks_smart_open_in_zeno">Open in Zeno</string>
+    <string name="applinks_smart_open_in_app">Open in %1$s</string>
+    <string name="applinks_smart_always_open_domain">Always open %1$s in %2$s</string>
+    <string name="applinks_smart_always_open_this_app">Always open in this app</string>
+    <string name="applinks_smart_saved_for_domain">Saved for %1$s only — global setting unchanged</string>
+    <string name="applinks_smart_app_unavailable_fallback">%1$s is unavailable — opening in Zeno</string>
+    <!-- Smart Download Manager settings -->
+    <string name="preferences_category_download_manager">Download manager</string>
+    <string name="preferences_download_manager_zeno">Zeno Download Manager</string>
+    <string name="preferences_download_manager_zeno_description">Use Zeno’s built-in download manager with progress, notifications, file access, and history (default)</string>
+    <string name="preferences_download_manager_external">External download manager</string>
+    <string name="preferences_download_manager_external_description">Send supported downloads to another installed app via Android intents</string>
+    <string name="preferences_download_manager_external_selected">Using %1$s</string>
+    <string name="preferences_download_manager_external_unavailable">%1$s is not installed — falling back to Zeno</string>
+    <string name="preferences_download_manager_external_pick_prompt">Tap to select a compatible download app</string>
+    <string name="preferences_download_manager_ask">Ask every time</string>
+    <string name="preferences_download_manager_ask_description">Choose between Zeno and compatible external apps for each download</string>
+    <string name="preferences_download_manager_choose_app_title">Choose download manager app</string>
+    <string name="preferences_download_manager_no_external_apps">No compatible external download manager apps found on this device. Downloads will use Zeno.</string>
+    <string name="preferences_download_manager_fallback_toast">%1$s is unavailable or doesn’t support this file — downloading in Zeno</string>
+    <string name="preferences_download_manager_change_app">Change app</string>
     <!-- Preference category for file storage. -->
     <string name="preferences_category_file_storage">File storage</string>
     <!-- Preference title for downloads default location. -->

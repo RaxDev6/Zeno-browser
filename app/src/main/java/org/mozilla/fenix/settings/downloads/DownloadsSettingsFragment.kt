@@ -88,6 +88,7 @@ class DownloadsSettingsFragment : PreferenceFragmentCompat(), SystemInsetsPadded
         }
 
         setUpDeleteBehaviorPreference()
+        setUpDownloadManagerPreference()
 
         val fileStorageCategory =
             findPreference<PreferenceCategory>(getString(R.string.pref_key_downloads_storage_category))
@@ -99,6 +100,26 @@ class DownloadsSettingsFragment : PreferenceFragmentCompat(), SystemInsetsPadded
             currentBehavior = requireComponents.settings.deleteDownloadBehavior
 
             onBehaviorSelected = { requireComponents.settings.deleteDownloadBehavior = it }
+        }
+    }
+
+    private fun setUpDownloadManagerPreference() {
+        findPreference<DownloadManagerComposePreference>(
+            getString(R.string.pref_key_download_manager_compose)
+        )?.apply {
+            currentMode = requireComponents.settings.downloadManagerMode
+            selectedPackage = requireComponents.settings.externalDownloadManagerPackage
+            selectedAppName = requireComponents.settings.externalDownloadManagerName
+
+            onModeSelected = { mode ->
+                requireComponents.settings.downloadManagerMode = mode
+            }
+            onExternalAppSelected = { packageName, appName ->
+                requireComponents.settings.externalDownloadManagerPackage = packageName
+                requireComponents.settings.externalDownloadManagerName = appName
+                requireComponents.settings.downloadManagerMode =
+                    app.zeno.browser.settings.DownloadManagerMode.EXTERNAL
+            }
         }
     }
 

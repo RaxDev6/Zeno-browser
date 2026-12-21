@@ -153,11 +153,15 @@ class AppLinksPromptFragment : RedirectDialogFragment() {
                 )
             AppLinkRedirectBottomSheetContent(
                 config = config,
-                onConfirm = { isChecked ->
-                    onConfirmRedirect(isChecked)
+                onOpenInApp = {
+                    onConfirmRedirect(false)
                     dismiss()
                 },
-                onCancel = {
+                onAlwaysOpenInApp = {
+                    onConfirmRedirect(true)
+                    dismiss()
+                },
+                onOpenInZeno = {
                     onCancelRedirect()
                     dismiss()
                 },
@@ -223,18 +227,28 @@ private data class AppLinkRedirectConfig(
 @Composable
 private fun AppLinkRedirectBottomSheetContent(
     config: AppLinkRedirectConfig,
-    onConfirm: (Boolean) -> Unit,
-    onCancel: () -> Unit,
+    onOpenInApp: () -> Unit,
+    onAlwaysOpenInApp: () -> Unit,
+    onOpenInZeno: () -> Unit,
     initialDetailsExpanded: Boolean = false,
 ) {
-    var isCheckboxChecked by remember { mutableStateOf(false) }
-
     val sourceDomain =
         if (config.sourceUrl.isNotEmpty()) {
             // Strip "www." per design. Other prefixes are kept as they carry meaningful context.
             config.sourceUrl.toUri().host?.removePrefix(WWW_PREFIX) ?: ""
         } else {
             ""
+        }
+
+    val targetDomain =
+        remember(config.destinationUrl, config.firefoxUrl, config.sourceUrl) {
+            listOfNotNull(config.destinationUrl, config.firefoxUrl, config.sourceUrl)
+                .firstNotNullOfOrNull { candidate ->
+                    candidate.takeIf { it.isNotEmpty() }?.let {
+                        app.zeno.browser.settings.DomainAppLinkPreferences.extractDomain(it)
+                    }
+                }
+                .orEmpty()
         }
 
     val maxScrollableHeight =
@@ -253,7 +267,7 @@ private fun AppLinkRedirectBottomSheetContent(
     ) {
         AppHeader(
             title = config.title,
-            url = sourceDomain,
+            url = targetDomain.ifEmpty { sourceDomain },
             appIcon = config.appIcon,
         )
 
@@ -265,25 +279,89 @@ private fun AppLinkRedirectBottomSheetContent(
                         start = 16.dp,
                         top = 8.dp,
                         end = 16.dp,
-                        bottom = 16.dp,
+                        bottom = 12.dp,
                     ),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             AppLinkDetailsSection(config, initialExpanded = initialDetailsExpanded)
-        }
 
-        if (config.showCheckbox) {
-            AppLinkCheckboxSection(
-                isChecked = isCheckboxChecked,
-                onCheckedChange = { isCheckboxChecked = it },
+            SmartLinkChoiceButtons(
+                appName = config.appName,
+                targetAppLabel = config.title.removePrefix("Open in ").ifBlank { config.packageName },
+                domain = targetDomain,
+                showAlwaysOption = config.showCheckbox,
+                onOpenInZeno = onOpenInZeno,
+                onOpenInApp = onOpenInApp,
+                onAlwaysOpenInApp = onAlwaysOpenInApp,
             )
         }
+    }
+}
 
-        AppLinkActionButtons(
-            appName = config.appName,
-            onConfirm = { onConfirm(isCheckboxChecked) },
-            onCancel = onCancel,
+@Composable
+private fun SmartLinkChoiceButtons(
+    appName: String,
+    targetAppLabel: String,
+    domain: String,
+    showAlwaysOption: Boolean,
+    onOpenInZeno: () -> Unit,
+    onOpenInApp: () -> Unit,
+    onAlwaysOpenInApp: () -> Unit,
+) {
+    val resolvedAppLabel = targetAppLabel.ifBlank { stringResource(R.string.preferences_open_links_choose_app) }
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        FilledButton(
+            text = stringResource(R.string.applinks_smart_open_in_app, resolvedAppLabel),
+            onClick = onOpenInApp,
+            modifier = Modifier.fillMaxWidth(),
         )
+
+        if (showAlwaysOption) {
+            Row(
+                modifier =
+                    Modifier.fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .clickable(onClick = onAlwaysOpenInApp)
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text =
+                            if (domain.isNotEmpty()) {
+                                stringResource(R.string.applinks_smart_always_open_domain, domain, resolvedAppLabel)
+                            } else {
+                                stringResource(R.string.applinks_smart_always_open_this_app)
+                            },
+                        style = FirefoxTheme.typography.subtitle2,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    if (domain.isNotEmpty()) {
+                        Text(
+                            text = stringResource(R.string.applinks_smart_saved_for_domain, domain),
+                            style = FirefoxTheme.typography.caption,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
+
+        TextButton(
+            onClick = onOpenInZeno,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(
+                text = stringResource(R.string.applinks_smart_open_in_zeno),
+                style = FirefoxTheme.typography.button,
+                color = MaterialTheme.colorScheme.secondary,
+            )
+        }
     }
 }
 
@@ -544,8 +622,9 @@ private fun AppLinkRedirectBottomSheetPreview(@PreviewParameter(PreviewThemeProv
                     packageName = "com.google.android.youtube",
                     showCheckbox = false,
                 ),
-            onConfirm = {},
-            onCancel = {},
+            onOpenInApp = {},
+            onAlwaysOpenInApp = {},
+            onOpenInZeno = {},
         )
     }
 }
@@ -567,8 +646,9 @@ private fun AppLinkRedirectBottomSheetWithCheckboxPreview(@PreviewParameter(Prev
                     packageName = "com.google.android.youtube",
                     showCheckbox = true,
                 ),
-            onConfirm = {},
-            onCancel = {},
+            onOpenInApp = {},
+            onAlwaysOpenInApp = {},
+            onOpenInZeno = {},
         )
     }
 }
@@ -590,8 +670,9 @@ private fun AppLinkRedirectBottomSheetExpandedPreview(@PreviewParameter(PreviewT
                     packageName = "com.google.android.youtube",
                     showCheckbox = true,
                 ),
-            onConfirm = {},
-            onCancel = {},
+            onOpenInApp = {},
+            onAlwaysOpenInApp = {},
+            onOpenInZeno = {},
             initialDetailsExpanded = true,
         )
     }

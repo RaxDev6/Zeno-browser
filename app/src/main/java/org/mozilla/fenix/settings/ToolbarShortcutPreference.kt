@@ -138,7 +138,8 @@ constructor(
         selectedOption: ShortcutOption,
     ): RadioButtonPreference =
         RadioButtonPreference(context).apply {
-            key = newOption.key.value
+            val slotPrefix = this@ToolbarShortcutPreference.key?.takeIf { it.isNotEmpty() }
+            key = if (slotPrefix != null) "${slotPrefix}_${newOption.key.value}" else newOption.key.value
             title = context.getString(newOption.label)
             isEnabled = isOptionEnabled(newOption)
             setCheckedWithoutClickListener(newOption == selectedOption)

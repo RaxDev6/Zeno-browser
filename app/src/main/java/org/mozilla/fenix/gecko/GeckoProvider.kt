@@ -36,9 +36,10 @@ private val logger = Logger("GeckoProvider")
 
 object GeckoProvider {
     private const val SHIELDS_TAG = "ZenoShields"
-    private const val UBLOCK_ORIGIN_ID = "uBlock0@raymondhill.net"
-    private const val UBLOCK_ORIGIN_ASSET_URL = "resource://android/assets/ublock/"
-    private const val PREF_UBLOCK_PB_INITIALIZED = "zeno_ublock_private_browsing_initialized"
+    const val UBLOCK_ORIGIN_ID = "uBlock0@raymondhill.net"
+    const val UBLOCK_ORIGIN_ASSET_URL = "resource://android/assets/ublock/"
+    const val PREF_UBLOCK_PB_INITIALIZED = "zeno_ublock_private_browsing_initialized"
+    const val PREF_UBLOCK_REMOVED_BY_USER = "zeno_ublock_removed_by_user"
 
     private var runtime: GeckoRuntime? = null
 
@@ -87,45 +88,43 @@ object GeckoProvider {
 
         val geckoRuntime = GeckoRuntime.create(appContext, runtimeSettings)
 
-        geckoRuntime.webExtensionController
-            .ensureBuiltIn(UBLOCK_ORIGIN_ASSET_URL, UBLOCK_ORIGIN_ID)
-            .accept(
-                { extension ->
-                    Log.i(
-                        SHIELDS_TAG,
-                        "uBlock Origin ready (id=${extension?.id}, version=${extension?.metaData?.version})",
-                    )
-                    if (extension != null && !settings.preferences.getBoolean(PREF_UBLOCK_PB_INITIALIZED, false)) {
-                        if (extension.metaData.allowedInPrivateBrowsing) {
-                            settings.preferences.edit().putBoolean(PREF_UBLOCK_PB_INITIALIZED, true).apply()
-                        } else {
-                            geckoRuntime.webExtensionController
-                                .setAllowedInPrivateBrowsing(extension, true)
-                                .accept(
-                                    { updated ->
-                                        if (updated?.metaData?.allowedInPrivateBrowsing == true) {
-                                            settings.preferences.edit().putBoolean(PREF_UBLOCK_PB_INITIALIZED, true).apply()
-                                        }
-                                        Log.i(
-                                            SHIELDS_TAG,
-                                            "uBlock Origin enabled in private browsing (allowed=${updated?.metaData?.allowedInPrivateBrowsing})",
-                                        )
-                                    },
-                                    { throwable ->
-                                        Log.e(
-                                            SHIELDS_TAG,
-                                            "Failed to allow uBlock Origin in private browsing",
-                                            throwable,
-                                        )
-                                    },
-                                )
+        val uBlockRemovedByUser = settings.preferences.getBoolean(PREF_UBLOCK_REMOVED_BY_USER, false)
+        if (!uBlockRemovedByUser) {
+            geckoRuntime.webExtensionController
+                .ensureBuiltIn(UBLOCK_ORIGIN_ASSET_URL, UBLOCK_ORIGIN_ID)
+                .accept(
+                    { extension ->
+                        Log.i(
+                            SHIELDS_TAG,
+                            "uBlock Origin ready (id=${extension?.id}, version=${extension?.metaData?.version}, enabled=${extension?.metaData?.enabled}, allowedInPB=${extension?.metaData?.allowedInPrivateBrowsing})",
+                        )
+                        if (extension != null) {
+                            val needsInit = !settings.preferences.getBoolean(PREF_UBLOCK_PB_INITIALIZED, false)
+                            if (needsInit && !extension.metaData.enabled) {
+                                geckoRuntime.webExtensionController
+                                    .enable(extension, mozilla.components.concept.engine.webextension.EnableSource.USER.id)
+                                    .accept(
+                                        { enabledExt ->
+                                            val target = enabledExt ?: extension
+                                            ensureAllowedInPrivateBrowsing(geckoRuntime, target, settings)
+                                        },
+                                        { throwable ->
+                                            Log.e(SHIELDS_TAG, "Failed to enable built-in uBlock Origin", throwable)
+                                            ensureAllowedInPrivateBrowsing(geckoRuntime, extension, settings)
+                                        },
+                                    )
+                            } else if (needsInit || !extension.metaData.allowedInPrivateBrowsing) {
+                                ensureAllowedInPrivateBrowsing(geckoRuntime, extension, settings)
+                            }
                         }
-                    }
-                },
-                { throwable ->
-                    Log.e(SHIELDS_TAG, "Failed to install built-in uBlock Origin", throwable)
-                },
-            )
+                    },
+                    { throwable ->
+                        Log.e(SHIELDS_TAG, "Failed to install built-in uBlock Origin", throwable)
+                    },
+                )
+        } else {
+            Log.i(SHIELDS_TAG, "uBlock Origin was removed by user; skipping automatic built-in setup")
+        }
 
         // ZENO-HOOK: mitigate AudioTrack/Cubeb buffer underruns during DRM playback (e.g. Netflix, ZEE5, Hotstar)
         // on Android 11+ while preserving Widevine DRM, A/V sync, and hardware decoding quality.
@@ -138,12 +137,12 @@ object GeckoProvider {
             GeckoAutocompleteStorageDelegate(
                 GeckoCreditCardsAddressesStorageDelegate(
                     storage = autofillStorage,
-                    isCreditCardAutofillEnabled = { context.components.settings.shouldAutofillCreditCardDetails },
-                    isAddressAutofillEnabled = { context.components.settings.shouldAutofillAddressDetails },
+                    isCreditCardAutofillEnabled = { appContext.components.settings.shouldAutofillCreditCardDetails },
+                    isAddressAutofillEnabled = { appContext.components.settings.shouldAutofillAddressDetails },
                 ),
                 GeckoLoginStorageDelegate(
                     loginStorage = loginStorage,
-                    isLoginAutofillEnabled = { context.components.settings.shouldAutofillLogins },
+                    isLoginAutofillEnabled = { appContext.components.settings.shouldAutofillLogins },
                 ),
                 applicationScope = applicationScope,
             )
@@ -151,7 +150,7 @@ object GeckoProvider {
         geckoRuntime.crashPullDelegate =
             GeckoCrashPullDelegate(
                 dispatcher = { crashIDs ->
-                    context.components.appStore.dispatch(
+                    appContext.components.appStore.dispatch(
                         AppAction.CrashActionWrapper(CrashAction.CheckDeferred(crashIDs.toList()))
                     )
                 }
@@ -208,6 +207,37 @@ object GeckoProvider {
                 .fissionEnabled(context.components.settings.isFissionEnabled)
 
         return builder.build()
+    }
+
+    private fun ensureAllowedInPrivateBrowsing(
+        geckoRuntime: GeckoRuntime,
+        extension: org.mozilla.geckoview.WebExtension,
+        settings: org.mozilla.fenix.utils.Settings,
+    ) {
+        if (extension.metaData.allowedInPrivateBrowsing) {
+            settings.preferences.edit().putBoolean(PREF_UBLOCK_PB_INITIALIZED, true).apply()
+            return
+        }
+        geckoRuntime.webExtensionController
+            .setAllowedInPrivateBrowsing(extension, true)
+            .accept(
+                { updated ->
+                    if (updated?.metaData?.allowedInPrivateBrowsing == true) {
+                        settings.preferences.edit().putBoolean(PREF_UBLOCK_PB_INITIALIZED, true).apply()
+                    }
+                    Log.i(
+                        SHIELDS_TAG,
+                        "uBlock Origin enabled in private browsing (allowed=${updated?.metaData?.allowedInPrivateBrowsing})",
+                    )
+                },
+                { throwable ->
+                    Log.e(
+                        SHIELDS_TAG,
+                        "Failed to allow uBlock Origin in private browsing",
+                        throwable,
+                    )
+                },
+            )
     }
 
     @OptIn(ExperimentalGeckoViewApi::class)

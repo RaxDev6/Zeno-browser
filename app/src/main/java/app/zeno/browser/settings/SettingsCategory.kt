@@ -48,6 +48,12 @@ enum class SettingsCategory(
         R.drawable.zeno_ic_settings_look_24,
         needsSidebar = false,
     ),
+    Fonts(
+        R.string.zeno_category_fonts,
+        R.string.zeno_category_fonts_summary,
+        R.drawable.zeno_ic_settings_look_24,
+        needsSidebar = false,
+    ),
     ZenSync(
         R.string.zeno_zen_sync,
         R.string.zeno_category_zen_summary,

@@ -80,13 +80,20 @@ class DefaultFenixSettingsIndexer(
             settings
                 .get()
                 .filter { item ->
-                    // ZENO-HOOK: every word may match the title or a keyword (ticket 35).
+                    // Match every word against title, summary, category header, or keywords.
                     words.all { word ->
                         item.title.contains(word, ignoreCase = true) ||
+                            item.summary.contains(word, ignoreCase = true) ||
+                            item.categoryHeader.contains(word, ignoreCase = true) ||
                             item.keywords.any { keyword -> keyword.contains(word, ignoreCase = true) }
                     }
                 }
                 .distinctBy { it.preferenceKey }
+                .sortedWith(
+                    compareByDescending<SettingsSearchItem> { it.title.equals(trimmedQuery, ignoreCase = true) }
+                        .thenByDescending { it.title.startsWith(trimmedQuery, ignoreCase = true) }
+                        .thenByDescending { it.title.contains(trimmedQuery, ignoreCase = true) }
+                )
         }
     }
 
@@ -133,6 +140,7 @@ class DefaultFenixSettingsIndexer(
                             }
                             CHECKBOX_PREFERENCE_TAG,
                             DEFAULT_BROWSER_PREFERENCE_TAG,
+                            LIST_PREFERENCE_TAG,
                             PREFERENCE_TAG,
                             SWITCH_PREFERENCE_TAG,
                             SWITCH_PREFERENCE_PLAIN_TAG,
@@ -141,6 +149,12 @@ class DefaultFenixSettingsIndexer(
                                     createSettingsSearchItemFromAttributes(
                                         parser = parser,
                                         preferenceFileInformation = preferenceFileInformation,
+                                        categoryHeaderOverride =
+                                            if (preferenceFileInformation == PreferenceFileInformation.GeneralPreferences) {
+                                                categoryItem?.title?.takeIf { it.isNotBlank() }
+                                            } else {
+                                                null
+                                            },
                                     )
                                 if (item != null) {
                                     settingsList.add(item)
@@ -198,6 +212,7 @@ class DefaultFenixSettingsIndexer(
     private fun createSettingsSearchItemFromAttributes(
         parser: XmlResourceParser,
         preferenceFileInformation: PreferenceFileInformation,
+        categoryHeaderOverride: String? = null,
     ): SettingsSearchItem? {
         var key: String? = null
         var title: String? = null
@@ -226,9 +241,16 @@ class DefaultFenixSettingsIndexer(
             }
         }
 
-        val categoryHeader = context.getString(preferenceFileInformation.categoryHeaderResourceId)
+        val categoryHeader =
+            categoryHeaderOverride ?: context.getString(preferenceFileInformation.categoryHeaderResourceId)
 
         if (key == null || title == null) return null
+
+        val registryKeywords =
+            app.zeno.browser.settings.SettingsRegistry.entries
+                .firstOrNull { context.getString(it.keyRes) == key }
+                ?.keywords
+                .orEmpty()
 
         return SettingsSearchItem(
             preferenceKey = key,
@@ -236,6 +258,7 @@ class DefaultFenixSettingsIndexer(
             summary = summary,
             categoryHeader = categoryHeader,
             preferenceFileInformation = preferenceFileInformation,
+            keywords = registryKeywords,
         )
     }
 
@@ -340,6 +363,7 @@ class DefaultFenixSettingsIndexer(
         // Attribute names
         private const val PREFERENCE_CATEGORY_TAG = "androidx.preference.PreferenceCategory"
         private const val CHECKBOX_PREFERENCE_TAG = "androidx.preference.CheckBoxPreference"
+        private const val LIST_PREFERENCE_TAG = "androidx.preference.ListPreference"
         private const val PREFERENCE_TAG = "androidx.preference.Preference"
         private const val SWITCH_PREFERENCE_TAG = "androidx.preference.SwitchPreferenceCompat"
         private const val SWITCH_PREFERENCE_PLAIN_TAG = "SwitchPreferenceCompat"

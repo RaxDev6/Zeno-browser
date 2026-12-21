@@ -31,38 +31,38 @@ import mozilla.components.compose.base.theme.Theme
 
 private val ZenDark: ColorScheme =
     darkColorScheme(
-        primary = Color(0xFFA9502D), // exact same accent as Light Mode
+        primary = Color(0xFFD97757), // warm editorial terracotta accent
         onPrimary = Color(0xFFFFFFFF),
         primaryContainer = Color(0xFF5A3322),
         onPrimaryContainer = Color(0xFFFFDBCB),
-        inversePrimary = Color(0xFFA9502D),
+        inversePrimary = Color(0xFFD97757),
         secondary = Color(0xFFC9C5CE),
         onSecondary = Color(0xFF2F2E34),
-        secondaryContainer = Color(0xFF3A3940),
-        onSecondaryContainer = Color(0xFFE6E3EA),
+        secondaryContainer = Color(0xFF33322F),
+        onSecondaryContainer = Color(0xFFE8E6E0),
         tertiary = Color(0xFFB8C7D9),
         onTertiary = Color(0xFF22303F),
         tertiaryContainer = Color(0xFF394656),
         onTertiaryContainer = Color(0xFFD6E3F5),
-        background = Color(0xFF161519),
-        onBackground = Color(0xFFECEAF0),
-        surface = Color(0xFF1C1B20), // the frame: Sidebar + frame surface (Fenix's toolbar colour)
-        onSurface = Color(0xFFECEAF0),
-        surfaceVariant = Color(0xFF2C2B31),
-        onSurfaceVariant = Color(0xFFA8A6AE),
-        surfaceTint = Color(0xFFA9502D),
-        inverseSurface = Color(0xFFECEAF0),
-        inverseOnSurface = Color(0xFF2F2E34),
-        outline = Color(0xFF5C5A62),
-        outlineVariant = Color(0xFF34333A), // Divider
+        background = Color(0xFF1F1E1D),
+        onBackground = Color(0xFFE8E6E0),
+        surface = Color(0xFF262624), // warm surface / input card
+        onSurface = Color(0xFFE8E6E0),
+        surfaceVariant = Color(0xFF2F2E2B),
+        onSurfaceVariant = Color(0xFFB0AEA5), // secondary / hint text
+        surfaceTint = Color(0xFFD97757),
+        inverseSurface = Color(0xFFE8E6E0),
+        inverseOnSurface = Color(0xFF262624),
+        outline = Color(0xFF52504B),
+        outlineVariant = Color(0xFF3A3936), // subtle border / divider
         scrim = Color(0xFF000000),
-        surfaceBright = Color(0xFF3A393F),
-        surfaceDim = Color(0xFF161519),
-        surfaceContainerLowest = Color(0xFF121115),
-        surfaceContainerLow = Color(0xFF1A191E),
-        surfaceContainer = Color(0xFF242329), // pressed/hovered pill
-        surfaceContainerHigh = Color(0xFF2C2B31), // selected tab pill
-        surfaceContainerHighest = Color(0xFF36353B),
+        surfaceBright = Color(0xFF3A3936),
+        surfaceDim = Color(0xFF1F1E1D),
+        surfaceContainerLowest = Color(0xFF191817),
+        surfaceContainerLow = Color(0xFF22211F),
+        surfaceContainer = Color(0xFF262624), // pressed/hovered pill & input card
+        surfaceContainerHigh = Color(0xFF2F2E2B), // selected tab pill
+        surfaceContainerHighest = Color(0xFF3A3936),
     )
 
 private val ZenLight: ColorScheme =
@@ -172,7 +172,10 @@ fun ZenoTheme(
 ) {
     val context = LocalContext.current
     ZenoBrowserThemes.ensureLoaded(context)
+    ZenoBrowserFonts.ensureLoaded(context)
     val selectedThemeKey by ZenoBrowserThemes.selectedThemeKey.collectAsState()
+    val selectedFontKey by ZenoBrowserFonts.selectedFontKey.collectAsState()
+    val typography = ZenoBrowserFonts.applyToTypography(MaterialTheme.typography, selectedFontKey)
     MaterialTheme(
         colorScheme =
             when {
@@ -191,6 +194,7 @@ fun ZenoTheme(
                 if (pureBlack && darkTheme && !isPrivate) withTheme.pureBlack() else withTheme
             },
         shapes = ZenShapes,
+        typography = typography,
         content = content,
     )
 }

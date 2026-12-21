@@ -280,6 +280,14 @@ data class SidebarLook(
     val addressBarShortcuts: List<AddressBarShortcut> = AddressBarShortcut.fromIds(AddressBarShortcut.DEFAULT_SHORTCUT_IDS),
     /** How Spaces are presented above their Pinned Tabs: the icon row or the Space Header. */
     val spacesShown: SpacesShown = SpacesShown.IconRow,
+    /** Visual appearance variant for the Sidebar rail. */
+    val appearance: SidebarAppearance = SidebarAppearance.Minimal,
+    /** Dedicated "Don't show sidebar" toggle. */
+    val hideSidebar: Boolean = false,
+    /** Background opacity (0..1) when [appearance] is [SidebarAppearance.Custom]. */
+    val customOpacity: Float = 0.15f,
+    /** Corner radius in dp (0..28) when [appearance] is [SidebarAppearance.Custom]. */
+    val customCornerRadiusDp: Float = 16f,
 )
 
 /** The Sidebar Controls, in the order the row (or Collapsed Mode's column) shows them. */
@@ -592,6 +600,7 @@ fun BrowserState.toSidebarUiState(
     desktopTabs: Map<String, List<app.zeno.browser.sync.DesktopTab>> = emptyMap(),
     desktopTabsExpanded: Boolean = false,
     desktopTabIcons: Map<String, Bitmap> = emptyMap(),
+    look: SidebarLook = SidebarLook(),
 ): SidebarUiState {
     val mode = SidebarMode.effective(chosenMode, tier)
     if (mode == null || !SidebarGate.showsSidebar(tier) || screen == SidebarScreen.Other) return SidebarUiState.Hidden
@@ -659,6 +668,12 @@ fun BrowserState.toSidebarUiState(
                 )
             }
 
+    val effectiveMode =
+        if (look.hideSidebar || look.appearance == SidebarAppearance.AutoHide) {
+            SidebarMode.AutoHide
+        } else {
+            mode
+        }
     return SidebarUiState(
         isVisible = true,
         isPrivate = isPrivate,
@@ -694,14 +709,14 @@ fun BrowserState.toSidebarUiState(
                 essentials.size >= ESSENTIALS_CAP -> PinResult.Full
                 else -> null
             },
-        mode = mode,
-        nextMode = SidebarMode.next(mode, tier),
+        mode = effectiveMode,
+        nextMode = SidebarMode.next(effectiveMode, tier),
         // Auto-Hide reveals over the content; Collapsed Mode does too, for the Inactive Tabs Section.
-        isRevealed = (mode == SidebarMode.AutoHide || mode == SidebarMode.Collapsed) && isRevealed,
-        // Only in Auto-Hide, only while hidden: elsewhere the whole left edge stays system back.
-        showsSwipeZone = mode == SidebarMode.AutoHide && swipeZoneEnabled && !isRevealed,
-        // The Flap is the tray's handle: at the edge while hidden, on the Sidebar's edge while open.
-        showsFlap = mode == SidebarMode.AutoHide && flapEnabled,
+        isRevealed = (effectiveMode == SidebarMode.AutoHide || effectiveMode == SidebarMode.Collapsed) && isRevealed,
+        // Keep edge swipe access when Auto-Hide or "Don't show sidebar" is active.
+        showsSwipeZone = effectiveMode == SidebarMode.AutoHide && (swipeZoneEnabled || look.hideSidebar) && !isRevealed,
+        // Hide the visible edge flap completely when "Don't show sidebar" is enabled.
+        showsFlap = effectiveMode == SidebarMode.AutoHide && flapEnabled && !look.hideSidebar,
         flapPosition = flapPosition,
         controlPlaces = controlPlaces,
         arranging = arranging && mode == SidebarMode.Collapsed,

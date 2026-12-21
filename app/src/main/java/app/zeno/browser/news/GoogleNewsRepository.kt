@@ -14,8 +14,10 @@ import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URL
+import java.net.URLEncoder
 import java.security.MessageDigest
 import java.text.SimpleDateFormat
+import java.util.Base64
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
@@ -25,6 +27,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
+import org.json.JSONObject
 import org.mozilla.fenix.ext.components
 import org.xmlpull.v1.XmlPullParser
 
@@ -35,17 +38,20 @@ object GoogleNewsRepository {
     private const val CONNECT_TIMEOUT_MS = 10_000
     private const val READ_TIMEOUT_MS = 10_000
     private const val IMAGE_TIMEOUT_MS = 8_000
-    private const val MAX_REDIRECTS = 4
-    private const val MAX_HTML_PEEK_BYTES = 98_304
+    private const val MAX_REDIRECTS = 5
+    private const val MAX_HTML_PEEK_BYTES = 262_144
     private const val CACHE_TTL_MS = 5 * 60 * 1000L
-    private const val MAX_PARALLEL_TOPICS = 6
+    private const val NEGATIVE_CACHE_TTL_MS = 2 * 60 * 1000L
+    private const val MAX_PARALLEL_TOPICS = 12
     private const val MAX_ARTICLES_PER_FEED = 12
-    private const val MAX_TOTAL_ARTICLES = 36
-    private const val MAX_DISK_THUMB_FILES = 96
+    private const val MAX_TOTAL_ARTICLES = 48
+    private const val MAX_DISK_THUMB_FILES = 128
+    private const val MIN_BITMAP_DIMENSION = 48
     private const val USER_AGENT =
         "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Mobile Safari/537.36"
     private const val THUMB_CACHE_DIR = "zeno_news_thumbs"
-    private const val NO_IMAGE_SENTINEL = ""
+    private const val GOOGLE_NEWS_LOGO_TOKEN =
+        "lh3.googleusercontent.com/J6_coFbogxhRI9iM864NL_liGXvsQp2AupsKei7z0cNNfDvGUmWUy20nuUhkREQyrpY4bEeIBuc"
 
     private data class CacheEntry(
         val cacheKey: String,
@@ -53,11 +59,17 @@ object GoogleNewsRepository {
         val articles: List<GoogleNewsArticle>,
     )
 
+    private data class NegativeCacheEntry(
+        val timestampMillis: Long,
+    )
+
     @Volatile
     private var cachedFeed: CacheEntry? = null
 
-    private val thumbnailCache = object : LruCache<String, Bitmap>(48) {}
+    private val thumbnailCache = object : LruCache<String, Bitmap>(64) {}
     private val resolvedImageUrlCache = ConcurrentHashMap<String, String>()
+    private val failedImageLookupCache = ConcurrentHashMap<String, NegativeCacheEntry>()
+    private val failedImageUrlCache = ConcurrentHashMap<String, NegativeCacheEntry>()
 
     fun getSelectedTopicIds(context: Context): List<String> =
         parseTopics(context.components.settings.zenoGoogleNewsTopicsJson)
@@ -70,23 +82,197 @@ object GoogleNewsRepository {
     fun getSelectedLanguage(context: Context): NewsLanguage =
         NewsLanguage.fromCode(context.components.settings.zenoNewsLanguage)
 
+    fun getSelectedLanguages(context: Context): List<NewsLanguage> {
+        val raw = context.components.settings.zenoNewsLanguagesJson
+        if (raw.isNotBlank()) {
+            val codes = parseTopics(raw)
+            val parsed = codes.mapNotNull { code ->
+                NewsLanguage.entries.firstOrNull { it.code.equals(code, ignoreCase = true) }
+            }.distinct()
+            if (parsed.isNotEmpty()) return parsed
+        }
+        return listOf(getSelectedLanguage(context))
+    }
+
     fun saveSelectedLanguage(
         context: Context,
         language: NewsLanguage,
     ) {
-        context.components.settings.zenoNewsLanguage = language.code
+        saveSelectedLanguages(context, listOf(language))
+    }
+
+    fun saveSelectedLanguages(
+        context: Context,
+        languages: List<NewsLanguage>,
+    ) {
+        val clean = languages.distinct().ifEmpty { listOf(NewsLanguage.ENGLISH) }
+        val array = JSONArray()
+        clean.forEach { array.put(it.code) }
+        val settings = context.components.settings
+        settings.zenoNewsLanguage = clean.first().code
+        settings.zenoNewsLanguagesJson = array.toString()
         invalidateCache()
+    }
+
+    fun getCustomRegionalSources(
+        context: Context,
+        language: NewsLanguage = getSelectedLanguage(context),
+    ): List<RegionalNewsSource> {
+        val raw = context.components.settings.zenoNewsCustomRegionalSourcesJson
+        if (raw.isBlank()) return emptyList()
+        return runCatching {
+            val array = JSONArray(raw)
+            buildList {
+                for (i in 0 until array.length()) {
+                    val obj = array.optJSONObject(i) ?: continue
+                    val langCode = obj.optString("languageCode").trim()
+                    if (!langCode.equals(language.code, ignoreCase = true)) continue
+                    val id = obj.optString("id").trim()
+                    val name = obj.optString("name").trim()
+                    val nativeName = obj.optString("nativeName").trim().ifEmpty { name }
+                    val domain = RegionalNewsSource.normalizeDomain(obj.optString("siteDomain")) ?: continue
+                    if (id.isNotEmpty() && name.isNotEmpty()) {
+                        add(
+                            RegionalNewsSource(
+                                id = id,
+                                name = name,
+                                nativeName = nativeName,
+                                languageCode = langCode,
+                                siteDomain = domain,
+                                isDefault = false,
+                                isCustom = true,
+                            ),
+                        )
+                    }
+                }
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    private fun saveAllCustomRegionalSources(
+        context: Context,
+        sources: List<RegionalNewsSource>,
+    ) {
+        val array = JSONArray()
+        sources.forEach { src ->
+            array.put(
+                JSONObject().apply {
+                    put("id", src.id)
+                    put("name", src.name)
+                    put("nativeName", src.nativeName)
+                    put("languageCode", src.languageCode)
+                    put("siteDomain", src.siteDomain)
+                },
+            )
+        }
+        context.components.settings.zenoNewsCustomRegionalSourcesJson = array.toString()
+        invalidateCache()
+    }
+
+    private fun getAllCustomRegionalSourcesRaw(context: Context): List<RegionalNewsSource> {
+        val raw = context.components.settings.zenoNewsCustomRegionalSourcesJson
+        if (raw.isBlank()) return emptyList()
+        return runCatching {
+            val array = JSONArray(raw)
+            buildList {
+                for (i in 0 until array.length()) {
+                    val obj = array.optJSONObject(i) ?: continue
+                    val id = obj.optString("id").trim()
+                    val name = obj.optString("name").trim()
+                    val nativeName = obj.optString("nativeName").trim().ifEmpty { name }
+                    val langCode = obj.optString("languageCode").trim()
+                    val domain = RegionalNewsSource.normalizeDomain(obj.optString("siteDomain")) ?: continue
+                    if (id.isNotEmpty() && name.isNotEmpty() && langCode.isNotEmpty()) {
+                        add(
+                            RegionalNewsSource(
+                                id = id,
+                                name = name,
+                                nativeName = nativeName,
+                                languageCode = langCode,
+                                siteDomain = domain,
+                                isDefault = false,
+                                isCustom = true,
+                            ),
+                        )
+                    }
+                }
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    fun getAllRegionalSources(
+        context: Context,
+        language: NewsLanguage = getSelectedLanguage(context),
+    ): List<RegionalNewsSource> =
+        RegionalNewsSource.sourcesFor(language) + getCustomRegionalSources(context, language)
+
+    fun addCustomRegionalSource(
+        context: Context,
+        language: NewsLanguage,
+        name: String,
+        rawDomain: String,
+    ): RegionalNewsSource? {
+        val domain = RegionalNewsSource.normalizeDomain(rawDomain) ?: return null
+        val cleanName = name.trim().ifEmpty { domain.substringBefore('.') }
+        val existingAll = getAllCustomRegionalSourcesRaw(context)
+        val builtInDuplicate =
+            RegionalNewsSource.sourcesFor(language).firstOrNull {
+                it.siteDomain.equals(domain, ignoreCase = true)
+            }
+        if (builtInDuplicate != null) {
+            val enabled = getEnabledRegionalSourceIds(context, language).toMutableSet()
+            enabled.add(builtInDuplicate.id)
+            saveEnabledRegionalSourceIds(context, enabled.toList())
+            return builtInDuplicate
+        }
+        val existingCustom =
+            existingAll.firstOrNull {
+                it.languageCode.equals(language.code, ignoreCase = true) &&
+                    it.siteDomain.equals(domain, ignoreCase = true)
+            }
+        if (existingCustom != null) {
+            val enabled = getEnabledRegionalSourceIds(context, language).toMutableSet()
+            enabled.add(existingCustom.id)
+            saveEnabledRegionalSourceIds(context, enabled.toList())
+            return existingCustom
+        }
+        val created =
+            RegionalNewsSource(
+                id = "custom_${language.code}_${domain.replace(".", "_")}",
+                name = cleanName,
+                nativeName = cleanName,
+                languageCode = language.code,
+                siteDomain = domain,
+                isDefault = false,
+                isCustom = true,
+            )
+        saveAllCustomRegionalSources(context, existingAll + created)
+        val enabled = getEnabledRegionalSourceIds(context, language).toMutableSet()
+        enabled.add(created.id)
+        saveEnabledRegionalSourceIds(context, enabled.toList())
+        return created
+    }
+
+    fun removeCustomRegionalSource(
+        context: Context,
+        language: NewsLanguage,
+        sourceId: String,
+    ) {
+        val remaining = getAllCustomRegionalSourcesRaw(context).filterNot { it.id.equals(sourceId, ignoreCase = true) }
+        saveAllCustomRegionalSources(context, remaining)
+        val enabled = getEnabledRegionalSourceIds(context, language).filterNot { it.equals(sourceId, ignoreCase = true) }
+        saveEnabledRegionalSourceIds(context, enabled.ifEmpty { RegionalNewsSource.defaultSourceIdsFor(language) })
     }
 
     /**
      * Returns enabled regional newspaper source IDs for [language].
-     * For Marathi, defaults to Sakal and Lokmat when not yet customized by the user.
+     * For Marathi, defaults to Sakal, Lokmat, Pudhari, Punyanagari, Maharashtra Times, Loksatta, and Divya Marathi.
      */
     fun getEnabledRegionalSourceIds(
         context: Context,
         language: NewsLanguage = getSelectedLanguage(context),
     ): List<String> {
-        val available = RegionalNewsSource.sourcesFor(language)
+        val available = getAllRegionalSources(context, language)
         if (available.isEmpty()) return emptyList()
         val raw = context.components.settings.zenoNewsRegionalSourcesJson
         if (raw.isBlank()) {
@@ -142,9 +328,9 @@ object GoogleNewsRepository {
         }.getOrDefault(emptyList())
 
     /**
-     * Fetches News articles for the given [adapter], [language], and [selectedTopicIds] (or Top Stories if empty).
-     * When [language] has regional newspaper sources (e.g. Marathi defaults to Sakal and Lokmat),
-     * fetches real articles directly from those sources when using the default News adapter.
+     * Fetches News articles for the given [adapter], [languages], and [selectedTopicIds] (or Top Stories if empty).
+     * When Marathi is selected with the default News adapter, prioritizes the default/enabled Marathi newspapers
+     * (Sakal, Lokmat, Pudhari, Punyanagari, Maharashtra Times, Loksatta, Divya Marathi) and Maharashtra local news.
      */
     suspend fun fetchFeed(
         adapter: NewsProviderAdapter,
@@ -152,81 +338,117 @@ object GoogleNewsRepository {
         filterTopicId: String? = null,
         forceRefresh: Boolean = false,
         language: NewsLanguage = NewsLanguage.ENGLISH,
+        languages: List<NewsLanguage> = listOf(language),
         enabledRegionalSourceIds: List<String> = RegionalNewsSource.defaultSourceIdsFor(language),
+        customRegionalSources: List<RegionalNewsSource> = emptyList(),
     ): Result<List<GoogleNewsArticle>> =
         withContext(Dispatchers.IO) {
+            val activeLanguages = languages.distinct().ifEmpty { listOf(language) }
+            val langKey = activeLanguages.joinToString(",") { it.code }
             val sourcesKey = enabledRegionalSourceIds.joinToString(",")
-            val cacheKey = "${adapter.providerId}|${language.code}|$sourcesKey|${selectedTopicIds.joinToString(",")}|${filterTopicId.orEmpty()}"
+            val customKey = customRegionalSources.joinToString(",") { it.siteDomain }
+            val cacheKey = "${adapter.providerId}|$langKey|$sourcesKey|$customKey|${selectedTopicIds.joinToString(",")}|${filterTopicId.orEmpty()}"
             val now = System.currentTimeMillis()
             val existing = cachedFeed
             if (!forceRefresh && existing != null && existing.cacheKey == cacheKey && (now - existing.timestampMillis) < CACHE_TTL_MS) {
                 return@withContext Result.success(existing.articles)
             }
 
-            val regionalSources = RegionalNewsSource.sourcesFor(language)
-            val activeRegionalSources =
-                if (adapter.providerId == BuiltInNewsProvider.NEWS.id && regionalSources.isNotEmpty()) {
-                    val chosen =
-                        regionalSources.filter { src ->
-                            enabledRegionalSourceIds.any { it.equals(src.id, ignoreCase = true) }
-                        }
-                    chosen.ifEmpty { regionalSources.filter { it.isDefault } }
-                } else {
-                    emptyList()
-                }
+            data class FeedTarget(
+                val label: String,
+                val url: String,
+                val priority: Int = 0,
+                val fallbackSource: String = adapter.displayName,
+            )
 
-            val targets: List<Pair<String, String>> =
-                when {
-                    activeRegionalSources.isNotEmpty() -> {
-                        val topic = filterTopicId?.let { GoogleNewsTopic.fromIdOrLabel(it) }
+            val allTargets = mutableListOf<FeedTarget>()
+
+            if (adapter.providerId == BuiltInNewsProvider.NEWS.id) {
+                val filterTopic = filterTopicId?.let { GoogleNewsTopic.fromIdOrLabel(it) }
+                for (lang in activeLanguages) {
+                    val builtInRegional = RegionalNewsSource.sourcesFor(lang)
+                    val regionalForLang =
+                        builtInRegional + customRegionalSources.filter { it.languageCode.equals(lang.code, ignoreCase = true) }
+                    if (lang == NewsLanguage.MARATHI && regionalForLang.isNotEmpty()) {
+                        val chosenSources =
+                            regionalForLang.filter { src ->
+                                enabledRegionalSourceIds.any { it.equals(src.id, ignoreCase = true) }
+                            }.ifEmpty { regionalForLang.filter { it.isDefault } }
+
                         val query =
                             when {
-                                topic != null -> topic.queryFor(language)
+                                filterTopic == GoogleNewsTopic.TOP_STORIES -> null
+                                filterTopic != null -> filterTopic.queryFor(lang)
                                 filterTopicId != null -> filterTopicId
                                 else -> null
                             }
-                        val labelPrefix = topic?.labelFor(language) ?: filterTopicId
-                        activeRegionalSources.map { src ->
-                            val label = if (labelPrefix != null) "${src.name} · $labelPrefix" else src.name
-                            label to src.feedUrlFor(language, query)
+                        val labelSuffix =
+                            when {
+                                filterTopic == GoogleNewsTopic.TOP_STORIES -> null
+                                filterTopic != null -> filterTopic.labelFor(lang)
+                                filterTopicId != null -> filterTopicId
+                                else -> null
+                            }
+                        chosenSources.forEach { src ->
+                            val label = if (labelSuffix != null) "${src.name} · $labelSuffix" else src.name
+                            allTargets += FeedTarget(
+                                label = label,
+                                url = src.feedUrlFor(lang, query),
+                                priority = 2,
+                                fallbackSource = src.name,
+                            )
                         }
-                    }
-                    adapter.providerId == BuiltInNewsProvider.NEWS.id -> {
+                        if (filterTopicId == null || filterTopic == GoogleNewsTopic.MAHARASHTRA_NEWS) {
+                            allTargets += FeedTarget(
+                                label = GoogleNewsTopic.MAHARASHTRA_NEWS.labelFor(lang),
+                                url = GoogleNewsTopic.MAHARASHTRA_NEWS.feedUrlFor(lang),
+                                priority = 1,
+                                fallbackSource = adapter.displayName,
+                            )
+                        }
+                    } else {
                         when {
                             filterTopicId != null -> {
-                                val interest = GoogleNewsInterest.fromToken(filterTopicId, language)
-                                listOf(interest.label to interest.feedUrlFor(language))
+                                val interest = GoogleNewsInterest.fromToken(filterTopicId, lang)
+                                allTargets += FeedTarget(label = interest.label, url = interest.feedUrlFor(lang))
                             }
                             selectedTopicIds.isNotEmpty() -> {
-                                selectedTopicIds.map { token ->
-                                    val interest = GoogleNewsInterest.fromToken(token, language)
-                                    interest.label to interest.feedUrlFor(language)
+                                val topicLimit = if (activeLanguages.size > 1) 3 else MAX_PARALLEL_TOPICS
+                                selectedTopicIds.take(topicLimit).forEach { token ->
+                                    val interest = GoogleNewsInterest.fromToken(token, lang)
+                                    allTargets += FeedTarget(label = interest.label, url = interest.feedUrlFor(lang))
                                 }
                             }
                             else -> {
                                 val topLabel =
-                                    when (language) {
+                                    when (lang) {
                                         NewsLanguage.MARATHI -> "ताज्या बातम्या"
                                         NewsLanguage.HINDI -> "प्रमुख समाचार"
                                         else -> "Top Stories"
                                     }
-                                listOf(topLabel to language.topStoriesUrl)
+                                allTargets += FeedTarget(label = topLabel, url = lang.topStoriesUrl)
                             }
                         }
                     }
-                    else -> {
-                        adapter.feedTargetsFor(
-                            selectedTopicIds = selectedTopicIds,
-                            filterTopicId = filterTopicId,
-                        )
-                    }
-                }.take(MAX_PARALLEL_TOPICS)
+                }
+            } else {
+                adapter.feedTargetsFor(
+                    selectedTopicIds = selectedTopicIds,
+                    filterTopicId = filterTopicId,
+                ).forEach { (label, url) ->
+                    allTargets += FeedTarget(label = label, url = url)
+                }
+            }
 
+            val targets = allTargets.take(MAX_PARALLEL_TOPICS)
             val results =
                 coroutineScope {
-                    targets.map { (label, url) ->
+                    targets.map { target ->
                         async {
-                            runCatching { fetchRssFeed(url, label, adapter.displayName) }
+                            runCatching {
+                                fetchRssFeed(target.url, target.label, target.fallbackSource)
+                                    .map { article -> target.priority to article }
+                            }
                         }
                     }.awaitAll()
                 }
@@ -237,16 +459,135 @@ object GoogleNewsRepository {
                 return@withContext Result.failure(firstError ?: IllegalStateException("Failed to fetch News"))
             }
 
+            val hasMarathiSelected = activeLanguages.contains(NewsLanguage.MARATHI)
             val merged =
                 successful
                     .flatten()
-                    .distinctBy { it.link.ifBlank { it.title } }
-                    .sortedByDescending { it.publishedAtMillis }
+                    .distinctBy { (_, article) -> article.link.ifBlank { article.title } }
+                    .let { pairs ->
+                        if (hasMarathiSelected) {
+                            pairs.sortedWith(
+                                compareByDescending<Pair<Int, GoogleNewsArticle>> { it.first }
+                                    .thenByDescending { it.second.publishedAtMillis },
+                            )
+                        } else {
+                            pairs.sortedByDescending { it.second.publishedAtMillis }
+                        }
+                    }
+                    .map { it.second }
                     .take(MAX_TOTAL_ARTICLES)
 
             cachedFeed = CacheEntry(cacheKey = cacheKey, timestampMillis = now, articles = merged)
             Result.success(merged)
         }
+
+    /**
+     * Full image loading pipeline for a news card:
+     * 1. Original article RSS thumbnail URL ([GoogleNewsArticle.imageUrl])
+     * 2. Original article page metadata (`og:image`, `twitter:image`, `image_src`, JSON-LD)
+     * 3. Google News fallback search image lookup
+     * Never throws; returns `null` safely if no valid image can be loaded.
+     */
+    suspend fun loadArticleThumbnail(
+        article: GoogleNewsArticle,
+        context: Context? = null,
+        targetSize: Int = 640,
+    ): Bitmap? {
+        val cacheKey = article.link.ifBlank { article.id }
+        val now = System.currentTimeMillis()
+
+        // 0. Check cached resolved URL first for instant reloads
+        resolvedImageUrlCache[cacheKey]?.takeIf { it.isNotEmpty() }?.let { cachedUrl ->
+            loadThumbnail(cachedUrl, context, targetSize, referer = article.link)?.let { return it }
+            resolvedImageUrlCache.remove(cacheKey)
+        }
+
+        // 1. First try the original article's thumbnail/image URL from RSS
+        normalizeImageUrl(article.imageUrl)?.let { rssUrl ->
+            if (!isTemporarilyFailedUrl(rssUrl, now)) {
+                val bmp = loadThumbnail(rssUrl, context, targetSize, referer = article.link)
+                if (bmp != null) {
+                    resolvedImageUrlCache[cacheKey] = rssUrl
+                    return bmp
+                }
+                markUrlFailed(rssUrl, now)
+            }
+        }
+
+        // Avoid hammering network if we just failed all lookups for this article recently
+        val recentFail = failedImageLookupCache[cacheKey]
+        if (recentFail != null && (now - recentFail.timestampMillis) < NEGATIVE_CACHE_TTL_MS) {
+            return null
+        }
+
+        return withContext(Dispatchers.IO) {
+            // Check disk-cached resolved image URL (only non-empty valid URLs)
+            val cacheFile = context?.let { diskCacheFile(it, "og_$cacheKey", ".txt") }
+            if (cacheFile != null && cacheFile.exists()) {
+                val saved = runCatching { cacheFile.readText().trim() }.getOrNull().orEmpty()
+                if (saved.isNotEmpty() && !isTemporarilyFailedUrl(saved, now)) {
+                    val bmp = loadThumbnail(saved, context, targetSize, referer = article.link)
+                    if (bmp != null) {
+                        resolvedImageUrlCache[cacheKey] = saved
+                        return@withContext bmp
+                    }
+                    markUrlFailed(saved, now)
+                }
+            }
+
+            // 2. Try extracting og:image / twitter:image / JSON-LD from the original article page
+            val articleUrl = article.link.trim()
+            if (articleUrl.isNotEmpty()) {
+                val pageImageUrl = fetchOgImageUrl(articleUrl)
+                if (pageImageUrl != null && !isTemporarilyFailedUrl(pageImageUrl, now)) {
+                    val bmp = loadThumbnail(pageImageUrl, context, targetSize, referer = articleUrl)
+                    if (bmp != null) {
+                        persistResolvedImageUrl(cacheKey, pageImageUrl, cacheFile)
+                        return@withContext bmp
+                    }
+                    markUrlFailed(pageImageUrl, now)
+                }
+            }
+
+            // 3. Fallback: use Google News to find a suitable article image
+            val fallbackCandidates = fetchGoogleNewsFallbackImages(article)
+            for (candidate in fallbackCandidates) {
+                if (isTemporarilyFailedUrl(candidate, now)) continue
+                val bmp = loadThumbnail(candidate, context, targetSize, referer = "https://news.google.com/")
+                if (bmp != null) {
+                    persistResolvedImageUrl(cacheKey, candidate, cacheFile)
+                    return@withContext bmp
+                }
+                markUrlFailed(candidate, now)
+            }
+
+            failedImageLookupCache[cacheKey] = NegativeCacheEntry(now)
+            null
+        }
+    }
+
+    private fun persistResolvedImageUrl(
+        cacheKey: String,
+        imageUrl: String,
+        cacheFile: File?,
+    ) {
+        resolvedImageUrlCache[cacheKey] = imageUrl
+        failedImageLookupCache.remove(cacheKey)
+        if (cacheFile != null) {
+            runCatching { cacheFile.writeText(imageUrl) }
+        }
+    }
+
+    private fun isTemporarilyFailedUrl(url: String, now: Long): Boolean {
+        val entry = failedImageUrlCache[url] ?: return false
+        if ((now - entry.timestampMillis) < NEGATIVE_CACHE_TTL_MS) return true
+        failedImageUrlCache.remove(url)
+        return false
+    }
+
+    private fun markUrlFailed(url: String, now: Long) {
+        failedImageUrlCache[url] = NegativeCacheEntry(now)
+    }
 
     /**
      * Resolves a featured/thumbnail image URL for [article], extracting `og:image` / `twitter:image`
@@ -260,26 +601,23 @@ object GoogleNewsRepository {
         val articleUrl = article.link.trim()
         if (articleUrl.isEmpty()) return null
 
-        resolvedImageUrlCache[articleUrl]?.let { cached ->
-            return cached.takeIf { it.isNotEmpty() }
-        }
+        resolvedImageUrlCache[articleUrl]?.takeIf { it.isNotEmpty() }?.let { return it }
 
         return withContext(Dispatchers.IO) {
             val cacheFile = context?.let { diskCacheFile(it, "og_$articleUrl", ".txt") }
             if (cacheFile != null && cacheFile.exists()) {
-                val saved = runCatching { cacheFile.readText().trim() }.getOrNull()
-                if (saved != null) {
+                val saved = runCatching { cacheFile.readText().trim() }.getOrNull().orEmpty()
+                if (saved.isNotEmpty()) {
                     resolvedImageUrlCache[articleUrl] = saved
-                    return@withContext saved.takeIf { it.isNotEmpty() }
+                    return@withContext saved
                 }
             }
 
-            val discovered = fetchOgImageUrl(articleUrl).orEmpty()
-            resolvedImageUrlCache[articleUrl] = discovered
-            if (cacheFile != null) {
-                runCatching { cacheFile.writeText(discovered) }
+            val discovered = fetchOgImageUrl(articleUrl) ?: fetchGoogleNewsFallbackImages(article).firstOrNull()
+            if (discovered != null) {
+                persistResolvedImageUrl(articleUrl, discovered, cacheFile)
             }
-            discovered.takeIf { it.isNotEmpty() }
+            discovered
         }
     }
 
@@ -290,8 +628,10 @@ object GoogleNewsRepository {
         imageUrl: String,
         context: Context? = null,
         targetSize: Int = 640,
+        referer: String? = null,
     ): Bitmap? {
         val cleanUrl = normalizeImageUrl(imageUrl) ?: return null
+        if (isBlockedPlaceholderImage(cleanUrl)) return null
         thumbnailCache.get(cleanUrl)?.let { return it }
 
         return withContext(Dispatchers.IO) {
@@ -303,11 +643,17 @@ object GoogleNewsRepository {
                         thumbnailCache.put(cleanUrl, bmp)
                         return@withContext bmp
                     }
+                    runCatching { diskFile.delete() }
                 }
             }
 
-            val bytes = fetchBytesWithRedirects(cleanUrl, accept = "image/webp,image/avif,image/*,*/*;q=0.8", timeoutMs = IMAGE_TIMEOUT_MS)
-                ?: return@withContext null
+            val bytes =
+                fetchBytesWithRedirects(
+                    startUrl = cleanUrl,
+                    accept = "image/webp,image/avif,image/jpeg,image/png,image/*,*/*;q=0.8",
+                    timeoutMs = IMAGE_TIMEOUT_MS,
+                    referer = referer,
+                ) ?: return@withContext null
             val bitmap = decodeSampledBitmap(bytes, targetSize) ?: return@withContext null
             thumbnailCache.put(cleanUrl, bitmap)
             if (diskFile != null) {
@@ -324,21 +670,79 @@ object GoogleNewsRepository {
         bytes: ByteArray,
         targetSize: Int,
     ): Bitmap? =
-        runCatching {
+        try {
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@runCatching null
-            var sampleSize = 1
-            while (bounds.outWidth / sampleSize > targetSize * 2 || bounds.outHeight / sampleSize > targetSize * 2) {
-                sampleSize *= 2
+            if (bounds.outWidth < MIN_BITMAP_DIMENSION || bounds.outHeight < MIN_BITMAP_DIMENSION) {
+                null
+            } else {
+                var sampleSize = 1
+                while (bounds.outWidth / sampleSize > targetSize * 2 || bounds.outHeight / sampleSize > targetSize * 2) {
+                    sampleSize *= 2
+                }
+                val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, decodeOpts)
             }
-            val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
-            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, decodeOpts)
-        }.getOrNull()
+        } catch (_: Throwable) {
+            null
+        }
 
     private fun fetchOgImageUrl(startUrl: String): String? {
-        val result = openWithRedirects(startUrl, accept = "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8", timeoutMs = IMAGE_TIMEOUT_MS)
-            ?: return null
+        // For Google News wrapper URLs, first try to decode or discover the original publisher article URL
+        val targetUrls = buildList {
+            if (startUrl.contains("news.google.com/", ignoreCase = true)) {
+                decodeGoogleNewsArticleUrl(startUrl)?.let { add(it) }
+            }
+            add(startUrl)
+        }
+
+        for (candidateUrl in targetUrls) {
+            val result =
+                openWithRedirects(
+                    startUrl = candidateUrl,
+                    accept = "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8",
+                    timeoutMs = IMAGE_TIMEOUT_MS,
+                ) ?: continue
+            val (conn, finalUrl) = result
+            val found =
+                try {
+                    val contentType = conn.contentType.orEmpty().lowercase(Locale.US)
+                    if (contentType.isNotEmpty() && !contentType.contains("html") && !contentType.contains("xml")) {
+                        null
+                    } else {
+                        val html =
+                            conn.inputStream.use { stream ->
+                                readUpToBytes(stream, MAX_HTML_PEEK_BYTES).toString(Charsets.UTF_8)
+                            }
+                        extractMetaImage(html, finalUrl)
+                            ?: if (finalUrl.contains("news.google.com/", ignoreCase = true)) {
+                                val publisherUrl = extractPublisherUrlFromGoogleNewsHtml(html)
+                                if (publisherUrl != null && !publisherUrl.contains("news.google.com/", ignoreCase = true)) {
+                                    fetchDirectPageMetaImage(publisherUrl)
+                                } else {
+                                    extractGoogleNewsThumbnailFromHtml(html)
+                                }
+                            } else {
+                                null
+                            }
+                    }
+                } catch (_: Exception) {
+                    null
+                } finally {
+                    conn.disconnect()
+                }
+            if (found != null) return found
+        }
+        return null
+    }
+
+    private fun fetchDirectPageMetaImage(url: String): String? {
+        val result =
+            openWithRedirects(
+                startUrl = url,
+                accept = "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8",
+                timeoutMs = IMAGE_TIMEOUT_MS,
+            ) ?: return null
         val (conn, finalUrl) = result
         return try {
             val contentType = conn.contentType.orEmpty().lowercase(Locale.US)
@@ -357,14 +761,124 @@ object GoogleNewsRepository {
         }
     }
 
+    /**
+     * Attempts to decode the embedded publisher URL from a Google News `CBMi...` RSS article token.
+     */
+    private fun decodeGoogleNewsArticleUrl(googleNewsUrl: String): String? =
+        runCatching {
+            val uri = URI(googleNewsUrl)
+            val path = uri.path.orEmpty()
+            val token =
+                path.substringAfter("/articles/", "")
+                    .substringBefore("?")
+                    .substringBefore("/")
+                    .trim()
+            if (token.length < 16 || !token.startsWith("CBM")) return@runCatching null
+            val padded = token.replace('-', '+').replace('_', '/').let {
+                when (it.length % 4) {
+                    2 -> "$it=="
+                    3 -> "$it="
+                    else -> it
+                }
+            }
+            val decoded = String(Base64.getDecoder().decode(padded), Charsets.ISO_8859_1)
+            val match = Regex("""https?://[A-Za-z0-9._~:/?#\[\]@!$&'()*+,;=%-]+""").find(decoded)
+            val candidate = match?.value?.trim()?.takeWhile { it.code in 33..126 }
+            candidate?.takeIf {
+                (it.startsWith("http://") || it.startsWith("https://")) &&
+                    !it.contains("news.google.com", ignoreCase = true)
+            }
+        }.getOrNull()
+
+    private fun extractPublisherUrlFromGoogleNewsHtml(html: String): String? {
+        val patterns =
+            listOf(
+                Regex("""data-n-au=["'](https?://[^"']+)["']""", RegexOption.IGNORE_CASE),
+                Regex("""data-url=["'](https?://[^"']+)["']""", RegexOption.IGNORE_CASE),
+                Regex("""<link[^>]+rel=["']canonical["'][^>]+href=["'](https?://[^"']+)["']""", RegexOption.IGNORE_CASE),
+                Regex("""http-equiv=["']refresh["'][^>]+content=["'][^"']*url=(https?://[^"'\s>]+)""", RegexOption.IGNORE_CASE),
+            )
+        for (pattern in patterns) {
+            val match = pattern.find(html)?.groupValues?.getOrNull(1) ?: continue
+            val decoded = decodeHtmlEntities(match).trim()
+            if (!decoded.contains("news.google.com", ignoreCase = true) &&
+                !decoded.contains("google.com/sorry", ignoreCase = true)
+            ) {
+                return decoded
+            }
+        }
+        return null
+    }
+
+    /**
+     * Queries Google News search HTML as a fallback image source for an article whose original
+     * thumbnail was missing or broken. Returns candidate thumbnail URLs.
+     */
+    private fun fetchGoogleNewsFallbackImages(article: GoogleNewsArticle): List<String> {
+        val queryText =
+            buildString {
+                append(article.title.take(100))
+                if (article.source.isNotBlank() && !article.source.equals("News", ignoreCase = true)) {
+                    append(' ')
+                    append(article.source)
+                }
+            }.trim()
+        if (queryText.isEmpty()) return emptyList()
+
+        val encoded = runCatching { URLEncoder.encode(queryText, "UTF-8") }.getOrNull() ?: return emptyList()
+        val searchUrl = "https://news.google.com/search?q=$encoded&hl=en-IN&gl=IN&ceid=IN:en"
+        val result =
+            openWithRedirects(
+                startUrl = searchUrl,
+                accept = "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8",
+                timeoutMs = IMAGE_TIMEOUT_MS,
+            ) ?: return emptyList()
+        val (conn, _) = result
+        return try {
+            val html =
+                conn.inputStream.use { stream ->
+                    readUpToBytes(stream, MAX_HTML_PEEK_BYTES).toString(Charsets.UTF_8)
+                }
+            extractGoogleNewsThumbnailsFromHtml(html)
+        } catch (_: Exception) {
+            emptyList()
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    private fun extractGoogleNewsThumbnailFromHtml(html: String): String? =
+        extractGoogleNewsThumbnailsFromHtml(html).firstOrNull()
+
+    private fun extractGoogleNewsThumbnailsFromHtml(html: String): List<String> {
+        val candidates = mutableListOf<String>()
+        val lh3Regex = Regex("""https://lh3\.googleusercontent\.com/[^\s"'<>\\]+""", RegexOption.IGNORE_CASE)
+        lh3Regex.findAll(html).forEach { match ->
+            val raw = decodeHtmlEntities(match.value).trimEnd(',', ';', ')')
+            if (!isBlockedPlaceholderImage(raw) && !raw.contains("-w24-") && !raw.contains("-w32-") && !raw.contains("s32")) {
+                normalizeImageUrl(raw)?.let { candidates.add(it) }
+            }
+        }
+        val encryptedRegex = Regex("""https://encrypted-tbn\d+\.gstatic\.com/images\?[^\s"'<>\\]+""", RegexOption.IGNORE_CASE)
+        encryptedRegex.findAll(html).forEach { match ->
+            normalizeImageUrl(decodeHtmlEntities(match.value))?.let { candidates.add(it) }
+        }
+        return candidates.distinct().take(4)
+    }
+
     private fun fetchBytesWithRedirects(
         startUrl: String,
         accept: String,
         timeoutMs: Int,
+        referer: String? = null,
     ): ByteArray? {
-        val result = openWithRedirects(startUrl, accept = accept, timeoutMs = timeoutMs) ?: return null
+        val result = openWithRedirects(startUrl, accept = accept, timeoutMs = timeoutMs, referer = referer) ?: return null
         val (conn, _) = result
         return try {
+            val contentType = conn.contentType.orEmpty().lowercase(Locale.US)
+            if (contentType.startsWith("text/html")) {
+                return null
+            }
             conn.inputStream.use { it.readBytes() }
         } catch (_: Exception) {
             null
@@ -377,9 +891,17 @@ object GoogleNewsRepository {
         startUrl: String,
         accept: String,
         timeoutMs: Int,
+        referer: String? = null,
     ): Pair<HttpURLConnection, String>? {
         var currentUrl = startUrl
         var redirects = 0
+        val refererOrigin =
+            referer?.let { ref ->
+                runCatching {
+                    val u = URI(ref)
+                    if (u.scheme != null && u.host != null) "${u.scheme}://${u.host}/" else null
+                }.getOrNull()
+            }
         while (redirects <= MAX_REDIRECTS) {
             val conn =
                 runCatching {
@@ -391,6 +913,9 @@ object GoogleNewsRepository {
                         setRequestProperty("Accept", accept)
                         setRequestProperty("Accept-Language", "mr,hi,en-IN;q=0.9,en;q=0.8")
                         setRequestProperty("User-Agent", USER_AGENT)
+                        if (refererOrigin != null) {
+                            setRequestProperty("Referer", refererOrigin)
+                        }
                     }
                 }.getOrNull() ?: return null
             val code = runCatching { conn.responseCode }.getOrElse {
@@ -620,10 +1145,20 @@ object GoogleNewsRepository {
     }
 
     private fun extractImageFromHtml(html: String): String? {
-        val regex = Regex("""<img[^>]+(?:src|data-src)=["']([^"']+)["']""", RegexOption.IGNORE_CASE)
-        return regex.findAll(html)
+        val srcRegex = Regex("""<img[^>]+(?:src|data-src|data-lazy-src)=["']([^"']+)["']""", RegexOption.IGNORE_CASE)
+        srcRegex.findAll(html)
             .mapNotNull { normalizeImageUrl(it.groupValues.getOrNull(1)) }
-            .firstOrNull { !it.endsWith(".svg", ignoreCase = true) && !it.contains("1x1") && !it.contains("pixel") }
+            .firstOrNull { !isBlockedPlaceholderImage(it) }
+            ?.let { return it }
+
+        val srcsetRegex = Regex("""srcset=["']([^"']+)["']""", RegexOption.IGNORE_CASE)
+        return srcsetRegex.findAll(html)
+            .mapNotNull { match ->
+                val firstEntry = match.groupValues.getOrNull(1)?.split(',')?.firstOrNull()?.trim()
+                val urlPart = firstEntry?.substringBefore(' ')?.trim()
+                normalizeImageUrl(urlPart)
+            }
+            .firstOrNull { !isBlockedPlaceholderImage(it) }
     }
 
     private fun extractMetaImage(
@@ -632,25 +1167,39 @@ object GoogleNewsRepository {
     ): String? {
         val metaPatterns =
             listOf(
-                Regex("""<meta[^>]+(?:property|name)=["']og:image(?::url|:secure_url)?["'][^>]+content=["']([^"']+)["']""", RegexOption.IGNORE_CASE),
-                Regex("""<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name)=["']og:image(?::url|:secure_url)?["']""", RegexOption.IGNORE_CASE),
+                Regex("""<meta[^>]+(?:property|name)=["']og:image(?::secure_url|:url)?["'][^>]+content=["']([^"']+)["']""", RegexOption.IGNORE_CASE),
+                Regex("""<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name)=["']og:image(?::secure_url|:url)?["']""", RegexOption.IGNORE_CASE),
                 Regex("""<meta[^>]+(?:property|name)=["']twitter:image(?::src)?["'][^>]+content=["']([^"']+)["']""", RegexOption.IGNORE_CASE),
                 Regex("""<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name)=["']twitter:image(?::src)?["']""", RegexOption.IGNORE_CASE),
                 Regex("""<link[^>]+rel=["']image_src["'][^>]+href=["']([^"']+)["']""", RegexOption.IGNORE_CASE),
+                Regex(""""image"\s*:\s*\[\s*["'](https?://[^"']+)["']""", RegexOption.IGNORE_CASE),
+                Regex(""""image"\s*:\s*\{\s*[^}]*"url"\s*:\s*["'](https?://[^"']+)["']""", RegexOption.IGNORE_CASE),
+                Regex(""""image"\s*:\s*["'](https?://[^"']+)["']""", RegexOption.IGNORE_CASE),
             )
         for (pattern in metaPatterns) {
             val raw = pattern.find(html)?.groupValues?.getOrNull(1) ?: continue
             val resolved = resolveRelativeUrl(baseUrl, decodeHtmlEntities(raw))
             val normalized = normalizeImageUrl(resolved)
-            if (normalized != null && !normalized.contains("lh3.googleusercontent.com/J6_coFbogxhRI9iM864NL_liGXvsQp2AupsKei7z0cNNfDvGUmWUy20nuUhkREQyrpY4bEeIBuc")) {
+            if (normalized != null && !isBlockedPlaceholderImage(normalized)) {
                 return normalized
             }
         }
         return null
     }
 
+    private fun isBlockedPlaceholderImage(url: String): Boolean {
+        val lower = url.lowercase(Locale.US)
+        return lower.contains(GOOGLE_NEWS_LOGO_TOKEN.lowercase(Locale.US)) ||
+            lower.endsWith(".svg") ||
+            lower.contains("1x1") ||
+            lower.contains("pixel") ||
+            lower.contains("spacer.gif") ||
+            lower.contains("blank.gif") ||
+            lower.contains("favicon")
+    }
+
     private fun normalizeImageUrl(raw: String?): String? {
-        val cleaned = decodeHtmlEntities(raw?.trim().orEmpty())
+        val cleaned = decodeHtmlEntities(raw?.trim().orEmpty()).replace("\\/", "/")
         if (cleaned.isEmpty()) return null
         val withScheme = if (cleaned.startsWith("//")) "https:$cleaned" else cleaned
         if (!withScheme.startsWith("http://", ignoreCase = true) && !withScheme.startsWith("https://", ignoreCase = true)) {
@@ -673,6 +1222,10 @@ object GoogleNewsRepository {
             .replace("&quot;", "\"")
             .replace("&#39;", "'")
             .replace("&apos;", "'")
+            .replace("&#x2F;", "/")
+            .replace("&#x2f;", "/")
+            .replace("&#x3A;", ":")
+            .replace("&#x3a;", ":")
 
     private fun parsePubDate(raw: String): Long {
         if (raw.isEmpty()) return System.currentTimeMillis()

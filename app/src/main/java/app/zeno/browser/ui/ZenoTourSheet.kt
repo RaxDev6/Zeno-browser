@@ -23,6 +23,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -35,6 +36,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -57,6 +59,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -79,6 +82,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
@@ -102,7 +107,6 @@ import mozilla.components.browser.state.state.searchEngines
 import mozilla.components.browser.state.state.selectedOrDefaultSearchEngine
 import mozilla.components.compose.base.theme.Theme
 import mozilla.components.concept.engine.webextension.EnableSource
-import mozilla.components.concept.engine.webextension.InstallationMethod
 import mozilla.components.lib.state.ext.observeAsComposableState
 import mozilla.components.service.fxa.manager.SCOPE_PROFILE
 import mozilla.components.service.fxa.manager.SCOPE_SYNC
@@ -110,6 +114,7 @@ import org.mozilla.fenix.R
 import org.mozilla.fenix.components.accounts.FenixFxAEntryPoint
 import org.mozilla.fenix.ext.components
 import org.mozilla.fenix.ext.requireComponents
+import org.mozilla.fenix.gecko.GeckoProvider
 import org.mozilla.fenix.theme.FirefoxTheme
 import app.zeno.browser.Essentials
 import app.zeno.browser.PreferencesEssentialsRepository
@@ -124,9 +129,6 @@ import kotlin.math.cos
 import kotlin.math.sin
 import mozilla.components.ui.icons.R as iconsR
 
-private const val UBLOCK_ORIGIN_ID = "uBlock0@raymondhill.net"
-private const val UBLOCK_ORIGIN_FALLBACK_URL =
-    "https://addons.mozilla.org/firefox/downloads/latest/ublock-origin/latest.xpi"
 private const val SETUP_PAGE_COUNT = 6
 
 /** Full-screen Zen-inspired setup experience shown on first launch or from Zeno Settings. */
@@ -200,7 +202,10 @@ private enum class AdBlockInstallState {
     Idle,
     Installing,
     Installed,
+    Removing,
+    Removed,
     Failed,
+    RemoveFailed,
 }
 
 private data class SidebarAppChoice(
@@ -278,15 +283,23 @@ internal fun ZenoTourContent(
         )
     }
 
-    // Step 2: Adblock (uBlock Origin)
-    var blockAdsSelected by remember { mutableStateOf(true) }
+    // Step 2: Adblock (uBlock Origin — bundled for normal and private browsing)
     var adBlockInstallState by remember { mutableStateOf(AdBlockInstallState.Idle) }
     LaunchedEffect(components) {
         if (components != null) {
-            val existing = runCatching { components.addonManager.getAddonByID(UBLOCK_ORIGIN_ID) }.getOrNull()
-            if (existing?.isInstalled() == true && existing.isEnabled() && existing.isAllowedInPrivateBrowsing()) {
-                adBlockInstallState = AdBlockInstallState.Installed
-            }
+            val removedByUser =
+                components.settings.preferences.getBoolean(GeckoProvider.PREF_UBLOCK_REMOVED_BY_USER, false)
+            val existing =
+                withContext(Dispatchers.IO) {
+                    runCatching { components.addonManager.getAddonByID(GeckoProvider.UBLOCK_ORIGIN_ID) }.getOrNull()
+                }
+            adBlockInstallState =
+                when {
+                    removedByUser -> AdBlockInstallState.Removed
+                    existing?.isInstalled() == true && existing.isEnabled() && existing.isAllowedInPrivateBrowsing() ->
+                        AdBlockInstallState.Installed
+                    else -> AdBlockInstallState.Idle
+                }
         }
     }
 
@@ -369,13 +382,31 @@ internal fun ZenoTourContent(
         }
     }
 
-    fun triggerUBlockOriginInstall() {
-        if (components == null || adBlockInstallState == AdBlockInstallState.Installing) return
+    fun ensureUBlockOriginEnabledAndProceed() {
+        if (adBlockInstallState == AdBlockInstallState.Installing || adBlockInstallState == AdBlockInstallState.Removing) {
+            return
+        }
+        val comps = components
+        if (comps == null) {
+            scope.launch { pagerState.animateScrollToPage(3) }
+            return
+        }
+        comps.settings.preferences
+            .edit()
+            .putBoolean(GeckoProvider.PREF_UBLOCK_REMOVED_BY_USER, false)
+            .apply()
+        if (adBlockInstallState == AdBlockInstallState.Installed) {
+            scope.launch { pagerState.animateScrollToPage(3) }
+            return
+        }
         adBlockInstallState = AdBlockInstallState.Installing
         scope.launch {
             runCatching {
-                val addonManager = components.addonManager
-                val existing = withContext(Dispatchers.IO) { addonManager.getAddonByID(UBLOCK_ORIGIN_ID) }
+                val addonManager = comps.addonManager
+                val existing =
+                    withContext(Dispatchers.IO) {
+                        runCatching { addonManager.getAddonByID(GeckoProvider.UBLOCK_ORIGIN_ID) }.getOrNull()
+                    }
                 if (existing != null && existing.isInstalled()) {
                     if (!existing.isEnabled()) {
                         addonManager.enableAddon(
@@ -385,43 +416,129 @@ internal fun ZenoTourContent(
                                 addonManager.setAddonAllowedInPrivateBrowsing(
                                     enabled,
                                     true,
-                                    onSuccess = { adBlockInstallState = AdBlockInstallState.Installed },
+                                    onSuccess = {
+                                        comps.settings.preferences
+                                            .edit()
+                                            .putBoolean(GeckoProvider.PREF_UBLOCK_PB_INITIALIZED, true)
+                                            .apply()
+                                        adBlockInstallState = AdBlockInstallState.Installed
+                                        scope.launch { pagerState.animateScrollToPage(3) }
+                                    },
                                     onError = { adBlockInstallState = AdBlockInstallState.Failed },
                                 )
                             },
                             onError = { adBlockInstallState = AdBlockInstallState.Failed },
                         )
-                    } else {
+                    } else if (!existing.isAllowedInPrivateBrowsing()) {
                         addonManager.setAddonAllowedInPrivateBrowsing(
                             existing,
                             true,
-                            onSuccess = { adBlockInstallState = AdBlockInstallState.Installed },
+                            onSuccess = {
+                                comps.settings.preferences
+                                    .edit()
+                                    .putBoolean(GeckoProvider.PREF_UBLOCK_PB_INITIALIZED, true)
+                                    .apply()
+                                adBlockInstallState = AdBlockInstallState.Installed
+                                scope.launch { pagerState.animateScrollToPage(3) }
+                            },
                             onError = { adBlockInstallState = AdBlockInstallState.Failed },
                         )
+                    } else {
+                        comps.settings.preferences
+                            .edit()
+                            .putBoolean(GeckoProvider.PREF_UBLOCK_PB_INITIALIZED, true)
+                            .apply()
+                        adBlockInstallState = AdBlockInstallState.Installed
+                        pagerState.animateScrollToPage(3)
                     }
                     return@runCatching
                 }
 
-                val remoteAddon =
-                    withContext(Dispatchers.IO) {
-                        runCatching { components.addonsProvider.getAddonByID(UBLOCK_ORIGIN_ID) }.getOrNull()
-                    }
-                val downloadUrl = remoteAddon?.downloadUrl ?: UBLOCK_ORIGIN_FALLBACK_URL
-                addonManager.installAddon(
-                    url = downloadUrl,
-                    installationMethod = InstallationMethod.MANAGER,
-                    onSuccess = { installed ->
-                        addonManager.setAddonAllowedInPrivateBrowsing(
-                            installed,
-                            true,
-                            onSuccess = { adBlockInstallState = AdBlockInstallState.Installed },
-                            onError = { adBlockInstallState = AdBlockInstallState.Installed },
-                        )
+                comps.core.engine.installBuiltInWebExtension(
+                    id = GeckoProvider.UBLOCK_ORIGIN_ID,
+                    url = GeckoProvider.UBLOCK_ORIGIN_ASSET_URL,
+                    onSuccess = { ext ->
+                        val finishAllowPb = { targetExt: mozilla.components.concept.engine.webextension.WebExtension ->
+                            comps.core.engine.setAllowedInPrivateBrowsing(
+                                targetExt,
+                                true,
+                                onSuccess = {
+                                    comps.settings.preferences
+                                        .edit()
+                                        .putBoolean(GeckoProvider.PREF_UBLOCK_PB_INITIALIZED, true)
+                                        .apply()
+                                    adBlockInstallState = AdBlockInstallState.Installed
+                                    scope.launch { pagerState.animateScrollToPage(3) }
+                                },
+                                onError = { adBlockInstallState = AdBlockInstallState.Failed },
+                            )
+                        }
+                        if (!ext.isEnabled()) {
+                            comps.core.engine.enableWebExtension(
+                                ext,
+                                EnableSource.USER,
+                                onSuccess = { enabledExt -> finishAllowPb(enabledExt) },
+                                onError = { finishAllowPb(ext) },
+                            )
+                        } else {
+                            finishAllowPb(ext)
+                        }
                     },
                     onError = { adBlockInstallState = AdBlockInstallState.Failed },
                 )
             }.onFailure {
                 adBlockInstallState = AdBlockInstallState.Failed
+            }
+        }
+    }
+
+    fun removeOrDisableUBlockOrigin() {
+        if (adBlockInstallState == AdBlockInstallState.Installing || adBlockInstallState == AdBlockInstallState.Removing) {
+            return
+        }
+        val comps = components ?: return
+        adBlockInstallState = AdBlockInstallState.Removing
+        comps.settings.preferences
+            .edit()
+            .putBoolean(GeckoProvider.PREF_UBLOCK_REMOVED_BY_USER, true)
+            .apply()
+        scope.launch {
+            runCatching {
+                val addonManager = comps.addonManager
+                val existing =
+                    withContext(Dispatchers.IO) {
+                        runCatching { addonManager.getAddonByID(GeckoProvider.UBLOCK_ORIGIN_ID) }.getOrNull()
+                    }
+                if (existing == null || !existing.isInstalled()) {
+                    adBlockInstallState = AdBlockInstallState.Removed
+                    return@runCatching
+                }
+
+                val disableAfterPbUpdate = { target: mozilla.components.feature.addons.Addon ->
+                    if (target.isEnabled()) {
+                        addonManager.disableAddon(
+                            target,
+                            EnableSource.USER,
+                            onSuccess = { adBlockInstallState = AdBlockInstallState.Removed },
+                            onError = { adBlockInstallState = AdBlockInstallState.RemoveFailed },
+                        )
+                    } else {
+                        adBlockInstallState = AdBlockInstallState.Removed
+                    }
+                }
+
+                if (existing.isAllowedInPrivateBrowsing()) {
+                    addonManager.setAddonAllowedInPrivateBrowsing(
+                        existing,
+                        false,
+                        onSuccess = { updated -> disableAfterPbUpdate(updated) },
+                        onError = { disableAfterPbUpdate(existing) },
+                    )
+                } else {
+                    disableAfterPbUpdate(existing)
+                }
+            }.onFailure {
+                adBlockInstallState = AdBlockInstallState.RemoveFailed
             }
         }
     }
@@ -439,6 +556,9 @@ internal fun ZenoTourContent(
     fun launchFirefoxSignIn() {
         if (isLaunchingAuth) return
         isLaunchingAuth = true
+        if (modeStore.chosenMode.value == null) {
+            modeStore.chosenMode.set(SidebarMode.AutoHide)
+        }
         ZenoTour.markSeen(hostContext.applicationContext)
         onAuthLaunchStarted()
         val authFeature = components?.services?.accountsAuthFeature
@@ -464,10 +584,7 @@ internal fun ZenoTourContent(
                 scope.launch { pagerState.animateScrollToPage(2) }
             }
             2 -> {
-                if (blockAdsSelected && adBlockInstallState == AdBlockInstallState.Idle) {
-                    triggerUBlockOriginInstall()
-                }
-                scope.launch { pagerState.animateScrollToPage(3) }
+                ensureUBlockOriginEnabledAndProceed()
             }
             3 -> {
                 saveSelectedSidebarApps()
@@ -480,6 +597,9 @@ internal fun ZenoTourContent(
                 if (!fxaStartFresh && fxaAccount == null) {
                     launchFirefoxSignIn()
                 } else {
+                    if (modeStore.chosenMode.value == null) {
+                        modeStore.chosenMode.set(SidebarMode.AutoHide)
+                    }
                     ZenoTour.markSeen(hostContext.applicationContext)
                     onClose()
                 }
@@ -563,18 +683,12 @@ internal fun ZenoTourContent(
                             )
                         2 ->
                             AdBlockSetupPanel(
-                                blockAdsSelected = blockAdsSelected,
                                 installState = adBlockInstallState,
                                 cardBg = cardBg,
                                 cardBorder = cardBorder,
                                 accentColor = animatedAccentColor,
                                 onBg = onBg,
                                 onBgMuted = onBgMuted,
-                                onSelectYes = {
-                                    blockAdsSelected = true
-                                    triggerUBlockOriginInstall()
-                                },
-                                onSelectNo = { blockAdsSelected = false },
                             )
                         3 ->
                             SidebarAppsSetupPanel(
@@ -648,12 +762,28 @@ internal fun ZenoTourContent(
                                 color = onBgMuted,
                             )
                             Spacer(Modifier.height(28.dp))
-                            SetupPrimaryButton(
-                                label = primaryLabel,
-                                isDark = isDarkSurface,
-                                loading = pageIndex == SETUP_PAGE_COUNT - 1 && isLaunchingAuth,
-                                onClick = ::handleNextOrFinish,
-                            )
+                            if (pageIndex == 2) {
+                                AdBlockActionButtons(
+                                    installState = adBlockInstallState,
+                                    accentColor = animatedAccentColor,
+                                    onBgMuted = onBgMuted,
+                                    onContinue = ::ensureUBlockOriginEnabledAndProceed,
+                                    onRemoveOrNext = {
+                                        if (adBlockInstallState == AdBlockInstallState.Removed) {
+                                            scope.launch { pagerState.animateScrollToPage(3) }
+                                        } else {
+                                            removeOrDisableUBlockOrigin()
+                                        }
+                                    },
+                                )
+                            } else {
+                                SetupPrimaryButton(
+                                    label = primaryLabel,
+                                    isDark = isDarkSurface,
+                                    loading = pageIndex == SETUP_PAGE_COUNT - 1 && isLaunchingAuth,
+                                    onClick = ::handleNextOrFinish,
+                                )
+                            }
                             if (pageIndex == 3) {
                                 Spacer(Modifier.height(8.dp))
                                 TextButton(
@@ -726,12 +856,28 @@ internal fun ZenoTourContent(
                             modifier = Modifier.align(Alignment.CenterHorizontally),
                         )
                         Spacer(Modifier.height(12.dp))
-                        SetupPrimaryButton(
-                            label = primaryLabel,
-                            isDark = isDarkSurface,
-                            loading = pageIndex == SETUP_PAGE_COUNT - 1 && isLaunchingAuth,
-                            onClick = ::handleNextOrFinish,
-                        )
+                        if (pageIndex == 2) {
+                            AdBlockActionButtons(
+                                installState = adBlockInstallState,
+                                accentColor = animatedAccentColor,
+                                onBgMuted = onBgMuted,
+                                onContinue = ::ensureUBlockOriginEnabledAndProceed,
+                                onRemoveOrNext = {
+                                    if (adBlockInstallState == AdBlockInstallState.Removed) {
+                                        scope.launch { pagerState.animateScrollToPage(3) }
+                                    } else {
+                                        removeOrDisableUBlockOrigin()
+                                    }
+                                },
+                            )
+                        } else {
+                            SetupPrimaryButton(
+                                label = primaryLabel,
+                                isDark = isDarkSurface,
+                                loading = pageIndex == SETUP_PAGE_COUNT - 1 && isLaunchingAuth,
+                                onClick = ::handleNextOrFinish,
+                            )
+                        }
                         if (pageIndex == 3) {
                             TextButton(
                                 onClick = { scope.launch { pagerState.animateScrollToPage(4) } },
@@ -1271,75 +1417,220 @@ private fun SearchEngineSetupPanel(
 
 @Composable
 private fun AdBlockSetupPanel(
-    blockAdsSelected: Boolean,
     installState: AdBlockInstallState,
     cardBg: Color,
     cardBorder: Color,
     accentColor: Color,
     onBg: Color,
     onBgMuted: Color,
-    onSelectYes: () -> Unit,
-    onSelectNo: () -> Unit,
 ) {
+    val isRemoved = installState == AdBlockInstallState.Removed
+    val statusDotColor =
+        when (installState) {
+            AdBlockInstallState.Removed -> onBgMuted.copy(alpha = 0.55f)
+            AdBlockInstallState.Failed, AdBlockInstallState.RemoveFailed -> Color(0xFFF59E0B)
+            else -> Color(0xFF22C55E)
+        }
+    val statusText =
+        when (installState) {
+            AdBlockInstallState.Installing -> stringResource(R.string.zeno_setup_adblock_installing)
+            AdBlockInstallState.Removing -> stringResource(R.string.zeno_setup_adblock_removing)
+            AdBlockInstallState.Removed -> stringResource(R.string.zeno_setup_adblock_removed)
+            AdBlockInstallState.Failed -> stringResource(R.string.zeno_setup_adblock_failed)
+            AdBlockInstallState.RemoveFailed -> stringResource(R.string.zeno_setup_adblock_remove_failed)
+            AdBlockInstallState.Installed, AdBlockInstallState.Idle ->
+                stringResource(R.string.zeno_setup_adblock_enabled_badge)
+        }
+    val isBusy =
+        installState == AdBlockInstallState.Installing || installState == AdBlockInstallState.Removing
+
     Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .widthIn(max = 420.dp)
+                .clip(RoundedCornerShape(24.dp))
+                .background(cardBg)
+                .border(1.dp, cardBorder, RoundedCornerShape(24.dp))
+                .padding(horizontal = 24.dp, vertical = 28.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
-        SetupRadioCard(
-            label = stringResource(R.string.zeno_setup_adblock_yes),
-            selected = blockAdsSelected,
-            cardBg = cardBg,
-            cardBorder = cardBorder,
-            accentColor = accentColor,
-            onBg = onBg,
-            onClick = onSelectYes,
-            trailingIcon = {
+        Box(
+            modifier =
+                Modifier
+                    .size(96.dp)
+                    .clip(CircleShape)
+                    .background(
+                        Brush.radialGradient(
+                            colors =
+                                listOf(
+                                    (if (isRemoved) onBgMuted else accentColor).copy(alpha = 0.24f),
+                                    Color.Transparent,
+                                ),
+                        ),
+                    ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                modifier =
+                    Modifier
+                        .size(68.dp)
+                        .clip(CircleShape)
+                        .background(onBg.copy(alpha = 0.08f))
+                        .border(1.dp, cardBorder, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
                 Icon(
                     painter = painterResource(R.drawable.zeno_brand_ublock),
-                    contentDescription = null,
+                    contentDescription = "uBlock Origin",
                     tint = Color.Unspecified,
-                    modifier = Modifier.size(30.dp),
+                    modifier = Modifier.size(38.dp),
                 )
-            },
+            }
+        }
+
+        Text(
+            text = "uBlock Origin",
+            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+            color = onBg,
         )
-        SetupRadioCard(
-            label = stringResource(R.string.zeno_setup_adblock_no),
-            selected = !blockAdsSelected,
-            cardBg = cardBg,
-            cardBorder = cardBorder,
-            accentColor = accentColor,
-            onBg = onBg,
-            onClick = onSelectNo,
-        )
-        when (installState) {
-            AdBlockInstallState.Installing ->
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = accentColor)
-                    Text(
-                        text = stringResource(R.string.zeno_setup_adblock_installing),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = onBgMuted,
-                    )
-                }
-            AdBlockInstallState.Installed ->
-                Text(
-                    text = stringResource(R.string.zeno_setup_adblock_installed),
-                    style = MaterialTheme.typography.bodySmall,
+
+        Row(
+            modifier =
+                Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(statusDotColor.copy(alpha = 0.14f))
+                    .border(1.dp, statusDotColor.copy(alpha = 0.32f), RoundedCornerShape(50))
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (isBusy) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(14.dp),
+                    strokeWidth = 2.dp,
                     color = accentColor,
-                    textAlign = TextAlign.Center,
                 )
-            AdBlockInstallState.Failed ->
+            } else {
+                Box(
+                    modifier =
+                        Modifier
+                            .size(8.dp)
+                            .clip(CircleShape)
+                            .background(statusDotColor),
+                )
+            }
+            Text(
+                text = statusText,
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
+                color = if (isRemoved) onBgMuted else onBg,
+                textAlign = TextAlign.Center,
+            )
+        }
+    }
+}
+
+@Composable
+private fun AdBlockActionButtons(
+    installState: AdBlockInstallState,
+    accentColor: Color,
+    onBgMuted: Color,
+    onContinue: () -> Unit,
+    onRemoveOrNext: () -> Unit,
+) {
+    val isBusy =
+        installState == AdBlockInstallState.Installing || installState == AdBlockInstallState.Removing
+    val isRemoved = installState == AdBlockInstallState.Removed
+    val gradientEnd = lerp(accentColor, Color(0xFF7C4DFF), 0.42f)
+    val continueBrush =
+        Brush.horizontalGradient(
+            colors = listOf(accentColor, gradientEnd),
+        )
+    val continueContentColor =
+        if (accentColor.luminance() > 0.65f && gradientEnd.luminance() > 0.65f) {
+            Color(0xFF141316)
+        } else {
+            Color.White
+        }
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Button(
+            onClick = onContinue,
+            enabled = !isBusy,
+            shape = RoundedCornerShape(14.dp),
+            contentPadding = PaddingValues(0.dp),
+            colors =
+                ButtonDefaults.buttonColors(
+                    containerColor = Color.Transparent,
+                    contentColor = continueContentColor,
+                    disabledContainerColor = Color.Transparent,
+                    disabledContentColor = continueContentColor.copy(alpha = 0.7f),
+                ),
+            elevation =
+                ButtonDefaults.buttonElevation(
+                    defaultElevation = 4.dp,
+                    pressedElevation = 2.dp,
+                ),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .height(52.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(
+                        brush = continueBrush,
+                        alpha = if (isBusy) 0.65f else 1f,
+                    ),
+        ) {
+            if (installState == AdBlockInstallState.Installing) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(20.dp),
+                    strokeWidth = 2.dp,
+                    color = continueContentColor,
+                )
+            } else {
                 Text(
-                    text = stringResource(R.string.zeno_setup_adblock_failed),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = onBgMuted,
-                    textAlign = TextAlign.Center,
+                    text = stringResource(R.string.zeno_setup_adblock_continue),
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                    color = continueContentColor,
                 )
-            AdBlockInstallState.Idle -> Unit
+            }
+        }
+
+        OutlinedButton(
+            onClick = onRemoveOrNext,
+            enabled = !isBusy,
+            shape = RoundedCornerShape(14.dp),
+            border = BorderStroke(1.dp, onBgMuted.copy(alpha = 0.34f)),
+            colors =
+                ButtonDefaults.outlinedButtonColors(
+                    containerColor = Color.Transparent,
+                    contentColor = onBgMuted,
+                    disabledContentColor = onBgMuted.copy(alpha = 0.5f),
+                ),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .height(48.dp),
+        ) {
+            if (installState == AdBlockInstallState.Removing) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(18.dp),
+                    strokeWidth = 2.dp,
+                    color = onBgMuted,
+                )
+            } else {
+                Text(
+                    text =
+                        stringResource(
+                            if (isRemoved) R.string.zeno_tour_next else R.string.zeno_setup_adblock_remove,
+                        ),
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium),
+                )
+            }
         }
     }
 }

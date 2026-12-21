@@ -55,15 +55,17 @@ internal object SettingsSearch {
             SettingsCategory.entries
                 .filter { showsSidebar || !it.needsSidebar }
                 .forEach { category ->
-                    add(
-                        SettingsSearchEntry(
-                            key = null,
-                            title = context.getString(category.title),
-                            summary = context.getString(category.summary),
-                            category = category,
-                            keywords = CATEGORY_KEYWORDS[category].orEmpty(),
-                        ),
-                    )
+                    if (category !in SettingsRegistry.mainSettingsOwnedCategories) {
+                        add(
+                            SettingsSearchEntry(
+                                key = null,
+                                title = context.getString(category.title),
+                                summary = context.getString(category.summary),
+                                category = category,
+                                keywords = CATEGORY_KEYWORDS[category].orEmpty(),
+                            ),
+                        )
+                    }
                     addAll(rows(context, category, tier, store))
                 }
         }
@@ -173,7 +175,6 @@ private val KEYWORDS: Map<String, List<String>> =
         SidebarPreferences.ADDRESS_SWIPE_NEW_TAB_KEY to listOf("address", "url", "swipe", "new tab"),
         SidebarPreferences.ADDRESS_SWIPE_TABS_KEY to listOf("address", "url", "swipe", "tabs"),
         SidebarPreferences.ADDRESS_SHORTCUTS_MANAGE_KEY to listOf("address", "shortcuts", "weather", "ai mode", "translate", "desktop", "find", "downloads", "bookmarks", "history", "qr", "share"),
-        SidebarPreferences.TOOLBAR_SHORTCUT_KEY to listOf("toolbar", "shortcut", "customize", "new tab", "share", "bookmark"),
         SidebarPreferences.POPUP_KEYBOARD_KEY to listOf("search popup", "pop-up", "keyboard", "close"),
         SidebarPreferences.POPUP_OUTSIDE_KEY to listOf("search popup", "pop-up", "outside", "close"),
         SidebarPreferences.TOOLBAR_TAB_BUTTONS_KEY to listOf("toolbar", "tabs", "buttons"),

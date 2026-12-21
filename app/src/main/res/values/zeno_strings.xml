@@ -145,6 +145,22 @@
     <string name="zeno_mode_persistent">Expanded</string>
     <string name="zeno_mode_collapsed">Collapsed</string>
     <string name="zeno_mode_autohide">Compact</string>
+    <string name="zeno_group_appearance">Appearance</string>
+    <string name="zeno_sidebar_appearance_title">Sidebar style</string>
+    <string name="zeno_sidebar_appearance_minimal">Minimal</string>
+    <string name="zeno_sidebar_appearance_minimal_summary">Transparent icon-only sidebar that blends with the page</string>
+    <string name="zeno_sidebar_appearance_floating">Floating</string>
+    <string name="zeno_sidebar_appearance_floating_summary">Icons in a subtle floating container</string>
+    <string name="zeno_sidebar_appearance_compact">Compact</string>
+    <string name="zeno_sidebar_appearance_compact_summary">Slim vertical icon rail</string>
+    <string name="zeno_sidebar_appearance_autohide">Auto-hide</string>
+    <string name="zeno_sidebar_appearance_autohide_summary">Hides away and opens when you need it</string>
+    <string name="zeno_sidebar_appearance_custom">Custom</string>
+    <string name="zeno_sidebar_appearance_custom_summary">Personalize opacity and corner radius</string>
+    <string name="zeno_sidebar_hide_title">Don\'t show sidebar</string>
+    <string name="zeno_sidebar_hide_summary">Hide the sidebar rail and handle; open tabs via edge swipe or tab button</string>
+    <string name="zeno_sidebar_custom_opacity">Background opacity (%1$d%%)</string>
+    <string name="zeno_sidebar_custom_radius">Corner radius (%1$d dp)</string>
     <!-- Settings: Swipe Zone switch. -->
     <string name="zeno_settings_swipe_zone">Edge swipe</string>
     <string name="zeno_settings_swipe_zone_summary">Swipe in from the edge to open the sidebar. The middle of that edge no longer goes back.</string>
@@ -540,13 +556,23 @@
     <string name="zeno_setup_colors_hint">Click to add a color</string>
     <string name="zeno_setup_search_title">Pick your search engine.</string>
     <string name="zeno_setup_search_body">Choose your default search engine. You can always change it later!</string>
-    <string name="zeno_setup_adblock_title">Block ads and trackers?</string>
-    <string name="zeno_setup_adblock_body">By clicking yes, it will install uBlock Origin extension also allowed in private tab, so pages load cleaner and faster. You can remove it anytime.</string>
+    <string name="zeno_setup_adblock_title">Ad-free browsing with uBlock Origin</string>
+    <string name="zeno_setup_adblock_body">uBlock Origin is installed to provide you with an ad-free browsing experience.</string>
     <string name="zeno_setup_adblock_yes">YES, block ads for me.</string>
     <string name="zeno_setup_adblock_no">NO, show me everything.</string>
-    <string name="zeno_setup_adblock_installing">Installing uBlock Origin…</string>
-    <string name="zeno_setup_adblock_installed">uBlock Origin installed and allowed in private tabs.</string>
-    <string name="zeno_setup_adblock_failed">Could not install uBlock Origin right now. You can install it anytime from Extensions.</string>
+    <string name="zeno_setup_adblock_continue">Continue</string>
+    <string name="zeno_setup_adblock_remove">Remove</string>
+    <string name="zeno_setup_adblock_enabled_badge">Active in normal &amp; private tabs</string>
+    <string name="zeno_setup_adblock_installing">Enabling uBlock Origin…</string>
+    <string name="zeno_setup_adblock_installed">uBlock Origin is active in normal and private tabs.</string>
+    <string name="zeno_setup_adblock_removing">Removing uBlock Origin…</string>
+    <string name="zeno_setup_adblock_removed">uBlock Origin removed. You can re-enable it anytime.</string>
+    <string name="zeno_setup_adblock_failed">Could not enable uBlock Origin right now. You can enable it anytime from Extensions.</string>
+    <string name="zeno_setup_adblock_remove_failed">Could not remove uBlock Origin right now. You can disable it anytime from Extensions.</string>
+
+    <!-- Dual toolbar shortcut customization -->
+    <string name="zeno_preferences_toolbar_shortcut_1">Toolbar Shortcut 1</string>
+    <string name="zeno_preferences_toolbar_shortcut_2">Toolbar Shortcut 2</string>
     <string name="zeno_setup_apps_title">Choose the apps you use most.</string>
     <string name="zeno_setup_apps_body">Select your favorite apps to keep them handy in your sidebar.</string>
     <string name="zeno_setup_apps_skip">Skip for now</string>
@@ -638,9 +664,19 @@
 
     <!-- News Integration -->
     <string name="zeno_google_news_title">News</string>
-    <string name="zeno_news_language_title">News language</string>
+    <string name="zeno_news_language_title">News languages</string>
+    <string name="zeno_news_language_setup_title">Choose your news languages</string>
+    <string name="zeno_news_language_setup_subtitle">Select one or more languages to personalize your news feed.</string>
+    <string name="zeno_news_next">Next</string>
+    <string name="zeno_news_back">Back</string>
     <string name="zeno_news_sources_title">Newspaper sources</string>
-    <string name="zeno_news_sources_marathi_summary">Default: Sakal and Lokmat</string>
+    <string name="zeno_news_sources_marathi_summary">Default: Sakal, Lokmat, Pudhari, Punyanagari, Maharashtra Times, Loksatta, Divya Marathi</string>
+    <string name="zeno_news_source_add">Add source</string>
+    <string name="zeno_news_source_add_title">Add newspaper source</string>
+    <string name="zeno_news_source_name_hint">Newspaper or source name</string>
+    <string name="zeno_news_source_domain_hint">Website domain (e.g. example.com)</string>
+    <string name="zeno_news_source_remove">Remove</string>
+    <string name="zeno_news_source_invalid_domain">Enter a valid website domain (e.g. lokmat.com)</string>
     <string name="zeno_news_all_stories">Top Stories</string>
     <string name="zeno_news_all_stories_mr">ताज्या बातम्या</string>
     <string name="zeno_news_all_stories_hi">प्रमुख समाचार</string>
@@ -731,6 +767,9 @@
     <string name="zeno_fullscreen_orientation_lock">Lock screen orientation</string>
     <string name="zeno_fullscreen_orientation_unlock">Unlock screen orientation</string>
     <string name="zeno_fullscreen_playback_speed">Playback speed</string>
+    <string name="zeno_fullscreen_enter_pip">Picture-in-Picture</string>
+    <string name="zeno_playback_speed_drm_unsupported">Playback speed isn\'t supported by this protected video player</string>
+    <string name="zeno_playback_speed_unsupported">This video player doesn\'t support changing playback speed</string>
     <string name="zeno_media_open_youtube_title">Open YouTube links in Zeno</string>
     <string name="zeno_media_block_shorts_title">Block YouTube Shorts</string>
     <string name="zeno_media_block_shorts_summary">Blocks Shorts from the home page, trending page and search results on youtube.com.</string>
@@ -761,6 +800,21 @@
     <string name="zeno_theme_amoled_black">AMOLED Black</string>
     <string name="zeno_theme_chrome_classic">Chrome Classic</string>
 
+    <!-- Settings -> Zeno -> Fonts -->
+    <string name="zeno_category_fonts">Fonts</string>
+    <string name="zeno_category_fonts_summary">Choose the typeface style used across Zeno</string>
+    <string name="zeno_fonts_picker_subtitle">Select a font style for Zeno. Editorial (Anthropic-style) is the default pairing, with sans-serif UI and serif reading text.</string>
+    <string name="zeno_font_anthropic">Warm Editorial (Default)</string>
+    <string name="zeno_font_anthropic_desc">Newsreader headings, Source Sans 3 body &amp; UI, and JetBrains Mono for code.</string>
+    <string name="zeno_font_system">System Default</string>
+    <string name="zeno_font_system_desc">Uses the device\'s default Android typography.</string>
+    <string name="zeno_font_serif">Serif</string>
+    <string name="zeno_font_serif_desc">Classic serif typography across headings and body text.</string>
+    <string name="zeno_font_small_caps">Small Caps</string>
+    <string name="zeno_font_small_caps_desc">Applies OpenType small caps (Lᴀᴢʏ_Sʜʀᴇʏᴀs style) to headings and labels.</string>
+    <string name="zeno_font_monospace">Monospace</string>
+    <string name="zeno_font_monospace_desc">Clean fixed-width typography throughout the app.</string>
+
     <!-- Address Bar Quick Shortcuts -->
     <string name="zeno_group_address_shortcuts">Address bar shortcuts</string>
     <string name="zeno_settings_address_shortcuts_manage">Manage &amp; arrange shortcuts</string>
@@ -779,13 +833,59 @@
     <string name="zeno_shortcut_qr_scanner">QR Code Scanner</string>
     <string name="zeno_shortcut_share_page">Share Page</string>
 
-    <!-- Settings -> Zeno -> Media, Incognito & Toolbar Shortcut -->
+    <!-- Settings -> Zeno -> Media & Incognito -->
     <string name="zeno_category_media_summary">Playback speed, PiP, background play, DRM and YouTube filters</string>
     <string name="zeno_category_incognito_summary">Incognito tab lock, fingerprint authentication and screenshot protection</string>
     <string name="zeno_media_playback_speed_summary">Choose the default playback speed applied to videos across tabs and fullscreen</string>
-    <string name="zeno_group_toolbar_shortcut">Customize toolbar shortcut</string>
-    <string name="zeno_settings_toolbar_shortcut_title">Toolbar shortcut button</string>
-    <string name="zeno_toolbar_shortcut_new_tab_summary">Shows the New tab button on the toolbar (default)</string>
-    <string name="zeno_toolbar_shortcut_share_summary">Replaces the New tab button with Share</string>
-    <string name="zeno_toolbar_shortcut_bookmark_summary">Replaces the New tab button with Bookmark</string>
+
+    <!-- About Zeno redesigned cards & Support the Developer -->
+    <string name="zeno_about_card_app_version_title">Application version</string>
+    <string name="zeno_about_card_app_version_line">%1$s %2$s (Build #%3$s)</string>
+    <string name="zeno_about_card_engine_line">GeckoView %1$s</string>
+    <string name="zeno_about_card_os_title">Operating system</string>
+    <string name="zeno_about_card_os_android_line">Android %1$s</string>
+    <string name="zeno_about_card_os_build_line">Build/%1$s</string>
+    <string name="zeno_about_card_legal_title">Legal information</string>
+    <string name="zeno_about_card_legal_copyright">Copyright © %1$d Zeno. All rights reserved.</string>
+    <string name="zeno_about_support_dev_title">Support the developer ❤️</string>
+    <string name="zeno_about_support_dev_subtitle">Built with love for a calmer, faster, ad-free web. If Zeno makes your browsing better, tap to scan &amp; support — every chai or coffee keeps Zeno alive &amp; growing! ❤️</string>
+    <string name="zeno_about_support_dev_action">Scan to pay with UPI →</string>
+    <string name="zeno_support_dialog_title">Support Zeno ❤️</string>
+    <string name="zeno_support_dialog_message">Zeno is an independent project crafted with care, zero ads, and respect for your privacy.\n\nIf you love using Zeno, even a small tip helps fund late-night fixes, new features, and keeps this browser free for everyone. Thank you from the bottom of my heart! ❤️</string>
+    <string name="zeno_support_dialog_upi_id" translatable="false">UPI ID: shreyas.rakshe@superyes</string>
+    <string name="zeno_support_dialog_scan_hint">Scan this QR code with any UPI app (GPay, PhonePe, Paytm, BHIM)</string>
+    <string name="zeno_support_dialog_qr_content_description">UPI QR code to support the Zeno developer</string>
+    <string name="zeno_support_dialog_open_upi">Open UPI app</string>
+    <string name="zeno_support_dialog_close">Close</string>
+    <string name="zeno_support_upi_chooser_title">Pay or share QR with a UPI app</string>
+    <string name="zeno_support_upi_unavailable">No UPI app found to open this request.</string>
+
+    <!-- Reorganized Settings Categories & Descriptions -->
+    <string name="zeno_settings_category_appearance">Appearance</string>
+    <string name="zeno_settings_category_browser_features">Browser features</string>
+    <string name="zeno_settings_category_autofill_passwords">Autofill &amp; passwords</string>
+    <string name="zeno_settings_category_about_support">About &amp; support</string>
+    <string name="zeno_settings_customize_summary">App icon, themes, dark mode, toolbar and gestures</string>
+    <string name="zeno_settings_sidebar_entry_summary">Sidebar mode, layout, tabs, look and feel</string>
+    <string name="zeno_settings_backup_summary">Export or import spaces, Essentials and settings</string>
+    <string name="zeno_settings_sync_summary">Sync spaces, pinned tabs and Essentials with desktop</string>
+    <string name="zeno_settings_support_title">Support Zeno (UPI QR)</string>
+    <string name="zeno_settings_support_summary">Support development via UPI</string>
+    <string name="zeno_settings_feedback_title">Feedback</string>
+    <string name="zeno_settings_feedback_summary">Report bugs or suggest features on GitHub</string>
+    <string name="zeno_settings_licenses_title">Open-source licenses</string>
+    <string name="zeno_settings_licenses_summary">Libraries and open-source notices</string>
+    <string name="zeno_settings_about_summary">Version, GeckoView engine and legal info</string>
+    <string name="zeno_settings_passwords_summary">Saved logins, password manager and exceptions</string>
+    <string name="zeno_settings_autofill_summary">Payment methods, addresses and form autofill</string>
+    <string name="zeno_settings_extensions_summary">Install and manage browser add-ons</string>
+    <string name="zeno_settings_downloads_summary">Download location and file manager</string>
+    <string name="zeno_settings_site_permissions_summary">Camera, location, autoplay and site controls</string>
+    <string name="zeno_settings_delete_data_summary">Clear history, cookies, cache and site data</string>
+    <string name="zeno_settings_private_browsing_summary">Private tab lock, screenshots and search</string>
+    <string name="zeno_settings_language_summary">App display language</string>
+    <string name="zeno_settings_accessibility_summary">Font size, zoom and webpage appearance</string>
+    <string name="zeno_settings_experimental_summary">Preview upcoming browser features</string>
+    <string name="zeno_settings_menu_title">More Zeno settings</string>
+    <string name="zeno_settings_menu_summary">Sidebar, tab list, address bar, sync and backup</string>
 </resources>

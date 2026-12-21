@@ -446,9 +446,31 @@ abstract class BaseBrowserFragment :
                     launchInApp = { requireComponents.settings.shouldOpenLinksInApp(customTabSessionId != null) },
                     loadUrlUseCase = requireComponents.useCases.sessionUseCases.loadUrl,
                     shouldPrompt = { requireComponents.settings.shouldPromptOpenLinksInApp() },
+                    shouldPromptForUrl = { url, packageName ->
+                        requireComponents.settings.shouldPromptForUrl(url, packageName)
+                    },
                     alwaysOpenCheckboxAction = {
                         requireComponents.settings.openLinksInExternalApp =
                             requireContext().getString(R.string.pref_key_open_links_in_apps_always)
+                    },
+                    alwaysOpenForUrlAction = { url, packageName, appName ->
+                        requireComponents.settings.saveAlwaysOpenDomainPreference(url, packageName, appName)
+                    },
+                    resolvePreferredAppIntent = { url, defaultIntent ->
+                        val ctx = context ?: return@AppLinksFeature defaultIntent
+                        val domainPref = ctx.components.settings.getDomainAppLinkPreference(url)
+                        if (domainPref != null &&
+                            domainPref.action == app.zeno.browser.settings.DomainLinkAction.ALWAYS_OPEN_IN_APP &&
+                            domainPref.packageName.isNotEmpty()
+                        ) {
+                            app.zeno.browser.settings.DomainAppLinkPreferences.buildPreferredAppIntent(
+                                context = ctx,
+                                url = url,
+                                packageName = domainPref.packageName,
+                            ) ?: defaultIntent
+                        } else {
+                            defaultIntent
+                        }
                     },
                     failedToLaunchAction = { fallbackUrl ->
                         fallbackUrl?.let {
@@ -735,11 +757,28 @@ abstract class BaseBrowserFragment :
                         notificationsDelegate = context.components.notificationsDelegate,
                     ),
                 shouldForwardToThirdParties = {
-                    PreferenceManager.getDefaultSharedPreferences(context)
-                        .getBoolean(
-                            context.getPreferenceKey(R.string.pref_key_external_download_manager),
-                            false,
-                        )
+                    context.components.settings.downloadManagerMode !=
+                        app.zeno.browser.settings.DownloadManagerMode.ZENO
+                },
+                preferredExternalDownloader = {
+                    if (context.components.settings.downloadManagerMode ==
+                        app.zeno.browser.settings.DownloadManagerMode.EXTERNAL
+                    ) {
+                        context.components.settings.externalDownloadManagerPackage.ifBlank { null }
+                    } else {
+                        null
+                    }
+                },
+                onExternalDownloaderUnavailable = { _ ->
+                    val appLabel =
+                        context.components.settings.externalDownloadManagerName.ifBlank {
+                            context.getString(R.string.preferences_download_manager_external)
+                        }
+                    android.widget.Toast.makeText(
+                        context,
+                        context.getString(R.string.preferences_download_manager_fallback_toast, appLabel),
+                        android.widget.Toast.LENGTH_LONG,
+                    ).show()
                 },
                 promptsStyling =
                     DownloadsFeature.PromptsStyling(
@@ -2290,10 +2329,8 @@ abstract class BaseBrowserFragment :
     }
 
     override fun onHomePressed(): Boolean {
-        if (pipFeature?.onHomePressed() == true) {
-            return true
-        }
-        // ZENO-HOOK: automatic PiP when leaving Zeno while the active tab's video is playing.
+        // ZENO-HOOK: automatic PiP respects Settings -> Media autoPip toggle, uses resolved aspect ratio,
+        // and enables Android 12+ seamless transitions for both fullscreen and inline videos.
         val host = activity ?: return false
         return app.zeno.browser.ZenoMediaPip.tryEnterAutoPip(
             activity = host,
@@ -2313,8 +2350,17 @@ abstract class BaseBrowserFragment :
 
     final override fun onPictureInPictureModeChanged(isInPipMode: Boolean) {
         if (isInPipMode) MediaState.pictureInPicture.record(NoExtras())
-        // ZENO-HOOK: track active PiP so background-play enforcement keeps PiP video/audio alive.
-        app.zeno.browser.ZenoMediaPip.onPictureInPictureModeChanged(isInPipMode)
+        // ZENO-HOOK: track active PiP per-activity so background-play enforcement keeps PiP video/audio alive,
+        // and hide/restore browser chrome & floating overlays during PiP transitions.
+        app.zeno.browser.ZenoMediaPip.onPictureInPictureModeChanged(isInPipMode, activity)
+        app.zeno.browser.FullscreenOrientationLockOverlay.setHiddenForPip(isInPipMode)
+        if (_binding != null && isAdded) {
+            if (isInPipMode) {
+                expandBrowserView()
+            } else if (fullScreenFeature.get()?.isFullScreen != true) {
+                collapseBrowserView()
+            }
+        }
         // ZENO-HOOK-END
         pipFeature?.onPictureInPictureModeChanged(isInPipMode)
     }
@@ -2352,12 +2398,19 @@ abstract class BaseBrowserFragment :
             )
             // ZENO-HOOK: true edge-to-edge fullscreen in landscape only (portrait stays unchanged)
             app.zeno.browser.SidebarFullScreen.onFullScreenChanged(activity, inFullScreen = true)
-            // ZENO-HOOK: right-side orientation lock/unlock button during fullscreen video playback.
+            // ZENO-HOOK: right-side orientation lock/unlock, playback speed, and PiP controls during fullscreen video.
             app.zeno.browser.FullscreenOrientationLockOverlay.onFullScreenChanged(
                 activity = activity,
                 rootContainer = binding.browserLayout,
                 touchHost = binding.gestureLayout,
                 inFullScreen = true,
+                onPipClick = {
+                    app.zeno.browser.ZenoMediaPip.enterPictureInPicture(
+                        context = activity,
+                        store = requireComponents.core.store,
+                        customTabSessionId = customTabSessionId,
+                    )
+                },
             )
             (view as? SwipeGestureLayout)?.isSwipeEnabled = false
             expandBrowserView()

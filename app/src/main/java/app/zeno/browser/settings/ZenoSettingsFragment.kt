@@ -26,9 +26,7 @@ import org.mozilla.fenix.settings.scrollToPreferenceWithHighlight
 import app.zeno.browser.SidebarGate
 import app.zeno.browser.SidebarTier
 import app.zeno.browser.ZenoTour
-import app.zeno.browser.ZenoUpdateRepository
 import app.zeno.browser.ZenoWhatsNew
-import app.zeno.browser.UpdateCheck
 import app.zeno.browser.sync.ZenSyncPreferences
 
 /** A settings row's icon, tinted to the theme's muted content colour (or [tintAttr]). */
@@ -90,6 +88,7 @@ class ZenoSettingsFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFragm
                 )
             SettingsCategory.GoogleNews -> GoogleNewsPreferences.install(requireContext(), preferenceScreen)
             SettingsCategory.Themes -> ZenoThemesPreferences.install(requireContext(), preferenceScreen)
+            SettingsCategory.Fonts -> ZenoFontsPreferences.install(requireContext(), preferenceScreen)
             else -> ZenoSettings.installCategory(this, category)
         }
         // Fenix's settings search opens the category with the row key in `preference_to_scroll_to`.
@@ -147,60 +146,28 @@ object ZenoSettings {
         onWhatsNew: () -> Unit = {},
         open: (SettingsCategory) -> Unit,
     ) {
-        val whatsNew =
-            screen.findPreference(WHATS_NEW_KEY)
-                ?: Preference(context).apply {
-                    key = WHATS_NEW_KEY
-                    title = context.getString(R.string.zeno_updates)
-                    icon = context.settingsIcon(R.drawable.zeno_ic_settings_updates_24)
-                    order = -2
-                    screen.addPreference(this)
-                }
-        // A release the session's check found is named here too, so Settings hints at it.
-        whatsNew.summary =
-            when (val check = ZenoUpdateRepository.cached()) {
-                is UpdateCheck.Available ->
-                    context.getString(R.string.zeno_updates_available_summary, check.update.version)
-                else -> context.getString(R.string.zeno_updates_summary)
-            }
-        whatsNew.setOnPreferenceClickListener {
-            onWhatsNew()
-            true
-        }
-        val replay =
-            screen.findPreference(REPLAY_KEY)
-                ?: Preference(context).apply {
-                    key = REPLAY_KEY
-                    title = context.getString(R.string.zeno_tour_replay)
-                    summary = context.getString(R.string.zeno_tour_replay_summary)
-                    icon = context.settingsIcon(R.drawable.zeno_ic_settings_tour_24)
-                    order = -1
-                    screen.addPreference(this)
-                }
-        replay.setOnPreferenceClickListener {
-            onReplay()
-            true
-        }
         val showsSidebar = SidebarGate.showsSidebar(tier)
         // Without a Sidebar on this window, say why its options are missing.
         narrowNote(context, screen, showsSidebar)
-        SettingsCategory.entries.forEachIndexed { index, category ->
-            val row =
-                screen.findPreference(CATEGORY_PREFIX + category.name)
-                    ?: Preference(context).apply {
-                        key = CATEGORY_PREFIX + category.name
-                        title = context.getString(category.title)
-                        summary = context.getString(category.summary)
-                        icon = context.settingsIcon(category.icon)
-                        order = index + 1
-                        screen.addPreference(this)
-                    }
-            row.isVisible = showsSidebar || !category.needsSidebar
-            row.setOnPreferenceClickListener {
-                open(category)
-                true
+        SettingsCategory.entries
+            .filterNot { it in SettingsRegistry.mainSettingsOwnedCategories }
+            .forEachIndexed { index, category ->
+                val row =
+                    screen.findPreference(CATEGORY_PREFIX + category.name)
+                        ?: Preference(context).apply {
+                            key = CATEGORY_PREFIX + category.name
+                            title = context.getString(category.title)
+                            summary = context.getString(category.summary)
+                            icon = context.settingsIcon(category.icon)
+                            order = index + 1
+                            screen.addPreference(this)
+                        }
+                row.isVisible = showsSidebar || !category.needsSidebar
+                row.setOnPreferenceClickListener {
+                    open(category)
+                    true
+                }
             }
-        }
     }
 
     /** One category's screen. */
