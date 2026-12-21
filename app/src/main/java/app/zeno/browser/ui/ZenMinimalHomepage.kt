@@ -85,6 +85,7 @@ import app.zeno.browser.news.GoogleNewsLoadingCard
 import app.zeno.browser.news.GoogleNewsPersonalizationDialog
 import app.zeno.browser.news.GoogleNewsRepository
 import app.zeno.browser.news.NewsProviderRegistry
+import app.zeno.browser.news.ZenoNewsScreen
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -161,14 +162,14 @@ fun ZenMinimalHomepage(
     var showNewsSetupDialog by remember { mutableStateOf(false) }
     var showNewsEditTopicsDialog by remember { mutableStateOf(false) }
 
-    val isNewsShown = googleNewsEnabled && googleNewsFeedVisible
+    var showNewsScreen by remember { mutableStateOf(false) }
+
+    val isNewsShown = showNewsScreen
 
     DisposableEffect(lifecycleOwner, settings) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 selectedWidgets = ZenoHomeWidget.fromIds(settings.zenoHomeWidgets)
-                showFavorites = settings.showHomeFavorites
-                showFrequentlyVisited = settings.showHomeFrequentlyVisited
                 googleNewsEnabled = settings.zenoGoogleNewsEnabled
                 googleNewsFeedVisible = settings.zenoGoogleNewsFeedVisible
                 availableProviders = NewsProviderRegistry.allProviders(context)
@@ -186,25 +187,14 @@ fun ZenMinimalHomepage(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    LaunchedEffect(googleNewsEnabled, googleNewsFeedVisible, activeProviderId, selectedNewsTopicIds, activeNewsFilterId, newsRefreshTrigger) {
-        if (!googleNewsEnabled || !googleNewsFeedVisible) {
-            newsFeedState = GoogleNewsFeedState.Idle
-            return@LaunchedEffect
-        }
-        newsFeedState = GoogleNewsFeedState.Loading
-        val force = newsForceRefresh
-        newsForceRefresh = false
-        val adapter = NewsProviderRegistry.adapterFor(context, activeProviderId)
-        val result = GoogleNewsRepository.fetchFeed(
-            adapter = adapter,
-            selectedTopicIds = selectedNewsTopicIds,
-            filterTopicId = if (adapter.supportsTopicPersonalization) activeNewsFilterId else null,
-            forceRefresh = force,
+    // News feed is hosted on its own dedicated screen (ZenoNewsScreen) instead of the homepage.
+    if (showNewsScreen) {
+        ZenoNewsScreen(
+            onBack = { showNewsScreen = false },
+            onOpenArticle = onOpenUrl,
+            modifier = modifier,
         )
-        newsFeedState = result.fold(
-            onSuccess = { articles -> GoogleNewsFeedState.Success(articles = articles) },
-            onFailure = { error -> GoogleNewsFeedState.Error(message = error.localizedMessage) },
-        )
+        return
     }
 
     LaunchedEffect(Unit) {
@@ -266,52 +256,38 @@ fun ZenMinimalHomepage(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Surface(
-                        shape = CircleShape,
-                        color = if (isNewsShown) colors.primaryContainer.copy(alpha = 0.72f) else colors.surfaceContainerHigh.copy(alpha = 0.6f),
-                        border = BorderStroke(1.dp, if (isNewsShown) colors.primary.copy(alpha = 0.55f) else colors.outlineVariant.copy(alpha = 0.4f)),
-                        modifier =
-                            Modifier
-                                .clip(CircleShape)
-                                .clickable {
-                                    if (isNewsShown) {
-                                        googleNewsEnabled = false
-                                        settings.zenoGoogleNewsEnabled = false
-                                        newsFeedState = GoogleNewsFeedState.Idle
-                                    } else {
-                                        googleNewsEnabled = true
-                                        googleNewsFeedVisible = true
-                                        settings.zenoGoogleNewsEnabled = true
-                                        settings.zenoGoogleNewsFeedVisible = true
-                                    }
-                                },
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    if (googleNewsEnabled) {
+                        Surface(
+                            shape = CircleShape,
+                            color = colors.surfaceContainerHigh.copy(alpha = 0.6f),
+                            border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.4f)),
+                            modifier =
+                                Modifier
+                                    .clip(CircleShape)
+                                    .clickable { showNewsScreen = true },
                         ) {
-                            Icon(
-                                painter = painterResource(R.drawable.zeno_ic_news_24),
-                                contentDescription =
-                                    stringResource(
-                                        if (isNewsShown) {
-                                            R.string.zeno_google_news_toggle_off
-                                        } else {
-                                            R.string.zeno_google_news_toggle_on
-                                        },
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Icon(
+                                    painter = painterResource(R.drawable.zeno_ic_news_24),
+                                    contentDescription = stringResource(R.string.zeno_google_news_title),
+                                    tint = colors.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Text(
+                                    text = stringResource(R.string.zeno_google_news_title),
+                                    style = MaterialTheme.typography.labelLarge.copy(
+                                        fontWeight = FontWeight.Medium,
                                     ),
-                                tint = if (isNewsShown) colors.primary else colors.onSurfaceVariant,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Text(
-                                text = stringResource(R.string.zeno_google_news_title),
-                                style = MaterialTheme.typography.labelLarge.copy(
-                                    fontWeight = if (isNewsShown) FontWeight.SemiBold else FontWeight.Medium,
-                                ),
-                                color = if (isNewsShown) colors.primary else colors.onSurfaceVariant,
-                            )
+                                    color = colors.onSurfaceVariant,
+                                )
+                            }
                         }
+                    } else {
+                        Spacer(Modifier.size(1.dp))
                     }
                     IconButton(onClick = { onPrivateModeClicked(BrowsingMode.Private) }) {
                         Icon(
@@ -578,96 +554,6 @@ fun ZenMinimalHomepage(
         }
 
                 Spacer(Modifier.height(24.dp))
-            }
-        }
-
-        if (googleNewsEnabled && googleNewsFeedVisible) {
-            item(key = "google_news_header") {
-                GoogleNewsFeedHeader(
-                    activeProvider = activeProvider,
-                    availableProviders = availableProviders,
-                    selectedInterests = selectedNewsInterests,
-                    activeFilterId = activeNewsFilterId,
-                    isRefreshing = newsFeedState is GoogleNewsFeedState.Loading,
-                    onSelectProvider = { newProviderId ->
-                        NewsProviderRegistry.setActiveProviderId(context, newProviderId)
-                        activeProviderId = newProviderId
-                        activeNewsFilterId = null
-                    },
-                    onSelectFilter = { filterId -> activeNewsFilterId = filterId },
-                    onRefresh = {
-                        newsForceRefresh = true
-                        newsRefreshTrigger++
-                    },
-                    onEditTopics = { showNewsEditTopicsDialog = true },
-                    modifier =
-                        Modifier
-                            .widthIn(max = 560.dp)
-                            .padding(bottom = 12.dp),
-                )
-            }
-
-            when (val feed = newsFeedState) {
-                GoogleNewsFeedState.Idle -> Unit
-                GoogleNewsFeedState.Loading -> {
-                    item(key = "google_news_loading") {
-                        GoogleNewsLoadingCard(
-                            modifier =
-                                Modifier
-                                    .widthIn(max = 560.dp)
-                                    .padding(bottom = 24.dp),
-                        )
-                    }
-                }
-                is GoogleNewsFeedState.Error -> {
-                    item(key = "google_news_error") {
-                        GoogleNewsErrorCard(
-                            onRetry = {
-                                newsForceRefresh = true
-                                newsRefreshTrigger++
-                            },
-                            modifier =
-                                Modifier
-                                    .widthIn(max = 560.dp)
-                                    .padding(bottom = 24.dp),
-                        )
-                    }
-                }
-                is GoogleNewsFeedState.Success -> {
-                    if (feed.isEmpty) {
-                        item(key = "google_news_empty") {
-                            GoogleNewsEmptyCard(
-                                onEditTopics = { showNewsEditTopicsDialog = true },
-                                onRetry = {
-                                    newsForceRefresh = true
-                                    newsRefreshTrigger++
-                                },
-                                modifier =
-                                    Modifier
-                                        .widthIn(max = 560.dp)
-                                        .padding(bottom = 24.dp),
-                            )
-                        }
-                    } else {
-                        itemsIndexed(
-                            items = feed.articles,
-                            key = { _, article -> "news_${article.id}" },
-                        ) { index, article ->
-                            GoogleNewsArticleCard(
-                                article = article,
-                                featured = index == 0 || index % 5 == 0,
-                                onClick = { onOpenUrl(article.link) },
-                                modifier =
-                                    Modifier
-                                        .widthIn(max = 560.dp)
-                                        .padding(bottom = 12.dp),
-                            )
-                        }
-                        item(key = "google_news_bottom_spacer") {
-                            Spacer(Modifier.height(16.dp))
-                        }
-                    }
-                }
             }
         }
     }

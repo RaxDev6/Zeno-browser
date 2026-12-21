@@ -5,6 +5,7 @@
 package app.zeno.browser
 
 import android.content.Context
+import app.zeno.browser.theme.ZenoBrowserThemes
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -36,7 +37,7 @@ object ZenoStartup {
             ZenoGoogleAuth.preload(app)
             ZenoHomeSitesStore.ensureLoaded(app)
             ZenoTour.preload(app)
-            app.zeno.browser.theme.ZenoBrowserThemes.ensureLoaded(app)
+            ZenoBrowserThemes.ensureLoaded(app)
             stores(app)
         }
     }

@@ -112,7 +112,7 @@ object SidebarPageActions {
                     runCatching {
                         navController?.navigate(
                             R.id.translationsDialogFragment,
-                            bundleOf("sessionId" to selectedTab.id),
+                            android.os.Bundle().apply { putString("sessionId", selectedTab.id) },
                         )
                     }
                 }

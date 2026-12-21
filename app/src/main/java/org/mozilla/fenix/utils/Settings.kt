@@ -3759,4 +3759,18 @@ class Settings(
             key = appContext.getPreferenceKey(R.string.pref_key_zeno_news_custom_providers),
             default = "[]",
         )
+
+    /** Selected news language code (e.g. "mr", "hi", "en", "bn", "ta", "te", "gu", "kn", "ml"). */
+    var zenoNewsLanguage by
+        stringPreference(
+            key = "pref_key_zeno_news_language",
+            default = "en",
+        )
+
+    /** JSON array of enabled regional newspaper source IDs (defaults to Sakal & Lokmat for Marathi). */
+    var zenoNewsRegionalSourcesJson by
+        stringPreference(
+            key = "pref_key_zeno_news_regional_sources",
+            default = "",
+        )
 }

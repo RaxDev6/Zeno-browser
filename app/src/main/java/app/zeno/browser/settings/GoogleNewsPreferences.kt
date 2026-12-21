@@ -23,7 +23,9 @@ import app.zeno.browser.news.CustomNewsProvider
 import app.zeno.browser.news.GoogleNewsInterest
 import app.zeno.browser.news.GoogleNewsRepository
 import app.zeno.browser.news.GoogleNewsTopic
+import app.zeno.browser.news.NewsLanguage
 import app.zeno.browser.news.NewsProviderRegistry
+import app.zeno.browser.news.RegionalNewsSource
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import org.mozilla.fenix.R
 import org.mozilla.fenix.ext.components
@@ -45,9 +47,66 @@ object GoogleNewsPreferences {
         val settings = context.components.settings
         val enableKey = context.getPreferenceKey(R.string.pref_key_zeno_google_news_enabled)
         val visibleKey = context.getPreferenceKey(R.string.pref_key_zeno_google_news_feed_visible)
+        val languageKey = "pref_key_zeno_news_language_picker"
+        val regionalSourcesKey = "pref_key_zeno_news_regional_sources_picker"
         val interestsKey = context.getPreferenceKey(R.string.pref_key_zeno_google_news_edit_interests)
         val resetKey = context.getPreferenceKey(R.string.pref_key_zeno_google_news_reset)
         val addProviderKey = context.getPreferenceKey(R.string.pref_key_zeno_news_add_provider)
+
+        val languagePref =
+            screen.findPreference<Preference>(languageKey)
+                ?: Preference(context).apply {
+                    key = languageKey
+                    title = context.getString(R.string.zeno_news_language_title)
+                    isIconSpaceReserved = false
+                    order = 2
+                    screen.addPreference(this)
+                }
+
+        val regionalSourcesPref =
+            screen.findPreference<Preference>(regionalSourcesKey)
+                ?: Preference(context).apply {
+                    key = regionalSourcesKey
+                    title = context.getString(R.string.zeno_news_sources_title)
+                    isIconSpaceReserved = false
+                    order = 3
+                    screen.addPreference(this)
+                }
+
+        fun refreshLanguageAndSourcesSummary() {
+            val lang = GoogleNewsRepository.getSelectedLanguage(context)
+            languagePref.summary = "${lang.nativeName} (${lang.displayName})"
+            val available = RegionalNewsSource.sourcesFor(lang)
+            regionalSourcesPref.isVisible = available.isNotEmpty()
+            if (available.isNotEmpty()) {
+                val enabledIds = GoogleNewsRepository.getEnabledRegionalSourceIds(context, lang)
+                val names =
+                    available
+                        .filter { src -> enabledIds.any { it.equals(src.id, ignoreCase = true) } }
+                        .map { "${it.nativeName} (${it.name})" }
+                regionalSourcesPref.summary =
+                    if (names.isEmpty()) {
+                        context.getString(R.string.zeno_news_sources_marathi_summary)
+                    } else {
+                        names.joinToString(", ")
+                    }
+            }
+        }
+        refreshLanguageAndSourcesSummary()
+
+        languagePref.setOnPreferenceClickListener {
+            showLanguageDialog(context) {
+                refreshLanguageAndSourcesSummary()
+            }
+            true
+        }
+
+        regionalSourcesPref.setOnPreferenceClickListener {
+            showRegionalSourcesDialog(context) {
+                refreshLanguageAndSourcesSummary()
+            }
+            true
+        }
 
         val visiblePref =
             screen.findPreference<SwitchPreferenceCompat>(visibleKey)
@@ -60,6 +119,7 @@ object GoogleNewsPreferences {
                     screen.addPreference(this)
                 }
         visiblePref.isChecked = settings.zenoGoogleNewsFeedVisible
+        visiblePref.isVisible = false
         visiblePref.isEnabled = settings.zenoGoogleNewsEnabled
         visiblePref.setOnPreferenceChangeListener { _, newValue ->
             settings.zenoGoogleNewsFeedVisible = newValue as Boolean
@@ -240,6 +300,71 @@ object GoogleNewsPreferences {
         }
 
         rebuildProviders()
+    }
+
+    private fun showLanguageDialog(
+        context: Context,
+        onUpdated: () -> Unit,
+    ) {
+        val languages = NewsLanguage.entries
+        val current = GoogleNewsRepository.getSelectedLanguage(context)
+        val labels = languages.map { "${it.nativeName}  ·  ${it.displayName}" }.toTypedArray()
+        val checkedIndex = languages.indexOf(current).coerceAtLeast(0)
+        MaterialAlertDialogBuilder(context)
+            .setTitle(R.string.zeno_news_language_title)
+            .setSingleChoiceItems(labels, checkedIndex) { dialog, which ->
+                val chosen = languages[which]
+                GoogleNewsRepository.saveSelectedLanguage(context, chosen)
+                if (chosen == NewsLanguage.MARATHI &&
+                    context.components.settings.zenoNewsRegionalSourcesJson.isBlank()
+                ) {
+                    GoogleNewsRepository.saveEnabledRegionalSourceIds(
+                        context,
+                        RegionalNewsSource.defaultSourceIdsFor(chosen),
+                    )
+                }
+                NewsProviderRegistry.setActiveProviderId(context, BuiltInNewsProvider.NEWS.id)
+                dialog.dismiss()
+                onUpdated()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun showRegionalSourcesDialog(
+        context: Context,
+        onUpdated: () -> Unit,
+    ) {
+        val language = GoogleNewsRepository.getSelectedLanguage(context)
+        val available = RegionalNewsSource.sourcesFor(language)
+        if (available.isEmpty()) return
+        val enabledIds = GoogleNewsRepository.getEnabledRegionalSourceIds(context, language).toMutableSet()
+        val labels = available.map { "${it.nativeName} (${it.name})" }.toTypedArray()
+        val checked = BooleanArray(available.size) { idx ->
+            enabledIds.any { it.equals(available[idx].id, ignoreCase = true) }
+        }
+        MaterialAlertDialogBuilder(context)
+            .setTitle(R.string.zeno_news_sources_title)
+            .setMultiChoiceItems(labels, checked) { _, which, isChecked ->
+                val id = available[which].id
+                if (isChecked) {
+                    enabledIds.add(id)
+                } else {
+                    enabledIds.removeAll { it.equals(id, ignoreCase = true) }
+                }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.zeno_space_save) { _, _ ->
+                val finalIds =
+                    if (enabledIds.isEmpty()) {
+                        RegionalNewsSource.defaultSourceIdsFor(language)
+                    } else {
+                        enabledIds.toList()
+                    }
+                GoogleNewsRepository.saveEnabledRegionalSourceIds(context, finalIds)
+                onUpdated()
+            }
+            .show()
     }
 
     private fun showCustomProviderActionsDialog(

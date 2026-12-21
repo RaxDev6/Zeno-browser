@@ -1,16 +1,17 @@
 (() => {
-  if (globalThis.__zenoMediaControlsLoaded) return;
-  globalThis.__zenoMediaControlsLoaded = true;
-
   let targetSpeed = 1.0;
   let applying = false;
   const hookedVideos = new WeakSet();
   const rateRetryCounts = new WeakMap();
   const MAX_RATE_RETRIES = 6;
+  const protoRateDescriptor =
+    typeof HTMLMediaElement !== "undefined"
+      ? Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, "playbackRate")
+      : null;
 
   function applyToVideo(video) {
-    if (!video || typeof video.playbackRate !== "number") return;
-    if (applying) return;
+    if (!video || typeof video.playbackRate !== "number") return false;
+    if (applying) return false;
     try {
       if ("preservesPitch" in video) {
         video.preservesPitch = true;
@@ -23,12 +24,21 @@
         const savedTime = video.currentTime;
         video.defaultPlaybackRate = targetSpeed;
         video.playbackRate = targetSpeed;
+        if (
+          Math.abs(video.playbackRate - targetSpeed) > 0.001 &&
+          protoRateDescriptor &&
+          typeof protoRateDescriptor.set === "function"
+        ) {
+          protoRateDescriptor.set.call(video, targetSpeed);
+        }
         if (Math.abs(video.currentTime - savedTime) > 1.5 && video.seekable && video.seekable.length > 0) {
           video.currentTime = savedTime;
         }
       }
+      return true;
     } catch (_err) {
-      // Some site players or restricted media pipelines may reject programmatic rate changes.
+      // Some site players or DRM pipelines may reject programmatic rate changes.
+      return false;
     } finally {
       applying = false;
     }
@@ -80,10 +90,12 @@
   function applyAll() {
     const videos = [];
     collectVideos(document, videos);
+    let appliedCount = 0;
     for (const v of videos) {
       hookVideo(v);
-      applyToVideo(v);
+      if (applyToVideo(v)) appliedCount++;
     }
+    return appliedCount;
   }
 
   let scheduled = false;
@@ -102,41 +114,29 @@
     }
   });
 
-  let observing = false;
   function startObserver() {
-    if (observing || !document.documentElement) return;
-    observer.observe(document.documentElement, { childList: true, subtree: true });
-    observing = true;
-  }
-
-  function stopObserver() {
-    if (!observing) return;
-    observer.disconnect();
-    observing = false;
+    if (document.documentElement) {
+      observer.observe(document.documentElement, { childList: true, subtree: true });
+    }
   }
 
   function setSpeed(nextSpeed) {
-    if (typeof nextSpeed !== "number" || !Number.isFinite(nextSpeed) || nextSpeed <= 0) return;
+    if (typeof nextSpeed !== "number" || !Number.isFinite(nextSpeed) || nextSpeed <= 0) return 0;
     targetSpeed = Math.min(2.0, Math.max(0.25, nextSpeed));
     const videos = [];
     collectVideos(document, videos);
     for (const v of videos) {
       rateRetryCounts.delete(v);
     }
-    if (Math.abs(targetSpeed - 1.0) > 0.001) {
-      applyAll();
-      startObserver();
-    } else {
-      stopObserver();
-      for (const v of videos) {
-        applyToVideo(v);
-      }
-    }
+    return applyAll();
   }
 
-  browser.runtime.onMessage.addListener((msg) => {
+  window.__zenoMediaControlsSetSpeed = setSpeed;
+
+  browser.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     if (msg && msg.type === "setPlaybackSpeed") {
-      setSpeed(msg.speed);
+      const applied = setSpeed(msg.speed);
+      sendResponse({ ok: true, applied });
     }
   });
 
@@ -146,16 +146,13 @@
     }
   }).catch(() => {});
 
-  function initForCurrentSpeed() {
-    if (Math.abs(targetSpeed - 1.0) > 0.001) {
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", () => {
       applyAll();
       startObserver();
-    }
-  }
-
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", initForCurrentSpeed, { once: true });
+    }, { once: true });
   } else {
-    initForCurrentSpeed();
+    applyAll();
+    startObserver();
   }
 })();

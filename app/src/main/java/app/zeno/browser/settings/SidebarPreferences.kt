@@ -228,7 +228,13 @@ object SidebarPreferences {
                 switchFor(context, feel, HAPTICS_KEY, store.haptics, R.string.zeno_settings_haptics, R.string.zeno_settings_haptics_summary)
             }
             // Their own screens: ZenSyncPreferences and BackupPreferences.
-            SettingsCategory.ZenSync, SettingsCategory.Backup, SettingsCategory.GoogleNews -> Unit
+            SettingsCategory.ZenSync,
+            SettingsCategory.Backup,
+            SettingsCategory.GoogleNews,
+            SettingsCategory.Themes,
+            SettingsCategory.Media,
+            SettingsCategory.IncognitoSecurity,
+            -> Unit
         }
     }
 

@@ -62,8 +62,51 @@ object GoogleNewsRepository {
     fun getSelectedTopicIds(context: Context): List<String> =
         parseTopics(context.components.settings.zenoGoogleNewsTopicsJson)
 
-    fun getSelectedInterests(context: Context): List<GoogleNewsInterest> =
-        getSelectedTopicIds(context).map { GoogleNewsInterest.fromToken(it) }
+    fun getSelectedInterests(context: Context): List<GoogleNewsInterest> {
+        val language = getSelectedLanguage(context)
+        return getSelectedTopicIds(context).map { GoogleNewsInterest.fromToken(it, language) }
+    }
+
+    fun getSelectedLanguage(context: Context): NewsLanguage =
+        NewsLanguage.fromCode(context.components.settings.zenoNewsLanguage)
+
+    fun saveSelectedLanguage(
+        context: Context,
+        language: NewsLanguage,
+    ) {
+        context.components.settings.zenoNewsLanguage = language.code
+        invalidateCache()
+    }
+
+    /**
+     * Returns enabled regional newspaper source IDs for [language].
+     * For Marathi, defaults to Sakal and Lokmat when not yet customized by the user.
+     */
+    fun getEnabledRegionalSourceIds(
+        context: Context,
+        language: NewsLanguage = getSelectedLanguage(context),
+    ): List<String> {
+        val available = RegionalNewsSource.sourcesFor(language)
+        if (available.isEmpty()) return emptyList()
+        val raw = context.components.settings.zenoNewsRegionalSourcesJson
+        if (raw.isBlank()) {
+            return RegionalNewsSource.defaultSourceIdsFor(language)
+        }
+        val parsed = parseTopics(raw)
+        val valid = parsed.filter { id -> available.any { it.id.equals(id, ignoreCase = true) } }
+        return valid.ifEmpty { RegionalNewsSource.defaultSourceIdsFor(language) }
+    }
+
+    fun saveEnabledRegionalSourceIds(
+        context: Context,
+        sourceIds: List<String>,
+    ) {
+        val clean = sourceIds.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        val array = JSONArray()
+        clean.forEach { array.put(it) }
+        context.components.settings.zenoNewsRegionalSourcesJson = array.toString()
+        invalidateCache()
+    }
 
     fun saveSelectedTopicIds(
         context: Context,
@@ -99,28 +142,85 @@ object GoogleNewsRepository {
         }.getOrDefault(emptyList())
 
     /**
-     * Fetches News articles for the given [adapter] and [selectedTopicIds] (or Top Stories if empty).
-     * When [filterTopicId] is non-null, fetches only that specific topic.
+     * Fetches News articles for the given [adapter], [language], and [selectedTopicIds] (or Top Stories if empty).
+     * When [language] has regional newspaper sources (e.g. Marathi defaults to Sakal and Lokmat),
+     * fetches real articles directly from those sources when using the default News adapter.
      */
     suspend fun fetchFeed(
         adapter: NewsProviderAdapter,
         selectedTopicIds: List<String>,
         filterTopicId: String? = null,
         forceRefresh: Boolean = false,
+        language: NewsLanguage = NewsLanguage.ENGLISH,
+        enabledRegionalSourceIds: List<String> = RegionalNewsSource.defaultSourceIdsFor(language),
     ): Result<List<GoogleNewsArticle>> =
         withContext(Dispatchers.IO) {
-            val cacheKey = "${adapter.providerId}|${selectedTopicIds.joinToString(",")}|${filterTopicId.orEmpty()}"
+            val sourcesKey = enabledRegionalSourceIds.joinToString(",")
+            val cacheKey = "${adapter.providerId}|${language.code}|$sourcesKey|${selectedTopicIds.joinToString(",")}|${filterTopicId.orEmpty()}"
             val now = System.currentTimeMillis()
             val existing = cachedFeed
             if (!forceRefresh && existing != null && existing.cacheKey == cacheKey && (now - existing.timestampMillis) < CACHE_TTL_MS) {
                 return@withContext Result.success(existing.articles)
             }
 
+            val regionalSources = RegionalNewsSource.sourcesFor(language)
+            val activeRegionalSources =
+                if (adapter.providerId == BuiltInNewsProvider.NEWS.id && regionalSources.isNotEmpty()) {
+                    val chosen =
+                        regionalSources.filter { src ->
+                            enabledRegionalSourceIds.any { it.equals(src.id, ignoreCase = true) }
+                        }
+                    chosen.ifEmpty { regionalSources.filter { it.isDefault } }
+                } else {
+                    emptyList()
+                }
+
             val targets: List<Pair<String, String>> =
-                adapter.feedTargetsFor(
-                    selectedTopicIds = selectedTopicIds,
-                    filterTopicId = filterTopicId,
-                ).take(MAX_PARALLEL_TOPICS)
+                when {
+                    activeRegionalSources.isNotEmpty() -> {
+                        val topic = filterTopicId?.let { GoogleNewsTopic.fromIdOrLabel(it) }
+                        val query =
+                            when {
+                                topic != null -> topic.queryFor(language)
+                                filterTopicId != null -> filterTopicId
+                                else -> null
+                            }
+                        val labelPrefix = topic?.labelFor(language) ?: filterTopicId
+                        activeRegionalSources.map { src ->
+                            val label = if (labelPrefix != null) "${src.name} · $labelPrefix" else src.name
+                            label to src.feedUrlFor(language, query)
+                        }
+                    }
+                    adapter.providerId == BuiltInNewsProvider.NEWS.id -> {
+                        when {
+                            filterTopicId != null -> {
+                                val interest = GoogleNewsInterest.fromToken(filterTopicId, language)
+                                listOf(interest.label to interest.feedUrlFor(language))
+                            }
+                            selectedTopicIds.isNotEmpty() -> {
+                                selectedTopicIds.map { token ->
+                                    val interest = GoogleNewsInterest.fromToken(token, language)
+                                    interest.label to interest.feedUrlFor(language)
+                                }
+                            }
+                            else -> {
+                                val topLabel =
+                                    when (language) {
+                                        NewsLanguage.MARATHI -> "ताज्या बातम्या"
+                                        NewsLanguage.HINDI -> "प्रमुख समाचार"
+                                        else -> "Top Stories"
+                                    }
+                                listOf(topLabel to language.topStoriesUrl)
+                            }
+                        }
+                    }
+                    else -> {
+                        adapter.feedTargetsFor(
+                            selectedTopicIds = selectedTopicIds,
+                            filterTopicId = filterTopicId,
+                        )
+                    }
+                }.take(MAX_PARALLEL_TOPICS)
 
             val results =
                 coroutineScope {
@@ -289,7 +389,7 @@ object GoogleNewsRepository {
                         requestMethod = "GET"
                         instanceFollowRedirects = false
                         setRequestProperty("Accept", accept)
-                        setRequestProperty("Accept-Language", "en-US,en;q=0.9")
+                        setRequestProperty("Accept-Language", "mr,hi,en-IN;q=0.9,en;q=0.8")
                         setRequestProperty("User-Agent", USER_AGENT)
                     }
                 }.getOrNull() ?: return null

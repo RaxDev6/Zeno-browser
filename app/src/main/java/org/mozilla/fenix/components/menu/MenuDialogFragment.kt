@@ -640,6 +640,9 @@ class MenuDialogFragment : BottomSheetDialogFragment() {
                                 },
                                 // ZENO-HOOK: Zeno's menu entries close the menu.
                                 onZenoEntryChosen = { dismiss() },
+                                onZenoMediaSettingsClick = {
+                                    findNavController().navigate(R.id.zenoMediaSettingsFragment)
+                                },
                                 onShareButtonClick = {
                                     selectedTab?.let {
                                         menuStore.dispatch(MenuAction.Navigate.Share)

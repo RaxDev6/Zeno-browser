@@ -179,6 +179,7 @@ fun MainMenu(
     extensionSubmenu: @Composable () -> Unit,
     // ZENO-HOOK: closes the menu after one of Zeno's entries is chosen.
     onZenoEntryChosen: () -> Unit = {},
+    onZenoMediaSettingsClick: () -> Unit = {},
 ) {
     MenuFrame(
         contentModifier =
@@ -320,6 +321,9 @@ fun MainMenu(
 
         // ZENO-HOOK: Zeno's Optional Controls in the menu.
         app.zeno.browser.ui.ZenoMenuGroup(onChosen = onZenoEntryChosen)
+
+        // ZENO-HOOK: Dedicated Media settings card opening ZenoMediaSettingsFragment directly.
+        app.zeno.browser.ui.ZenoMediaSettingsCard(onClick = onZenoMediaSettingsClick)
 
         MenuGroup {
             MozillaAccountMenuItem(

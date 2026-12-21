@@ -638,6 +638,13 @@
 
     <!-- News Integration -->
     <string name="zeno_google_news_title">News</string>
+    <string name="zeno_news_language_title">News language</string>
+    <string name="zeno_news_sources_title">Newspaper sources</string>
+    <string name="zeno_news_sources_marathi_summary">Default: Sakal and Lokmat</string>
+    <string name="zeno_news_all_stories">Top Stories</string>
+    <string name="zeno_news_all_stories_mr">ताज्या बातम्या</string>
+    <string name="zeno_news_all_stories_hi">प्रमुख समाचार</string>
+    <string name="zeno_news_back_to_home">Back to homepage</string>
     <string name="zeno_google_news_toggle_on">Enable News</string>
     <string name="zeno_google_news_toggle_off">Disable News</string>
     <string name="zeno_google_news_for_you">For You</string>
