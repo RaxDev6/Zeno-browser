@@ -5,6 +5,7 @@
 package app.zeno.browser.settings
 
 import androidx.annotation.DrawableRes
+import mozilla.components.ui.icons.R as iconsR
 import org.mozilla.fenix.R
 
 /**
@@ -34,11 +35,18 @@ enum class SettingsCategory(
         R.string.zeno_category_address,
         R.string.zeno_category_address_summary,
         R.drawable.zeno_ic_settings_address_24,
+        needsSidebar = false,
     ),
     LookAndFeel(
         R.string.zeno_settings_look,
         R.string.zeno_category_look_summary,
         R.drawable.zeno_ic_settings_look_24,
+    ),
+    Themes(
+        R.string.zeno_category_themes,
+        R.string.zeno_category_themes_summary,
+        R.drawable.zeno_ic_settings_look_24,
+        needsSidebar = false,
     ),
     ZenSync(
         R.string.zeno_zen_sync,
@@ -56,6 +64,18 @@ enum class SettingsCategory(
         R.string.zeno_google_news_title,
         R.string.zeno_google_news_settings_summary,
         R.drawable.zeno_ic_settings_google_news_24,
+        needsSidebar = false,
+    ),
+    Media(
+        R.string.zeno_media_settings_title,
+        R.string.zeno_category_media_summary,
+        iconsR.drawable.mozac_ic_play_fill_24,
+        needsSidebar = false,
+    ),
+    IncognitoSecurity(
+        R.string.zeno_settings_incognito_title,
+        R.string.zeno_category_incognito_summary,
+        iconsR.drawable.mozac_ic_private_mode_fill_24,
         needsSidebar = false,
     ),
 }

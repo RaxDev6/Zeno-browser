@@ -7,13 +7,22 @@ package app.zeno.browser.settings
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.view.Gravity
+import android.widget.Button
+import android.widget.CheckBox
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
 import androidx.preference.Preference
 import androidx.preference.PreferenceCategory
 import androidx.preference.PreferenceFragmentCompat
 import androidx.preference.PreferenceGroup
 import androidx.preference.SwitchPreferenceCompat
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import org.mozilla.fenix.R
 import app.zeno.browser.AddressBarLayout
+import app.zeno.browser.AddressBarShortcut
+import org.mozilla.fenix.settings.ShortcutType
 import app.zeno.browser.AnimationLevel
 import app.zeno.browser.CloseButtons
 import app.zeno.browser.ControlPlace
@@ -74,6 +83,9 @@ object SidebarPreferences {
     const val CLOSE_BUTTONS_KEY = "zeno_close_buttons"
     const val ADDRESS_SWIPE_NEW_TAB_KEY = "zeno_address_swipe_new_tab"
     const val ADDRESS_SWIPE_TABS_KEY = "zeno_address_swipe_tabs"
+    const val ADDRESS_SHORTCUTS_MANAGE_KEY = "zeno_address_shortcuts_manage"
+    const val ADDRESS_SHORTCUT_KEY_PREFIX = "zeno_address_shortcut."
+    const val TOOLBAR_SHORTCUT_KEY = "zeno_toolbar_shortcut_customize"
     const val TOOLBAR_TAB_BUTTONS_KEY = "zeno_toolbar_tab_buttons"
     const val SLEEP_TIMER_KEY = "zeno_sleep_timer"
     const val SPACE_THEMES_KEY = "zeno_space_themes"
@@ -172,10 +184,12 @@ object SidebarPreferences {
                 val layout = group("zeno_group_layout", R.string.zeno_settings_layout)
                 val tabButtons = bindToolbarTabButtons(context, layout, store)
                 bindLayout(context, layout, store) { tabButtons.isVisible = it == AddressBarLayout.Top }
+                bindToolbarShortcutCustomize(context, group("zeno_group_toolbar_shortcut", R.string.zeno_group_toolbar_shortcut))
                 val gestures = group("zeno_group_gestures", R.string.zeno_group_gestures)
                 switchFor(context, gestures, ADDRESS_SWIPE_NEW_TAB_KEY, store.addressSwipeNewTab, R.string.zeno_settings_address_swipe_new_tab, null)
                 switchFor(context, gestures, ADDRESS_SWIPE_TABS_KEY, store.addressSwipeTabs, R.string.zeno_settings_address_swipe_tabs, null)
                 bindPopupSwitches(context, group("zeno_group_popup", R.string.zeno_settings_popup), store)
+                bindAddressBarShortcuts(context, group("zeno_group_address_shortcuts", R.string.zeno_group_address_shortcuts), store)
             }
             SettingsCategory.LookAndFeel -> {
                 val accent = group("zeno_group_accent", R.string.zeno_group_accent, R.string.zeno_group_accent_about)
@@ -311,6 +325,205 @@ object SidebarPreferences {
     ): Pair<SwitchPreferenceCompat, SwitchPreferenceCompat> =
         switchFor(context, group, POPUP_KEYBOARD_KEY, store.popupCloseOnKeyboardHide, R.string.zeno_settings_popup_keyboard, R.string.zeno_settings_popup_keyboard_summary) to
             switchFor(context, group, POPUP_OUTSIDE_KEY, store.popupCloseOnTapOutside, R.string.zeno_settings_popup_outside, null)
+
+    /**
+     * Fenix's toolbar primary shortcut customization (New tab, Share, Bookmark).
+     * Reuses Fenix's existing `toolbarSimpleShortcutKey` setting (default remains New tab).
+     */
+    internal fun bindToolbarShortcutCustomize(
+        context: Context,
+        group: PreferenceGroup,
+    ) {
+        val fenix = fenixSettings(context) ?: return
+        val current = ShortcutType.fromValue(fenix.toolbarSimpleShortcutKey) ?: ShortcutType.NEW_TAB
+        val options =
+            listOf(
+                Option(ShortcutType.NEW_TAB, R.string.toolbar_customize_shortcut_new_tab),
+                Option(ShortcutType.SHARE, R.string.toolbar_customize_shortcut_share),
+                Option(ShortcutType.BOOKMARK, R.string.zeno_shortcut_bookmarks),
+            )
+        findOrAdd(group, TOOLBAR_SHORTCUT_KEY, current) {
+            SegmentedPreference(
+                context = context,
+                options = options,
+                initial = current,
+                onChoose = { chosen ->
+                    fenix.toolbarSimpleShortcutKey = chosen.value
+                },
+                summaryFor = { chosen ->
+                    when (chosen) {
+                        ShortcutType.NEW_TAB -> R.string.zeno_toolbar_shortcut_new_tab_summary
+                        ShortcutType.SHARE -> R.string.zeno_toolbar_shortcut_share_summary
+                        ShortcutType.BOOKMARK -> R.string.zeno_toolbar_shortcut_bookmark_summary
+                        else -> null
+                    }
+                },
+            ).apply {
+                title = context.getString(R.string.zeno_settings_toolbar_shortcut_title)
+            }
+        }
+    }
+
+    /** Customizable quick shortcuts for the Address Bar: arrange dialog + individual toggles. */
+    internal fun bindAddressBarShortcuts(
+        context: Context,
+        group: PreferenceGroup,
+        store: SidebarModeStore,
+    ) {
+        val managePref =
+            group.findPreference<Preference>(ADDRESS_SHORTCUTS_MANAGE_KEY)
+                ?: Preference(context).apply {
+                    key = ADDRESS_SHORTCUTS_MANAGE_KEY
+                    title = context.getString(R.string.zeno_settings_address_shortcuts_manage)
+                    isPersistent = false
+                    isIconSpaceReserved = false
+                    order = 0
+                    group.addPreference(this)
+                }
+
+        fun currentEnabled(): List<AddressBarShortcut> =
+            AddressBarShortcut.fromIds(store.addressBarShortcuts.value)
+
+        fun refreshUi() {
+            val enabled = currentEnabled()
+            managePref.summary =
+                if (enabled.isEmpty()) {
+                    context.getString(R.string.zeno_settings_address_shortcuts_none)
+                } else {
+                    enabled.joinToString(" · ") { context.getString(it.titleRes) }
+                }
+            AddressBarShortcut.entries.forEach { shortcut ->
+                group.findPreference<SwitchPreferenceCompat>("$ADDRESS_SHORTCUT_KEY_PREFIX${shortcut.id}")?.isChecked =
+                    shortcut in enabled
+            }
+        }
+
+        AddressBarShortcut.entries.forEachIndexed { index, shortcut ->
+            val key = "$ADDRESS_SHORTCUT_KEY_PREFIX${shortcut.id}"
+            val enabled = currentEnabled()
+            switch(
+                context = context,
+                group = group,
+                key = key,
+                title = shortcut.titleRes,
+                summary = null,
+                summaryOff = null,
+                value = shortcut in enabled,
+                onChange = { checked ->
+                    val updated = currentEnabled().toMutableList()
+                    if (checked) {
+                        if (shortcut !in updated) updated.add(shortcut)
+                    } else {
+                        updated.removeAll { it == shortcut }
+                    }
+                    store.addressBarShortcuts.set(AddressBarShortcut.toIds(updated))
+                    refreshUi()
+                },
+            ).apply {
+                order = index + 1
+            }
+        }
+
+        managePref.setOnPreferenceClickListener {
+            showManageAddressShortcutsDialog(context, store) {
+                refreshUi()
+            }
+            true
+        }
+        refreshUi()
+    }
+
+    private fun showManageAddressShortcutsDialog(
+        context: Context,
+        store: SidebarModeStore,
+        onSaved: () -> Unit,
+    ) {
+        val currentEnabled = AddressBarShortcut.fromIds(store.addressBarShortcuts.value)
+        val ordered = AddressBarShortcut.orderedWithDisabled(currentEnabled).toMutableList()
+        val enabledSet = currentEnabled.toMutableSet()
+
+        val density = context.resources.displayMetrics.density
+        val pad = (16 * density).toInt()
+        val listContainer = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad, (8 * density).toInt(), pad, (8 * density).toInt())
+        }
+
+        fun rebuildRows() {
+            listContainer.removeAllViews()
+            ordered.forEachIndexed { index, shortcut ->
+                val row = LinearLayout(context).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(0, (4 * density).toInt(), 0, (4 * density).toInt())
+                }
+                val checkBox = CheckBox(context).apply {
+                    text = context.getString(shortcut.titleRes)
+                    isChecked = shortcut in enabledSet
+                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                    setOnCheckedChangeListener { _, checked ->
+                        if (checked) enabledSet.add(shortcut) else enabledSet.remove(shortcut)
+                    }
+                }
+                val upBtn = Button(context, null, android.R.attr.borderlessButtonStyle).apply {
+                    text = "▲"
+                    isEnabled = index > 0
+                    minWidth = (40 * density).toInt()
+                    layoutParams = LinearLayout.LayoutParams((42 * density).toInt(), LinearLayout.LayoutParams.WRAP_CONTENT)
+                    setOnClickListener {
+                        val item = ordered.removeAt(index)
+                        ordered.add(index - 1, item)
+                        rebuildRows()
+                    }
+                }
+                val downBtn = Button(context, null, android.R.attr.borderlessButtonStyle).apply {
+                    text = "▼"
+                    isEnabled = index < ordered.lastIndex
+                    minWidth = (40 * density).toInt()
+                    layoutParams = LinearLayout.LayoutParams((42 * density).toInt(), LinearLayout.LayoutParams.WRAP_CONTENT)
+                    setOnClickListener {
+                        val item = ordered.removeAt(index)
+                        ordered.add(index + 1, item)
+                        rebuildRows()
+                    }
+                }
+                row.addView(checkBox)
+                row.addView(upBtn)
+                row.addView(downBtn)
+                listContainer.addView(row)
+            }
+        }
+        rebuildRows()
+
+        val wrapper = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(
+                TextView(context).apply {
+                    text = context.getString(R.string.zeno_settings_address_shortcuts_hint)
+                    setPadding(pad, (12 * density).toInt(), pad, 0)
+                },
+            )
+            addView(
+                ScrollView(context).apply { addView(listContainer) },
+                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (360 * density).toInt()),
+            )
+        }
+
+        MaterialAlertDialogBuilder(context)
+            .setTitle(R.string.zeno_settings_address_shortcuts_manage)
+            .setView(wrapper)
+            .setNeutralButton(R.string.zeno_settings_address_shortcuts_reset) { _, _ ->
+                store.addressBarShortcuts.set(AddressBarShortcut.DEFAULT_SHORTCUT_IDS)
+                onSaved()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.zeno_space_save) { _, _ ->
+                val result = ordered.filter { it in enabledSet }
+                store.addressBarShortcuts.set(AddressBarShortcut.toIds(result))
+                onSaved()
+            }
+            .show()
+    }
 
     /** The Sidebar modes available at [tier], as pictures; the stored choice is shown, as with the Toggle. */
     internal fun bindMode(

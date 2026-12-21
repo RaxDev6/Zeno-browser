@@ -19,17 +19,20 @@ data class SpaceAccent(
 )
 
 object SpaceAccents {
-    /** The palette, in picker order. The first is the Zen accent and the default. */
+    /**
+     * The palette, in picker order. The first is the Zen accent and the default.
+     * Dark Mode intentionally retains the exact same accent colour as Light Mode.
+     */
     val all =
         listOf(
-            SpaceAccent("ember", light = Color(0xFFA9502D), dark = Color(0xFFF0A987)),
-            SpaceAccent("rose", light = Color(0xFFA8325A), dark = Color(0xFFFF9EBB)),
-            SpaceAccent("violet", light = Color(0xFF6A4FB8), dark = Color(0xFFC9B8FF)),
-            SpaceAccent("blue", light = Color(0xFF2E5DAE), dark = Color(0xFFA6C1FF)),
-            SpaceAccent("teal", light = Color(0xFF00676A), dark = Color(0xFF74D6D3)),
-            SpaceAccent("green", light = Color(0xFF3A6B2D), dark = Color(0xFFA2D88D)),
-            SpaceAccent("amber", light = Color(0xFF835600), dark = Color(0xFFF2C063)),
-            SpaceAccent("slate", light = Color(0xFF4D5965), dark = Color(0xFFBCC7D2)),
+            SpaceAccent("ember", light = Color(0xFFA9502D), dark = Color(0xFFA9502D)),
+            SpaceAccent("rose", light = Color(0xFFA8325A), dark = Color(0xFFA8325A)),
+            SpaceAccent("violet", light = Color(0xFF6A4FB8), dark = Color(0xFF6A4FB8)),
+            SpaceAccent("blue", light = Color(0xFF2E5DAE), dark = Color(0xFF2E5DAE)),
+            SpaceAccent("teal", light = Color(0xFF00676A), dark = Color(0xFF00676A)),
+            SpaceAccent("green", light = Color(0xFF3A6B2D), dark = Color(0xFF3A6B2D)),
+            SpaceAccent("amber", light = Color(0xFF835600), dark = Color(0xFF835600)),
+            SpaceAccent("slate", light = Color(0xFF4D5965), dark = Color(0xFF4D5965)),
         )
 
     /** The accent for [key]; unknown keys (e.g. from a newer version) fall back to the default. */
@@ -50,11 +53,11 @@ fun effectiveAccent(
         else -> spaceAccent
     }
 
-/** [scheme] with its accent replaced by the Space's, for the given theme. */
+/** [scheme] with its accent replaced by the Space's, keeping the exact same accent in Light and Dark Mode. */
 fun ColorScheme.withSpaceAccent(
     key: String?,
     dark: Boolean,
 ): ColorScheme {
     val accent = SpaceAccents.of(key).let { if (dark) it.dark else it.light }
-    return copy(primary = accent, surfaceTint = accent)
+    return copy(primary = accent, onPrimary = Color.White, surfaceTint = accent)
 }

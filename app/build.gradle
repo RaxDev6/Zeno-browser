@@ -56,7 +56,7 @@ android {
         applicationId "app.zeno"
         minSdk 30
         targetSdk config.targetSdkVersion
-        versionCode 1
+        versionCode 2
         versionName Config.generateDebugVersionName()
         vectorDrawables.useSupportLibrary = true
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
@@ -398,14 +398,14 @@ androidComponents {
             // builds.
             def versionName = buildType == 'nightly' ?
                     "${Config.nightlyVersionName(project)}" :
-                    "1.0.0"
+                    "1.0.1"
             project.logger.debug("versionName override: $versionName")
 
             variant.outputs.each { output ->
                 // We use the same version code generator, that we inherited from Fennec, across all channels - even on
                 // channels that never shipped a Fennec build.
                 def abi = output.filters.find { it.filterType == FilterConfiguration.FilterType.ABI }?.identifier ?: "universal"
-                def versionCodeOverride = 1
+                def versionCodeOverride = 2
                 project.logger.debug("versionCode for $abi = $versionCodeOverride")
                 output.versionName.set(versionName)
                 output.versionCode.set(versionCodeOverride)

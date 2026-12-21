@@ -723,6 +723,7 @@
     <string name="zeno_menu_set_as_default">Set as default</string>
     <string name="zeno_fullscreen_orientation_lock">Lock screen orientation</string>
     <string name="zeno_fullscreen_orientation_unlock">Unlock screen orientation</string>
+    <string name="zeno_fullscreen_playback_speed">Playback speed</string>
     <string name="zeno_media_open_youtube_title">Open YouTube links in Zeno</string>
     <string name="zeno_media_block_shorts_title">Block YouTube Shorts</string>
     <string name="zeno_media_block_shorts_summary">Blocks Shorts from the home page, trending page and search results on youtube.com.</string>
@@ -738,4 +739,46 @@
     <string name="zeno_media_block_auto_dubbed_summary">Blocks auto-dubbed videos from appearing on the youtube.com home page &amp; search results.</string>
     <string name="zeno_media_block_members_only_title">Block YouTube members-only videos</string>
     <string name="zeno_media_block_members_only_summary">Blocks members-only videos from appearing on the youtube.com home page &amp; search results.</string>
+
+    <!-- Settings -> Zeno -> Themes -->
+    <string name="zeno_category_themes">Themes</string>
+    <string name="zeno_category_themes_summary">Choose an optional Chrome-inspired color palette for Zeno</string>
+    <string name="zeno_themes_picker_subtitle">Choose an optional browser theme. Default keeps Zeno\'s original appearance and works with both Light and Dark Mode.</string>
+    <string name="zeno_theme_default">Default (Zeno)</string>
+    <string name="zeno_theme_midnight_blue">Midnight Blue</string>
+    <string name="zeno_theme_ocean_breeze">Ocean Breeze</string>
+    <string name="zeno_theme_forest_green">Forest Green</string>
+    <string name="zeno_theme_lavender">Lavender</string>
+    <string name="zeno_theme_rose_pink">Rose Pink</string>
+    <string name="zeno_theme_sunset">Sunset</string>
+    <string name="zeno_theme_amoled_black">AMOLED Black</string>
+    <string name="zeno_theme_chrome_classic">Chrome Classic</string>
+
+    <!-- Address Bar Quick Shortcuts -->
+    <string name="zeno_group_address_shortcuts">Address bar shortcuts</string>
+    <string name="zeno_settings_address_shortcuts_manage">Manage &amp; arrange shortcuts</string>
+    <string name="zeno_settings_address_shortcuts_none">No shortcuts enabled</string>
+    <string name="zeno_settings_address_shortcuts_hint">Check shortcuts to show them in the address bar and use arrows to change their order.</string>
+    <string name="zeno_settings_address_shortcuts_reset">Reset</string>
+    <string name="zeno_shortcut_weather">Weather</string>
+    <string name="zeno_shortcut_google_search">Google Search</string>
+    <string name="zeno_shortcut_google_ai_mode">Google AI Mode</string>
+    <string name="zeno_shortcut_translate_page">Translate Page</string>
+    <string name="zeno_shortcut_desktop_site">Desktop Site</string>
+    <string name="zeno_shortcut_find_in_page">Find in Page</string>
+    <string name="zeno_shortcut_downloads">Downloads</string>
+    <string name="zeno_shortcut_bookmarks">Bookmarks</string>
+    <string name="zeno_shortcut_history">History</string>
+    <string name="zeno_shortcut_qr_scanner">QR Code Scanner</string>
+    <string name="zeno_shortcut_share_page">Share Page</string>
+
+    <!-- Settings -> Zeno -> Media, Incognito & Toolbar Shortcut -->
+    <string name="zeno_category_media_summary">Playback speed, PiP, background play, DRM and YouTube filters</string>
+    <string name="zeno_category_incognito_summary">Incognito tab lock, fingerprint authentication and screenshot protection</string>
+    <string name="zeno_media_playback_speed_summary">Choose the default playback speed applied to videos across tabs and fullscreen</string>
+    <string name="zeno_group_toolbar_shortcut">Customize toolbar shortcut</string>
+    <string name="zeno_settings_toolbar_shortcut_title">Toolbar shortcut button</string>
+    <string name="zeno_toolbar_shortcut_new_tab_summary">Shows the New tab button on the toolbar (default)</string>
+    <string name="zeno_toolbar_shortcut_share_summary">Replaces the New tab button with Share</string>
+    <string name="zeno_toolbar_shortcut_bookmark_summary">Replaces the New tab button with Bookmark</string>
 </resources>

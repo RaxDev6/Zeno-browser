@@ -318,9 +318,8 @@ fun MainMenu(
             onPasswordsMenuClick = onPasswordsMenuClick,
         )
 
-        // ZENO-HOOK: Zeno's Optional Controls and Media Settings card in the menu.
+        // ZENO-HOOK: Zeno's Optional Controls in the menu.
         app.zeno.browser.ui.ZenoMenuGroup(onChosen = onZenoEntryChosen)
-        app.zeno.browser.ui.ZenoMediaMenuGroup()
 
         MenuGroup {
             MozillaAccountMenuItem(

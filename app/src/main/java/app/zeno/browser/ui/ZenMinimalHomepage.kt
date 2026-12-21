@@ -31,7 +31,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -161,10 +161,14 @@ fun ZenMinimalHomepage(
     var showNewsSetupDialog by remember { mutableStateOf(false) }
     var showNewsEditTopicsDialog by remember { mutableStateOf(false) }
 
+    val isNewsShown = googleNewsEnabled && googleNewsFeedVisible
+
     DisposableEffect(lifecycleOwner, settings) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 selectedWidgets = ZenoHomeWidget.fromIds(settings.zenoHomeWidgets)
+                showFavorites = settings.showHomeFavorites
+                showFrequentlyVisited = settings.showHomeFrequentlyVisited
                 googleNewsEnabled = settings.zenoGoogleNewsEnabled
                 googleNewsFeedVisible = settings.zenoGoogleNewsFeedVisible
                 availableProviders = NewsProviderRegistry.allProviders(context)
@@ -264,17 +268,16 @@ fun ZenMinimalHomepage(
                 ) {
                     Surface(
                         shape = CircleShape,
-                        color = if (googleNewsEnabled) colors.primaryContainer.copy(alpha = 0.65f) else colors.surfaceContainer.copy(alpha = 0f),
-                        border = if (googleNewsEnabled) BorderStroke(1.dp, colors.primary.copy(alpha = 0.5f)) else null,
+                        color = if (isNewsShown) colors.primaryContainer.copy(alpha = 0.72f) else colors.surfaceContainerHigh.copy(alpha = 0.6f),
+                        border = BorderStroke(1.dp, if (isNewsShown) colors.primary.copy(alpha = 0.55f) else colors.outlineVariant.copy(alpha = 0.4f)),
                         modifier =
                             Modifier
                                 .clip(CircleShape)
                                 .clickable {
-                                    if (googleNewsEnabled) {
+                                    if (isNewsShown) {
                                         googleNewsEnabled = false
                                         settings.zenoGoogleNewsEnabled = false
-                                    } else if (!settings.zenoGoogleNewsSetupCompleted) {
-                                        showNewsSetupDialog = true
+                                        newsFeedState = GoogleNewsFeedState.Idle
                                     } else {
                                         googleNewsEnabled = true
                                         googleNewsFeedVisible = true
@@ -283,22 +286,30 @@ fun ZenMinimalHomepage(
                                     }
                                 },
                     ) {
-                        Box(
-                            modifier = Modifier.size(44.dp),
-                            contentAlignment = Alignment.Center,
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             Icon(
                                 painter = painterResource(R.drawable.zeno_ic_news_24),
                                 contentDescription =
                                     stringResource(
-                                        if (googleNewsEnabled) {
+                                        if (isNewsShown) {
                                             R.string.zeno_google_news_toggle_off
                                         } else {
                                             R.string.zeno_google_news_toggle_on
                                         },
                                     ),
-                                tint = if (googleNewsEnabled) colors.primary else colors.onSurface,
-                                modifier = Modifier.size(22.dp),
+                                tint = if (isNewsShown) colors.primary else colors.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Text(
+                                text = stringResource(R.string.zeno_google_news_title),
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontWeight = if (isNewsShown) FontWeight.SemiBold else FontWeight.Medium,
+                                ),
+                                color = if (isNewsShown) colors.primary else colors.onSurfaceVariant,
                             )
                         }
                     }
@@ -638,17 +649,18 @@ fun ZenMinimalHomepage(
                             )
                         }
                     } else {
-                        items(
+                        itemsIndexed(
                             items = feed.articles,
-                            key = { "news_${it.id}" },
-                        ) { article ->
+                            key = { _, article -> "news_${article.id}" },
+                        ) { index, article ->
                             GoogleNewsArticleCard(
                                 article = article,
+                                featured = index == 0 || index % 5 == 0,
                                 onClick = { onOpenUrl(article.link) },
                                 modifier =
                                     Modifier
                                         .widthIn(max = 560.dp)
-                                        .padding(bottom = 10.dp),
+                                        .padding(bottom = 12.dp),
                             )
                         }
                         item(key = "google_news_bottom_spacer") {

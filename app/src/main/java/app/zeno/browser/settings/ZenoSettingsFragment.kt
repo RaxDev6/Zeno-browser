@@ -89,6 +89,7 @@ class ZenoSettingsFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFragm
                     onImport = { importFile.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
                 )
             SettingsCategory.GoogleNews -> GoogleNewsPreferences.install(requireContext(), preferenceScreen)
+            SettingsCategory.Themes -> ZenoThemesPreferences.install(requireContext(), preferenceScreen)
             else -> ZenoSettings.installCategory(this, category)
         }
         // Fenix's settings search opens the category with the row key in `preference_to_scroll_to`.
@@ -124,7 +125,14 @@ object ZenoSettings {
             screen = screen,
             tier = SidebarTier.from(context),
             open = { category ->
-                fragment.findNavController().navigate(R.id.action_global_zenoSettingsFragment, Bundle().apply { putString(ARG_CATEGORY, category.name) })
+                when (category) {
+                    SettingsCategory.Media ->
+                        fragment.findNavController().navigate(R.id.zenoMediaSettingsFragment)
+                    SettingsCategory.IncognitoSecurity ->
+                        fragment.findNavController().navigate(R.id.privateBrowsingFragment)
+                    else ->
+                        fragment.findNavController().navigate(R.id.action_global_zenoSettingsFragment, Bundle().apply { putString(ARG_CATEGORY, category.name) })
+                }
             },
             onReplay = { ZenoTour.show(fragment.parentFragmentManager) },
             onWhatsNew = { ZenoWhatsNew.show(fragment.parentFragmentManager) },

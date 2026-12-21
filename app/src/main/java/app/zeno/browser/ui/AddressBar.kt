@@ -27,6 +27,7 @@ import kotlin.math.abs
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -37,6 +38,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -63,6 +65,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.mozilla.fenix.R
+import app.zeno.browser.AddressBarShortcut
 import app.zeno.browser.AddressPin
 import app.zeno.browser.AddressSecurity
 import app.zeno.browser.SidebarAddress
@@ -207,6 +210,35 @@ internal fun AddressBar(
                     }
                     BarButton(iconsR.drawable.mozac_ic_cross_24, stringResource(R.string.zeno_close_tab), true, SidebarTestTag.ADDRESS_CLOSE) {
                         onIntent(pin.closeIntent)
+                    }
+                }
+            }
+            // User-configured Address Bar quick shortcuts row.
+            if (look.addressBarShortcuts.isNotEmpty()) {
+                val visibleShortcuts =
+                    look.addressBarShortcuts.filter { shortcut ->
+                        !shortcut.requiresPage || !address.isHome
+                    }
+                if (visibleShortcuts.isNotEmpty()) {
+                    Row(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .height(42.dp)
+                                .horizontalScroll(rememberScrollState())
+                                .padding(horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        visibleShortcuts.forEach { shortcut ->
+                            BarButton(
+                                iconRes = shortcut.iconRes,
+                                label = stringResource(shortcut.titleRes),
+                                enabled = true,
+                                testTag = "zeno.address.shortcut.${shortcut.id}",
+                            ) {
+                                onIntent(SidebarIntent.TriggerAddressShortcut(shortcut))
+                            }
+                        }
                     }
                 }
             }

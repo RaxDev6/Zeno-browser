@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import mozilla.appservices.places.BookmarkRoot
 import mozilla.components.browser.state.search.SearchEngine
 import mozilla.components.browser.state.selector.getNormalOrPrivateTabs
 import mozilla.components.browser.state.selector.selectedTab
@@ -115,6 +116,8 @@ internal sealed class DisplayActions : BrowserToolbarEvent {
 
 internal sealed class TabCounterInteractions : BrowserToolbarEvent {
     data class TabCounterClicked(override val source: Source) : TabCounterInteractions()
+
+    data class BookmarksClicked(override val source: Source) : TabCounterInteractions()
 
     data class TabCounterLongClicked(override val source: Source) : TabCounterInteractions()
 
@@ -256,6 +259,13 @@ class BrowserToolbarMiddleware(
                                 Private -> Page.PrivateTabs
                             }
                     ),
+                )
+                next(action)
+            }
+            is TabCounterInteractions.BookmarksClicked -> {
+                navController.nav(
+                    R.id.homeFragment,
+                    NavGraphDirections.actionGlobalBookmarkFragment(BookmarkRoot.Mobile.id),
                 )
                 next(action)
             }
@@ -755,9 +765,10 @@ class BrowserToolbarMiddleware(
             }
 
             HomeToolbarAction.FakeBookmark ->
-                createFakeActionButtonRes(
+                ActionButtonRes(
                     drawableResId = iconsR.drawable.mozac_ic_bookmark_24,
-                    contentDescription = R.string.browser_menu_bookmark_this_page_2,
+                    contentDescription = R.string.zeno_shortcut_bookmarks,
+                    onClick = TabCounterInteractions.BookmarksClicked(source),
                 )
 
             HomeToolbarAction.FakeShare ->

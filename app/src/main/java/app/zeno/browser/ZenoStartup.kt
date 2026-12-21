@@ -36,6 +36,7 @@ object ZenoStartup {
             ZenoGoogleAuth.preload(app)
             ZenoHomeSitesStore.ensureLoaded(app)
             ZenoTour.preload(app)
+            app.zeno.browser.theme.ZenoBrowserThemes.ensureLoaded(app)
             stores(app)
         }
     }

@@ -58,6 +58,14 @@ constructor(
     /** Controls whether the swiping functionality is active or not. */
     var isSwipeEnabled = true
 
+    /** Non-consuming touch observer invoked before events are dispatched to children (e.g. fullscreen overlays). */
+    var onTouchObserver: ((MotionEvent) -> Unit)? = null
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        onTouchObserver?.invoke(event)
+        return super.dispatchTouchEvent(event)
+    }
+
     private val gestureListener =
         object : GestureDetector.SimpleOnGestureListener() {
             override fun onDown(e: MotionEvent): Boolean {

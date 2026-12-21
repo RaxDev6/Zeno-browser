@@ -86,6 +86,9 @@ internal object SettingsSearch {
                 )
             }
         }
+        if (category == SettingsCategory.Media || category == SettingsCategory.IncognitoSecurity) {
+            return emptyList()
+        }
         val screen = PreferenceManager(context).createPreferenceScreen(context)
         when (category) {
             SettingsCategory.Backup -> BackupPreferences.install(context, screen, onExport = {}, onImport = {})
@@ -169,6 +172,8 @@ private val KEYWORDS: Map<String, List<String>> =
         SidebarPreferences.PINNED_TAP_KEY to listOf("pinned", "pins", "tap", "open"),
         SidebarPreferences.ADDRESS_SWIPE_NEW_TAB_KEY to listOf("address", "url", "swipe", "new tab"),
         SidebarPreferences.ADDRESS_SWIPE_TABS_KEY to listOf("address", "url", "swipe", "tabs"),
+        SidebarPreferences.ADDRESS_SHORTCUTS_MANAGE_KEY to listOf("address", "shortcuts", "weather", "ai mode", "translate", "desktop", "find", "downloads", "bookmarks", "history", "qr", "share"),
+        SidebarPreferences.TOOLBAR_SHORTCUT_KEY to listOf("toolbar", "shortcut", "customize", "new tab", "share", "bookmark"),
         SidebarPreferences.POPUP_KEYBOARD_KEY to listOf("search popup", "pop-up", "keyboard", "close"),
         SidebarPreferences.POPUP_OUTSIDE_KEY to listOf("search popup", "pop-up", "outside", "close"),
         SidebarPreferences.TOOLBAR_TAB_BUTTONS_KEY to listOf("toolbar", "tabs", "buttons"),
@@ -202,4 +207,6 @@ private val CATEGORY_KEYWORDS: Map<SettingsCategory, List<String>> =
         SettingsCategory.ZenSync to listOf("zen", "sync", "desktop", "account"),
         SettingsCategory.Backup to listOf("backup", "export", "import", "restore"),
         SettingsCategory.GoogleNews to listOf("news", "feed", "providers", "rss", "bbc", "reuters", "yahoo", "microsoft start", "interests", "topics"),
+        SettingsCategory.Media to listOf("media", "video", "speed", "playback", "pip", "picture in picture", "background", "widevine", "drm", "youtube"),
+        SettingsCategory.IncognitoSecurity to listOf("incognito", "private", "lock", "fingerprint", "biometric", "pin", "password", "security"),
     )

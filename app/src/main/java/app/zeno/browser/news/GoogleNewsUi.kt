@@ -5,10 +5,12 @@
 package app.zeno.browser.news
 
 import android.graphics.Bitmap
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,6 +20,8 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -52,9 +56,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -539,21 +545,30 @@ private fun FeedFilterChip(
 }
 
 /**
- * Rounded AMOLED dark news card for a single Google News article.
+ * Modern Google Discover / Chrome-inspired news card for a single article.
+ * When [featured] is true, displays a large 16:9 hero image above the headline.
+ * Handles missing or broken thumbnails gracefully with a themed fallback image.
  */
 @Composable
 fun GoogleNewsArticleCard(
     article: GoogleNewsArticle,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    featured: Boolean = false,
 ) {
+    val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
-    var thumbnail by remember(article.imageUrl) { mutableStateOf<Bitmap?>(null) }
+    var thumbnail by remember(article.id, article.imageUrl) { mutableStateOf<Bitmap?>(null) }
 
-    LaunchedEffect(article.imageUrl) {
-        val url = article.imageUrl
-        if (url != null) {
-            thumbnail = GoogleNewsRepository.loadThumbnail(url)
+    LaunchedEffect(article.id, article.imageUrl, featured) {
+        val resolvedUrl = GoogleNewsRepository.resolveArticleImageUrl(article, context)
+        if (resolvedUrl != null) {
+            thumbnail =
+                GoogleNewsRepository.loadThumbnail(
+                    imageUrl = resolvedUrl,
+                    context = context,
+                    targetSize = if (featured) 720 else 360,
+                )
         }
     }
 
@@ -561,78 +576,186 @@ fun GoogleNewsArticleCard(
         modifier =
             modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp))
+                .clip(RoundedCornerShape(22.dp))
                 .clickable(onClick = onClick),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(22.dp),
         color = colors.surfaceContainerHigh,
-        border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.4f)),
+        border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.42f)),
         tonalElevation = 1.dp,
     ) {
-        Row(
-            modifier = Modifier.padding(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Text(
-                        text = article.source,
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                        color = colors.primary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                    Text(
-                        text = "·",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = colors.onSurfaceVariant,
-                    )
-                    Text(
-                        text = article.relativeTime,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = colors.onSurfaceVariant,
-                        maxLines = 1,
-                    )
-                }
-
-                Text(
-                    text = article.title,
-                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
-                    color = colors.onSurface,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis,
+        if (featured) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                NewsThumbnailBox(
+                    bitmap = thumbnail,
+                    source = article.source,
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(16f / 9f)
+                            .padding(8.dp)
+                            .clip(RoundedCornerShape(16.dp)),
                 )
-
-                Surface(
-                    shape = CircleShape,
-                    color = colors.surfaceContainer,
+                Column(
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(
-                        text = article.topicLabel,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = colors.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+                        text = article.title,
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = colors.onSurface,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    NewsMetaRow(
+                        source = article.source,
+                        relativeTime = article.relativeTime,
+                        topicLabel = article.topicLabel,
                     )
                 }
             }
+        } else {
+            Row(
+                modifier = Modifier.padding(14.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                verticalAlignment = Alignment.Top,
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    NewsMetaRow(
+                        source = article.source,
+                        relativeTime = article.relativeTime,
+                        topicLabel = null,
+                    )
+                    Text(
+                        text = article.title,
+                        style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                        color = colors.onSurface,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Surface(
+                        shape = CircleShape,
+                        color = colors.surfaceContainer,
+                    ) {
+                        Text(
+                            text = article.topicLabel,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+                        )
+                    }
+                }
 
-            thumbnail?.let { bmp ->
-                Image(
-                    bitmap = bmp.asImageBitmap(),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
+                NewsThumbnailBox(
+                    bitmap = thumbnail,
+                    source = article.source,
                     modifier =
                         Modifier
-                            .size(72.dp)
+                            .width(96.dp)
+                            .height(84.dp)
                             .clip(RoundedCornerShape(14.dp)),
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun NewsMetaRow(
+    source: String,
+    relativeTime: String,
+    topicLabel: String?,
+) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Text(
+            text = source,
+            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+            color = colors.primary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        if (relativeTime.isNotBlank()) {
+            Text(
+                text = "·",
+                style = MaterialTheme.typography.labelMedium,
+                color = colors.onSurfaceVariant,
+            )
+            Text(
+                text = relativeTime,
+                style = MaterialTheme.typography.labelMedium,
+                color = colors.onSurfaceVariant,
+                maxLines = 1,
+            )
+        }
+        if (topicLabel != null) {
+            Spacer(Modifier.weight(1f))
+            Surface(
+                shape = CircleShape,
+                color = colors.surfaceContainer,
+            ) {
+                Text(
+                    text = topicLabel,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.onSurfaceVariant,
+                    maxLines = 1,
+                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun NewsThumbnailBox(
+    bitmap: Bitmap?,
+    source: String,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    Box(modifier = modifier) {
+        Crossfade(
+            targetState = bitmap,
+            animationSpec = tween(durationMillis = 220),
+            label = "newsThumbnail",
+        ) { bmp ->
+            if (bmp != null) {
+                Image(
+                    bitmap = bmp.asImageBitmap(),
+                    contentDescription = source,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                Box(
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .background(
+                                Brush.linearGradient(
+                                    colors =
+                                        listOf(
+                                            colors.primaryContainer.copy(alpha = 0.55f),
+                                            colors.surfaceContainerHighest,
+                                        ),
+                                ),
+                            ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.zeno_ic_news_24),
+                        contentDescription = null,
+                        tint = colors.primary.copy(alpha = 0.65f),
+                        modifier = Modifier.size(28.dp),
+                    )
+                }
             }
         }
     }

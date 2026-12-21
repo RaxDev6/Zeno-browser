@@ -394,6 +394,8 @@ private fun SidebarRoot(
     val addressSwipeNewTab by modeStore.addressSwipeNewTab.collectAsState()
     val tabListDirection by modeStore.tabListDirection.collectAsState()
     val addressSwipeTabs by modeStore.addressSwipeTabs.collectAsState()
+    val addressBarShortcutsRaw by modeStore.addressBarShortcuts.collectAsState()
+    val addressBarShortcuts = remember(addressBarShortcutsRaw) { AddressBarShortcut.fromIds(addressBarShortcutsRaw) }
     val spacesShown by modeStore.spacesShown.collectAsState()
     val essentialsPerRow by modeStore.essentialsPerRow.collectAsState()
     val newTabPosition by modeStore.newTabPosition.collectAsState()
@@ -489,6 +491,7 @@ private fun SidebarRoot(
                         hideButtonsOnScroll = hideButtonsOnScroll,
                         addressSwipeNewTab = addressSwipeNewTab,
                         addressSwipeTabs = addressSwipeTabs,
+                        addressBarShortcuts = addressBarShortcuts,
                         essentialsPerRow = essentialsPerRow,
                         haptics = haptics,
                         animations = animations,
@@ -609,6 +612,7 @@ private fun SidebarRoot(
                 unpinEssential = essentials::unpin,
                 loadUrlInTab = { url, tabId -> components.useCases.sessionUseCases.loadUrl(url, tabId) },
                 sharePage = { SidebarPageActions.sharePage(activity) },
+                triggerAddressShortcut = { shortcut -> SidebarPageActions.runAddressShortcut(activity, shortcut) },
                 switchBrowsingMode = { toPrivate -> switchBrowsingMode(activity, toPrivate) },
                 setBrowsingMode = { private -> activity.browsingModeManager.mode = BrowsingMode.fromBoolean(private) },
                 moveTab = { tabId, targetTabId, placeAfter ->

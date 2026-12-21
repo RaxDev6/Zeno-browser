@@ -109,6 +109,10 @@ object GoogleNewsPreferences {
             val enabled = newValue as Boolean
             settings.zenoGoogleNewsEnabled = enabled
             visiblePref.isEnabled = enabled
+            if (enabled) {
+                settings.zenoGoogleNewsFeedVisible = true
+                visiblePref.isChecked = true
+            }
             if (enabled && !settings.zenoGoogleNewsSetupCompleted) {
                 showEditInterestsDialog(context) {
                     refreshInterestsSummary()

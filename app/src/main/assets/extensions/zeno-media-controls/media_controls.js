@@ -2,6 +2,8 @@
   let targetSpeed = 1.0;
   let applying = false;
   const hookedVideos = new WeakSet();
+  const rateRetryCounts = new WeakMap();
+  const MAX_RATE_RETRIES = 6;
 
   function applyToVideo(video) {
     if (!video || typeof video.playbackRate !== "number") return;
@@ -46,7 +48,13 @@
     video.addEventListener("ratechange", () => {
       if (applying) return;
       if (Math.abs(targetSpeed - 1.0) > 0.001 && Math.abs(video.playbackRate - targetSpeed) > 0.001) {
-        setTimeout(() => applyToVideo(video), 0);
+        const retries = rateRetryCounts.get(video) || 0;
+        if (retries < MAX_RATE_RETRIES) {
+          rateRetryCounts.set(video, retries + 1);
+          setTimeout(() => applyToVideo(video), 0);
+        }
+      } else {
+        rateRetryCounts.delete(video);
       }
     }, { passive: true });
 
@@ -100,6 +108,11 @@
   function setSpeed(nextSpeed) {
     if (typeof nextSpeed !== "number" || !Number.isFinite(nextSpeed) || nextSpeed <= 0) return;
     targetSpeed = Math.min(2.0, Math.max(0.25, nextSpeed));
+    const videos = [];
+    collectVideos(document, videos);
+    for (const v of videos) {
+      rateRetryCounts.delete(v);
+    }
     applyAll();
   }
 

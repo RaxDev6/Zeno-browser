@@ -8,6 +8,10 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalContext
+import app.zeno.browser.theme.ZenoBrowserThemes
 import mozilla.components.compose.base.theme.AcornColors
 import mozilla.components.compose.base.theme.AcornGradientScheme
 import mozilla.components.compose.base.theme.AcornTheme
@@ -47,12 +51,25 @@ fun FirefoxTheme(
             Theme.Private -> privateColorPalette
         }
 
-    val colorScheme: ColorScheme =
+    val context = LocalContext.current
+    ZenoBrowserThemes.ensureLoaded(context)
+    val selectedThemeKey by ZenoBrowserThemes.selectedThemeKey.collectAsState()
+    val baseColorScheme: ColorScheme =
         when (theme) {
             Theme.Light -> acornLightColorScheme()
             Theme.Dark -> acornDarkColorScheme()
             Theme.Oled -> acornOledColorScheme()
             Theme.Private -> acornPrivateColorScheme()
+        }
+    val colorScheme: ColorScheme =
+        if (theme == Theme.Private) {
+            baseColorScheme
+        } else {
+            ZenoBrowserThemes.applyToColorScheme(
+                base = baseColorScheme,
+                themeKey = selectedThemeKey,
+                dark = theme == Theme.Dark || theme == Theme.Oled,
+            )
         }
 
     val gradients: AcornGradientScheme =

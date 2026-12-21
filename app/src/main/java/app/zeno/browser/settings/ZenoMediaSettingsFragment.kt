@@ -9,9 +9,13 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -30,6 +34,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -47,7 +52,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.fragment.app.Fragment
 import androidx.navigation.fragment.findNavController
+import app.zeno.browser.ZenoMediaControlsFeature
 import app.zeno.browser.ZenoMediaSettings
+import kotlin.math.abs
 import mozilla.components.ui.icons.R as iconsR
 import org.mozilla.fenix.R
 import org.mozilla.fenix.e2e.SystemInsetsPaddedFragment
@@ -111,6 +118,7 @@ class ZenoMediaSettingsFragment : Fragment(), SystemInsetsPaddedFragment {
         super.onResume()
         hideToolbar()
         ZenoMediaSettings.ensureLoaded(requireContext())
+        ZenoMediaControlsFeature.ensureLoaded(requireContext())
     }
 }
 
@@ -225,6 +233,9 @@ private fun ZenoMediaSettingsScreen(
             SectionLabel(text = stringResource(R.string.zeno_media_section_general))
             MediaCardGroup(items = generalItems)
 
+            Spacer(modifier = Modifier.height(12.dp))
+            PlaybackSpeedSettingsCard()
+
             Spacer(modifier = Modifier.height(20.dp))
 
             SectionLabel(text = stringResource(R.string.zeno_media_section_youtube))
@@ -301,6 +312,106 @@ private fun MediaCardGroup(items: List<MediaToggleItem>) {
                 item = item,
                 shape = cardShape(index = index, count = items.size),
             )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PlaybackSpeedSettingsCard() {
+    val context = LocalContext.current
+    LaunchedEffect(context) { ZenoMediaControlsFeature.ensureLoaded(context) }
+    val defaultSpeed by ZenoMediaControlsFeature.defaultSpeed.collectAsState()
+    val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(CARD_OUTER_RADIUS)
+
+    Surface(
+        shape = shape,
+        color = colors.surfaceContainerLowest,
+        tonalElevation = 0.dp,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 16.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.zeno_menu_playback_speed),
+                    style =
+                        MaterialTheme.typography.bodyLarge.copy(
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Normal,
+                        ),
+                    color = colors.onSurface,
+                )
+                Text(
+                    text = ZenoMediaControlsFeature.formatSpeed(defaultSpeed),
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                    color = colors.primary,
+                )
+            }
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = stringResource(R.string.zeno_media_playback_speed_summary),
+                style =
+                    MaterialTheme.typography.bodyMedium.copy(
+                        fontSize = 14.sp,
+                        lineHeight = 19.sp,
+                    ),
+                color = colors.onSurfaceVariant,
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                ZenoMediaControlsFeature.SUPPORTED_SPEEDS.forEach { speed ->
+                    val selected = abs(speed - defaultSpeed) < 0.001f
+                    Box(
+                        modifier =
+                            Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(
+                                    if (selected) colors.primaryContainer else colors.surfaceContainerHigh,
+                                )
+                                .then(
+                                    if (selected) {
+                                        Modifier.border(
+                                            1.dp,
+                                            colors.primary.copy(alpha = 0.6f),
+                                            RoundedCornerShape(10.dp),
+                                        )
+                                    } else {
+                                        Modifier
+                                    },
+                                )
+                                .clickable(role = Role.Button) {
+                                    ZenoMediaControlsFeature.setPlaybackSpeed(
+                                        context = context,
+                                        speed = speed,
+                                        saveAsDefault = true,
+                                    )
+                                }
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = ZenoMediaControlsFeature.formatSpeed(speed),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (selected) colors.onPrimaryContainer else colors.onSurface,
+                        )
+                    }
+                }
+            }
         }
     }
 }

@@ -405,6 +405,9 @@ open class SidebarModeStore(
     /** Whether Fenix's toolbar keeps its tab counter and New tab beside a Sidebar (issue #7). */
     val toolbarTabButtons = flag(KEY_TOOLBAR_TAB_BUTTONS, true)
 
+    /** Ordered comma-separated list of enabled Address Bar quick shortcut IDs. */
+    val addressBarShortcuts = text(KEY_ADDRESS_BAR_SHORTCUTS, AddressBarShortcut.DEFAULT_SHORTCUT_IDS)
+
     /** How many Essentials sit in a row. */
     val essentialsPerRow = choice(KEY_ESSENTIALS_PER_ROW, EssentialsPerRow.Auto)
 
@@ -530,6 +533,7 @@ open class SidebarModeStore(
         const val KEY_FULL_SCREEN = "full_screen"
         const val KEY_ADDRESS_SWIPE_NEW_TAB = "address_swipe_new_tab"
         const val KEY_ADDRESS_SWIPE_TABS = "address_swipe_tabs"
+        const val KEY_ADDRESS_BAR_SHORTCUTS = "address_bar_shortcuts"
         const val KEY_TOOLBAR_TAB_BUTTONS = "toolbar_tab_buttons"
         const val KEY_SLEEP_TIMER = "sleep_timer"
         const val KEY_FOLDED_SPACES = "folded_spaces"

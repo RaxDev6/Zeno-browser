@@ -276,6 +276,8 @@ data class SidebarLook(
     val addressSwipeNewTab: Boolean = true,
     /** Swiping the Sidebar Address Bar sideways selects the next or previous tab. */
     val addressSwipeTabs: Boolean = true,
+    /** Ordered list of enabled quick shortcuts shown in the Address Bar. */
+    val addressBarShortcuts: List<AddressBarShortcut> = AddressBarShortcut.fromIds(AddressBarShortcut.DEFAULT_SHORTCUT_IDS),
     /** How Spaces are presented above their Pinned Tabs: the icon row or the Space Header. */
     val spacesShown: SpacesShown = SpacesShown.IconRow,
 )
@@ -815,6 +817,9 @@ sealed interface SidebarIntent {
     /** The Share button was tapped: share the current page with Android's share sheet. */
     data object Share : SidebarIntent
 
+    /** A customizable Address Bar quick shortcut button was tapped. */
+    data class TriggerAddressShortcut(val shortcut: AddressBarShortcut) : SidebarIntent
+
     /** A tab was closed by the Tab Close Gesture, the Tab Close Button or its accessibility action. */
     data class CloseTab(val tabId: String) : SidebarIntent
 
@@ -1185,6 +1190,7 @@ class SidebarIntentHandler(
     private val setArrangedShare: (CollapsedSection, Float?) -> Unit = { _, _ -> },
     private val showBrowser: () -> Unit = {},
     private val sharePage: () -> Unit = {},
+    private val triggerAddressShortcut: (AddressBarShortcut) -> Unit = {},
     private val sendToDesktop: (spaceId: String, url: String, title: String) -> Unit = { _, _, _ -> },
     private val removeDesktopSend: (id: String) -> Unit = {},
 ) {
@@ -1212,6 +1218,10 @@ class SidebarIntentHandler(
                 dismissIfRevealed(state)
             }
             SidebarIntent.Share -> sharePage()
+            is SidebarIntent.TriggerAddressShortcut -> {
+                triggerAddressShortcut(intent.shortcut)
+                dismissIfRevealed(state)
+            }
             SidebarIntent.PopPlayPip -> popPlayPip()
             is SidebarIntent.CloseTab -> {
                 val wasLastTab = state.tabs.singleOrNull()?.id == intent.tabId

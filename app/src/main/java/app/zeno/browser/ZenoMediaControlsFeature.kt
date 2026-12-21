@@ -93,9 +93,9 @@ object ZenoMediaControlsFeature {
                 }
             },
         )
-        if (kotlin.math.abs(_currentSpeed.value - 1.0f) > 0.001f) {
-            controller.install(engine)
-        }
+        // Always install at startup so content scripts are injected into every tab and frame
+        // (including already-open videos like Zee5) for immediate fullscreen speed changes.
+        controller.install(engine)
     }
 
     /** Sets the active video playback speed across open tabs; optionally persists as default. */

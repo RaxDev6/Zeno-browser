@@ -198,14 +198,16 @@ private class ReutersAdapter : NewsProviderAdapter {
     override val displayName = BuiltInNewsProvider.REUTERS.displayName
     override val supportsTopicPersonalization = true
 
-    private val topStoriesUrl = "https://www.reutersagency.com/feed/?taxonomy=best-topics&post_type=best"
+    private val topStoriesUrl = "https://news.google.com/rss/search?q=site:reuters.com&hl=en&gl=US&ceid=US:en"
     private val topicFeeds =
         mapOf(
-            GoogleNewsTopic.WORLD_NEWS.id to "https://www.reutersagency.com/feed/?best-topics=political-general&post_type=best",
-            GoogleNewsTopic.BUSINESS.id to "https://www.reutersagency.com/feed/?best-topics=business-finance&post_type=best",
-            GoogleNewsTopic.TECHNOLOGY.id to "https://www.reutersagency.com/feed/?best-topics=tech&post_type=best",
-            GoogleNewsTopic.HEALTH.id to "https://www.reutersagency.com/feed/?best-topics=health&post_type=best",
-            GoogleNewsTopic.LIFESTYLE.id to "https://www.reutersagency.com/feed/?best-topics=lifestyle&post_type=best",
+            GoogleNewsTopic.WORLD_NEWS.id to "https://news.google.com/rss/search?q=site:reuters.com/world&hl=en&gl=US&ceid=US:en",
+            GoogleNewsTopic.BUSINESS.id to "https://news.google.com/rss/search?q=site:reuters.com/business&hl=en&gl=US&ceid=US:en",
+            GoogleNewsTopic.TECHNOLOGY.id to "https://news.google.com/rss/search?q=site:reuters.com/technology&hl=en&gl=US&ceid=US:en",
+            GoogleNewsTopic.HEALTH.id to "https://news.google.com/rss/search?q=site:reuters.com+health&hl=en&gl=US&ceid=US:en",
+            GoogleNewsTopic.LIFESTYLE.id to "https://news.google.com/rss/search?q=site:reuters.com/lifestyle&hl=en&gl=US&ceid=US:en",
+            GoogleNewsTopic.SCIENCE.id to "https://news.google.com/rss/search?q=site:reuters.com/science&hl=en&gl=US&ceid=US:en",
+            GoogleNewsTopic.SPORTS.id to "https://news.google.com/rss/search?q=site:reuters.com/sports&hl=en&gl=US&ceid=US:en",
         )
 
     override fun feedTargetsFor(

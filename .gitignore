@@ -108,3 +108,6 @@ manifest.json
 # Local build preparation stamp files
 .zeno-prepared
 keystore.properties
+
+# Android Studio release build outputs (e.g. mapping.txt)
+app/release/

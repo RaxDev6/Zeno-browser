@@ -9,11 +9,15 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.LruCache
 import android.util.Xml
+import java.io.File
 import java.io.InputStream
 import java.net.HttpURLConnection
+import java.net.URI
 import java.net.URL
+import java.security.MessageDigest
 import java.text.SimpleDateFormat
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -30,11 +34,18 @@ import org.xmlpull.v1.XmlPullParser
 object GoogleNewsRepository {
     private const val CONNECT_TIMEOUT_MS = 10_000
     private const val READ_TIMEOUT_MS = 10_000
+    private const val IMAGE_TIMEOUT_MS = 8_000
+    private const val MAX_REDIRECTS = 4
+    private const val MAX_HTML_PEEK_BYTES = 98_304
     private const val CACHE_TTL_MS = 5 * 60 * 1000L
     private const val MAX_PARALLEL_TOPICS = 6
     private const val MAX_ARTICLES_PER_FEED = 12
     private const val MAX_TOTAL_ARTICLES = 36
-    private const val USER_AGENT = "Mozilla/5.0 (Linux; Android) ZenoBrowser"
+    private const val MAX_DISK_THUMB_FILES = 96
+    private const val USER_AGENT =
+        "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Mobile Safari/537.36"
+    private const val THUMB_CACHE_DIR = "zeno_news_thumbs"
+    private const val NO_IMAGE_SENTINEL = ""
 
     private data class CacheEntry(
         val cacheKey: String,
@@ -45,7 +56,8 @@ object GoogleNewsRepository {
     @Volatile
     private var cachedFeed: CacheEntry? = null
 
-    private val thumbnailCache = object : LruCache<String, Bitmap>(24) {}
+    private val thumbnailCache = object : LruCache<String, Bitmap>(48) {}
+    private val resolvedImageUrlCache = ConcurrentHashMap<String, String>()
 
     fun getSelectedTopicIds(context: Context): List<String> =
         parseTopics(context.components.settings.zenoGoogleNewsTopicsJson)
@@ -137,44 +149,206 @@ object GoogleNewsRepository {
         }
 
     /**
-     * Loads and caches a thumbnail [Bitmap] if an article has an image URL.
+     * Resolves a featured/thumbnail image URL for [article], extracting `og:image` / `twitter:image`
+     * from the article page when the RSS feed did not include an image (e.g. Google News RSS).
      */
-    suspend fun loadThumbnail(imageUrl: String): Bitmap? {
-        thumbnailCache.get(imageUrl)?.let { return it }
+    suspend fun resolveArticleImageUrl(
+        article: GoogleNewsArticle,
+        context: Context? = null,
+    ): String? {
+        normalizeImageUrl(article.imageUrl)?.let { return it }
+        val articleUrl = article.link.trim()
+        if (articleUrl.isEmpty()) return null
+
+        resolvedImageUrlCache[articleUrl]?.let { cached ->
+            return cached.takeIf { it.isNotEmpty() }
+        }
+
         return withContext(Dispatchers.IO) {
-            runCatching {
-                val conn =
-                    (URL(imageUrl).openConnection() as HttpURLConnection).apply {
-                        connectTimeout = 6_000
-                        readTimeout = 6_000
+            val cacheFile = context?.let { diskCacheFile(it, "og_$articleUrl", ".txt") }
+            if (cacheFile != null && cacheFile.exists()) {
+                val saved = runCatching { cacheFile.readText().trim() }.getOrNull()
+                if (saved != null) {
+                    resolvedImageUrlCache[articleUrl] = saved
+                    return@withContext saved.takeIf { it.isNotEmpty() }
+                }
+            }
+
+            val discovered = fetchOgImageUrl(articleUrl).orEmpty()
+            resolvedImageUrlCache[articleUrl] = discovered
+            if (cacheFile != null) {
+                runCatching { cacheFile.writeText(discovered) }
+            }
+            discovered.takeIf { it.isNotEmpty() }
+        }
+    }
+
+    /**
+     * Loads and caches a thumbnail [Bitmap] in memory and on disk if [imageUrl] is valid.
+     */
+    suspend fun loadThumbnail(
+        imageUrl: String,
+        context: Context? = null,
+        targetSize: Int = 640,
+    ): Bitmap? {
+        val cleanUrl = normalizeImageUrl(imageUrl) ?: return null
+        thumbnailCache.get(cleanUrl)?.let { return it }
+
+        return withContext(Dispatchers.IO) {
+            val diskFile = context?.let { diskCacheFile(it, cleanUrl, ".img") }
+            if (diskFile != null && diskFile.exists()) {
+                val bytes = runCatching { diskFile.readBytes() }.getOrNull()
+                if (bytes != null && bytes.isNotEmpty()) {
+                    decodeSampledBitmap(bytes, targetSize)?.also { bmp ->
+                        thumbnailCache.put(cleanUrl, bmp)
+                        return@withContext bmp
+                    }
+                }
+            }
+
+            val bytes = fetchBytesWithRedirects(cleanUrl, accept = "image/webp,image/avif,image/*,*/*;q=0.8", timeoutMs = IMAGE_TIMEOUT_MS)
+                ?: return@withContext null
+            val bitmap = decodeSampledBitmap(bytes, targetSize) ?: return@withContext null
+            thumbnailCache.put(cleanUrl, bitmap)
+            if (diskFile != null) {
+                runCatching {
+                    diskFile.writeBytes(bytes)
+                    pruneDiskCacheIfNeeded(diskFile.parentFile)
+                }
+            }
+            bitmap
+        }
+    }
+
+    private fun decodeSampledBitmap(
+        bytes: ByteArray,
+        targetSize: Int,
+    ): Bitmap? =
+        runCatching {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@runCatching null
+            var sampleSize = 1
+            while (bounds.outWidth / sampleSize > targetSize * 2 || bounds.outHeight / sampleSize > targetSize * 2) {
+                sampleSize *= 2
+            }
+            val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, decodeOpts)
+        }.getOrNull()
+
+    private fun fetchOgImageUrl(startUrl: String): String? {
+        val result = openWithRedirects(startUrl, accept = "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8", timeoutMs = IMAGE_TIMEOUT_MS)
+            ?: return null
+        val (conn, finalUrl) = result
+        return try {
+            val contentType = conn.contentType.orEmpty().lowercase(Locale.US)
+            if (contentType.isNotEmpty() && !contentType.contains("html") && !contentType.contains("xml")) {
+                return null
+            }
+            val html =
+                conn.inputStream.use { stream ->
+                    readUpToBytes(stream, MAX_HTML_PEEK_BYTES).toString(Charsets.UTF_8)
+                }
+            extractMetaImage(html, finalUrl)
+        } catch (_: Exception) {
+            null
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    private fun fetchBytesWithRedirects(
+        startUrl: String,
+        accept: String,
+        timeoutMs: Int,
+    ): ByteArray? {
+        val result = openWithRedirects(startUrl, accept = accept, timeoutMs = timeoutMs) ?: return null
+        val (conn, _) = result
+        return try {
+            conn.inputStream.use { it.readBytes() }
+        } catch (_: Exception) {
+            null
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    private fun openWithRedirects(
+        startUrl: String,
+        accept: String,
+        timeoutMs: Int,
+    ): Pair<HttpURLConnection, String>? {
+        var currentUrl = startUrl
+        var redirects = 0
+        while (redirects <= MAX_REDIRECTS) {
+            val conn =
+                runCatching {
+                    (URL(currentUrl).openConnection() as HttpURLConnection).apply {
+                        connectTimeout = timeoutMs
+                        readTimeout = timeoutMs
                         requestMethod = "GET"
+                        instanceFollowRedirects = false
+                        setRequestProperty("Accept", accept)
+                        setRequestProperty("Accept-Language", "en-US,en;q=0.9")
                         setRequestProperty("User-Agent", USER_AGENT)
                     }
-                try {
-                    if (conn.responseCode !in 200..299) return@runCatching null
-                    val bytes = conn.inputStream.use { it.readBytes() }
-                    val bounds =
-                        BitmapFactory.Options().apply {
-                            inJustDecodeBounds = true
-                        }
-                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-                    val targetSize = 240
-                    var sampleSize = 1
-                    while (bounds.outWidth / sampleSize > targetSize * 2 || bounds.outHeight / sampleSize > targetSize * 2) {
-                        sampleSize *= 2
-                    }
-                    val decodeOpts =
-                        BitmapFactory.Options().apply {
-                            inSampleSize = sampleSize
-                        }
-                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, decodeOpts)?.also { bmp ->
-                        thumbnailCache.put(imageUrl, bmp)
-                    }
-                } finally {
-                    conn.disconnect()
-                }
-            }.getOrNull()
+                }.getOrNull() ?: return null
+            val code = runCatching { conn.responseCode }.getOrElse {
+                conn.disconnect()
+                return null
+            }
+            if (code in 300..399) {
+                val location = conn.getHeaderField("Location")
+                conn.disconnect()
+                if (location.isNullOrBlank()) return null
+                currentUrl = resolveRelativeUrl(currentUrl, location) ?: return null
+                redirects++
+                continue
+            }
+            if (code in 200..299) {
+                return conn to currentUrl
+            }
+            conn.disconnect()
+            return null
         }
+        return null
+    }
+
+    private fun readUpToBytes(
+        stream: InputStream,
+        maxBytes: Int,
+    ): ByteArray {
+        val buffer = ByteArray(4096)
+        val out = java.io.ByteArrayOutputStream()
+        var total = 0
+        while (total < maxBytes) {
+            val read = stream.read(buffer, 0, minOf(buffer.size, maxBytes - total))
+            if (read <= 0) break
+            out.write(buffer, 0, read)
+            total += read
+        }
+        return out.toByteArray()
+    }
+
+    private fun diskCacheFile(
+        context: Context,
+        key: String,
+        ext: String,
+    ): File {
+        val dir = File(context.cacheDir, THUMB_CACHE_DIR).apply { if (!exists()) mkdirs() }
+        val digest = MessageDigest.getInstance("SHA-256").digest(key.toByteArray(Charsets.UTF_8))
+        val name = digest.joinToString("") { "%02x".format(it) }.take(32)
+        return File(dir, "$name$ext")
+    }
+
+    private fun pruneDiskCacheIfNeeded(dir: File?) {
+        if (dir == null || !dir.isDirectory) return
+        val files = dir.listFiles() ?: return
+        if (files.size <= MAX_DISK_THUMB_FILES) return
+        files
+            .sortedBy { it.lastModified() }
+            .take(files.size - MAX_DISK_THUMB_FILES)
+            .forEach { runCatching { it.delete() } }
     }
 
     private fun fetchRssFeed(
@@ -255,9 +429,16 @@ object GoogleNewsRepository {
                             currentTag.equals("media:thumbnail", ignoreCase = true) ||
                             currentTag.equals("enclosure", ignoreCase = true)
                         ) {
+                            val type = parser.getAttributeValue(null, "type").orEmpty().lowercase(Locale.US)
+                            val isNonImage = type.startsWith("audio/") || type.startsWith("video/")
                             val candidate = parser.getAttributeValue(null, "url")
-                            if (!candidate.isNullOrBlank() && imageUrl == null) {
-                                imageUrl = candidate
+                            if (!isNonImage && imageUrl == null) {
+                                imageUrl = normalizeImageUrl(candidate)
+                            }
+                        } else if (currentTag.equals("itunes:image", ignoreCase = true)) {
+                            val candidate = parser.getAttributeValue(null, "href")
+                            if (imageUrl == null) {
+                                imageUrl = normalizeImageUrl(candidate)
                             }
                         }
                     }
@@ -271,7 +452,8 @@ object GoogleNewsRepository {
                             "pubdate", "published", "updated", "dc:date" -> if (pubDate.isEmpty() || currentTag.equals("published", ignoreCase = true)) pubDate += text
                             "source" -> source += text
                             "name" -> if (insideAuthor) source += text
-                            "description", "summary", "content" -> description += text
+                            "news:image" -> if (imageUrl == null) imageUrl = normalizeImageUrl(text)
+                            "description", "summary", "content", "content:encoded" -> description += text
                         }
                     }
                 }
@@ -338,9 +520,59 @@ object GoogleNewsRepository {
     }
 
     private fun extractImageFromHtml(html: String): String? {
-        val regex = Regex("""<img[^>]+src=["']([^"']+)["']""", RegexOption.IGNORE_CASE)
-        return regex.find(html)?.groupValues?.getOrNull(1)?.takeIf { it.startsWith("http") }
+        val regex = Regex("""<img[^>]+(?:src|data-src)=["']([^"']+)["']""", RegexOption.IGNORE_CASE)
+        return regex.findAll(html)
+            .mapNotNull { normalizeImageUrl(it.groupValues.getOrNull(1)) }
+            .firstOrNull { !it.endsWith(".svg", ignoreCase = true) && !it.contains("1x1") && !it.contains("pixel") }
     }
+
+    private fun extractMetaImage(
+        html: String,
+        baseUrl: String,
+    ): String? {
+        val metaPatterns =
+            listOf(
+                Regex("""<meta[^>]+(?:property|name)=["']og:image(?::url|:secure_url)?["'][^>]+content=["']([^"']+)["']""", RegexOption.IGNORE_CASE),
+                Regex("""<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name)=["']og:image(?::url|:secure_url)?["']""", RegexOption.IGNORE_CASE),
+                Regex("""<meta[^>]+(?:property|name)=["']twitter:image(?::src)?["'][^>]+content=["']([^"']+)["']""", RegexOption.IGNORE_CASE),
+                Regex("""<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name)=["']twitter:image(?::src)?["']""", RegexOption.IGNORE_CASE),
+                Regex("""<link[^>]+rel=["']image_src["'][^>]+href=["']([^"']+)["']""", RegexOption.IGNORE_CASE),
+            )
+        for (pattern in metaPatterns) {
+            val raw = pattern.find(html)?.groupValues?.getOrNull(1) ?: continue
+            val resolved = resolveRelativeUrl(baseUrl, decodeHtmlEntities(raw))
+            val normalized = normalizeImageUrl(resolved)
+            if (normalized != null && !normalized.contains("lh3.googleusercontent.com/J6_coFbogxhRI9iM864NL_liGXvsQp2AupsKei7z0cNNfDvGUmWUy20nuUhkREQyrpY4bEeIBuc")) {
+                return normalized
+            }
+        }
+        return null
+    }
+
+    private fun normalizeImageUrl(raw: String?): String? {
+        val cleaned = decodeHtmlEntities(raw?.trim().orEmpty())
+        if (cleaned.isEmpty()) return null
+        val withScheme = if (cleaned.startsWith("//")) "https:$cleaned" else cleaned
+        if (!withScheme.startsWith("http://", ignoreCase = true) && !withScheme.startsWith("https://", ignoreCase = true)) {
+            return null
+        }
+        return withScheme
+    }
+
+    private fun resolveRelativeUrl(
+        baseUrl: String,
+        target: String,
+    ): String? =
+        runCatching {
+            URI(baseUrl).resolve(target.trim()).toString()
+        }.getOrNull()
+
+    private fun decodeHtmlEntities(value: String): String =
+        value
+            .replace("&amp;", "&")
+            .replace("&quot;", "\"")
+            .replace("&#39;", "'")
+            .replace("&apos;", "'")
 
     private fun parsePubDate(raw: String): Long {
         if (raw.isEmpty()) return System.currentTimeMillis()

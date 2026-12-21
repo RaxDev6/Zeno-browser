@@ -14,7 +14,10 @@ import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import mozilla.components.compose.base.theme.acornPrivateColorScheme
 import org.mozilla.fenix.theme.FirefoxTheme
@@ -28,11 +31,11 @@ import mozilla.components.compose.base.theme.Theme
 
 private val ZenDark: ColorScheme =
     darkColorScheme(
-        primary = Color(0xFFF0A987), // the one accent
-        onPrimary = Color(0xFF3A1D10),
+        primary = Color(0xFFA9502D), // exact same accent as Light Mode
+        onPrimary = Color(0xFFFFFFFF),
         primaryContainer = Color(0xFF5A3322),
         onPrimaryContainer = Color(0xFFFFDBCB),
-        inversePrimary = Color(0xFF9A4E2F),
+        inversePrimary = Color(0xFFA9502D),
         secondary = Color(0xFFC9C5CE),
         onSecondary = Color(0xFF2F2E34),
         secondaryContainer = Color(0xFF3A3940),
@@ -47,7 +50,7 @@ private val ZenDark: ColorScheme =
         onSurface = Color(0xFFECEAF0),
         surfaceVariant = Color(0xFF2C2B31),
         onSurfaceVariant = Color(0xFFA8A6AE),
-        surfaceTint = Color(0xFFF0A987),
+        surfaceTint = Color(0xFFA9502D),
         inverseSurface = Color(0xFFECEAF0),
         inverseOnSurface = Color(0xFF2F2E34),
         outline = Color(0xFF5C5A62),
@@ -167,6 +170,9 @@ fun ZenoTheme(
     pureBlack: Boolean = false,
     content: @Composable () -> Unit,
 ) {
+    val context = LocalContext.current
+    ZenoBrowserThemes.ensureLoaded(context)
+    val selectedThemeKey by ZenoBrowserThemes.selectedThemeKey.collectAsState()
     MaterialTheme(
         colorScheme =
             when {
@@ -175,7 +181,15 @@ fun ZenoTheme(
                 spaceAccent != null -> zenColorScheme(darkTheme).withSpaceAccent(spaceAccent, darkTheme)
                 darkTheme -> ZenDark
                 else -> ZenLight
-            }.let { if (pureBlack && darkTheme && !isPrivate) it.pureBlack() else it },
+            }.let { base ->
+                val withTheme =
+                    if (!isPrivate) {
+                        ZenoBrowserThemes.applyToColorScheme(base, selectedThemeKey, darkTheme)
+                    } else {
+                        base
+                    }
+                if (pureBlack && darkTheme && !isPrivate) withTheme.pureBlack() else withTheme
+            },
         shapes = ZenShapes,
         content = content,
     )

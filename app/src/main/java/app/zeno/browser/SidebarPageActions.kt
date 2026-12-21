@@ -5,10 +5,12 @@
 package app.zeno.browser
 
 import android.app.Activity
+import androidx.core.os.bundleOf
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import mozilla.appservices.places.BookmarkRoot
 import mozilla.components.browser.state.selector.selectedTab
 import mozilla.components.browser.state.state.TabSessionState
 import mozilla.components.concept.engine.prompt.ShareData
@@ -17,6 +19,8 @@ import mozilla.components.support.ktx.kotlin.getOrigin
 import mozilla.components.support.ktx.kotlin.isContentUrl
 import org.mozilla.fenix.HomeActivity
 import org.mozilla.fenix.NavGraphDirections
+import org.mozilla.fenix.R
+import org.mozilla.fenix.components.appstate.AppAction
 import org.mozilla.fenix.components.menu.MenuAccessPoint
 import org.mozilla.fenix.components.share.ShareSource
 import org.mozilla.fenix.tabstray.redux.state.Page
@@ -78,6 +82,68 @@ object SidebarPageActions {
                 )
             },
         )
+    }
+
+    /** Executes a user-configured quick shortcut from the Address Bar. */
+    fun runAddressShortcut(
+        activity: Activity,
+        shortcut: AddressBarShortcut,
+    ) {
+        val home = activity as? HomeActivity ?: return
+        val components = home.components
+        val navController = sidebarNavController(home)
+        val selectedTab = components.core.store.state.selectedTab
+
+        fun openUrl(url: String) {
+            val hasSelectedTab = selectedTab != null
+            components.useCases.fenixBrowserUseCases.loadUrlOrSearch(
+                searchTermOrURL = url,
+                newTab = !hasSelectedTab,
+            )
+            runCatching { navController?.navigate(NavGraphDirections.actionGlobalBrowser()) }
+        }
+
+        when (shortcut) {
+            AddressBarShortcut.WEATHER -> openUrl(AddressBarShortcut.WEATHER_URL)
+            AddressBarShortcut.GOOGLE_SEARCH -> openUrl(AddressBarShortcut.GOOGLE_SEARCH_URL)
+            AddressBarShortcut.GOOGLE_AI_MODE -> openUrl(AddressBarShortcut.GOOGLE_AI_MODE_URL)
+            AddressBarShortcut.TRANSLATE_PAGE -> {
+                if (selectedTab != null && selectedTab.content.url.isShareable()) {
+                    runCatching {
+                        navController?.navigate(
+                            R.id.translationsDialogFragment,
+                            bundleOf("sessionId" to selectedTab.id),
+                        )
+                    }
+                }
+            }
+            AddressBarShortcut.DESKTOP_SITE -> {
+                if (selectedTab != null && selectedTab.content.url.isShareable()) {
+                    components.useCases.sessionUseCases.requestDesktopSite(
+                        enable = !selectedTab.content.desktopMode,
+                        tabId = selectedTab.id,
+                    )
+                }
+            }
+            AddressBarShortcut.FIND_IN_PAGE -> {
+                if (selectedTab != null && selectedTab.content.url.isShareable()) {
+                    components.appStore.dispatch(AppAction.FindInPageAction.FindInPageStarted)
+                }
+            }
+            AddressBarShortcut.DOWNLOADS -> {
+                runCatching { navController?.navigate(NavGraphDirections.actionGlobalDownloadsFragment()) }
+            }
+            AddressBarShortcut.BOOKMARKS -> {
+                runCatching { navController?.navigate(NavGraphDirections.actionGlobalBookmarkFragment(BookmarkRoot.Mobile.id)) }
+            }
+            AddressBarShortcut.HISTORY -> {
+                runCatching { navController?.navigate(NavGraphDirections.actionGlobalHistoryFragment()) }
+            }
+            AddressBarShortcut.QR_SCANNER -> {
+                components.appStore.dispatch(AppAction.QrScannerAction.QrScannerRequested)
+            }
+            AddressBarShortcut.SHARE_PAGE -> sharePage(home)
+        }
     }
 
     /** Fenix's site panel (permissions, trackers blocked, certificate) for the selected tab. */
