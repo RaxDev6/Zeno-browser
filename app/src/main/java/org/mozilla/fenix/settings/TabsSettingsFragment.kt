@@ -6,6 +6,7 @@ package org.mozilla.fenix.settings
 
 import android.os.Bundle
 import android.view.View
+import androidx.navigation.fragment.findNavController
 import androidx.navigation.fragment.navArgs
 import androidx.preference.PreferenceFragmentCompat
 import androidx.preference.SwitchPreferenceCompat
@@ -94,6 +95,16 @@ class TabsSettingsFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFragm
         radioOneMonth.onClickListener(::enableInactiveTabsSetting)
 
         setupRadioGroups()
+
+        // ZENO-HOOK: permanent compact help card showing how to access the left-edge sidebar tabs.
+        findPreference<app.zeno.browser.settings.SidebarTabsHelpPreference>("zeno_tabs_sidebar_help")?.onTryItNow = {
+            app.zeno.browser.SidebarGate.revealed.value = true
+            val nav = findNavController()
+            if (!nav.popBackStack(R.id.browserFragment, inclusive = false)) {
+                nav.popBackStack(R.id.homeFragment, inclusive = false)
+            }
+        }
+        // ZENO-HOOK-END
     }
 
     private fun setupRadioGroups() {

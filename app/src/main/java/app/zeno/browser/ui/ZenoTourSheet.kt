@@ -15,12 +15,20 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -119,7 +127,7 @@ import mozilla.components.ui.icons.R as iconsR
 private const val UBLOCK_ORIGIN_ID = "uBlock0@raymondhill.net"
 private const val UBLOCK_ORIGIN_FALLBACK_URL =
     "https://addons.mozilla.org/firefox/downloads/latest/ublock-origin/latest.xpi"
-private const val SETUP_PAGE_COUNT = 5
+private const val SETUP_PAGE_COUNT = 6
 
 /** Full-screen Zen-inspired setup experience shown on first launch or from Zeno Settings. */
 class ZenoTourSheet : DialogFragment() {
@@ -466,6 +474,9 @@ internal fun ZenoTourContent(
                 scope.launch { pagerState.animateScrollToPage(4) }
             }
             4 -> {
+                scope.launch { pagerState.animateScrollToPage(5) }
+            }
+            5 -> {
                 if (!fxaStartFresh && fxaAccount == null) {
                     launchFirefoxSignIn()
                 } else {
@@ -578,6 +589,14 @@ internal fun ZenoTourContent(
                                         selectedAppIds.add(id)
                                     }
                                 },
+                            )
+                        4 ->
+                            VerticalTabsTutorialPanel(
+                                cardBg = cardBg,
+                                cardBorder = cardBorder,
+                                accentColor = animatedAccentColor,
+                                onBg = onBg,
+                                onBgMuted = onBgMuted,
                             )
                         else ->
                             FxASignInSetupPanel(
@@ -735,6 +754,7 @@ private fun stepCopy(index: Int): Pair<String, String> =
         1 -> stringResource(R.string.zeno_setup_search_title) to stringResource(R.string.zeno_setup_search_body)
         2 -> stringResource(R.string.zeno_setup_adblock_title) to stringResource(R.string.zeno_setup_adblock_body)
         3 -> stringResource(R.string.zeno_setup_apps_title) to stringResource(R.string.zeno_setup_apps_body)
+        4 -> stringResource(R.string.zeno_setup_vertical_tabs_title) to stringResource(R.string.zeno_setup_vertical_tabs_body)
         else -> stringResource(R.string.zeno_setup_fxa_title) to stringResource(R.string.zeno_setup_fxa_body)
     }
 
@@ -1388,3 +1408,251 @@ internal fun tourModes(phone: Boolean): List<SidebarMode> =
     } else {
         SidebarMode.available(SidebarTier.Tablet)
     }
+
+@Composable
+private fun VerticalTabsTutorialPanel(
+    cardBg: Color,
+    cardBorder: Color,
+    accentColor: Color,
+    onBg: Color,
+    onBgMuted: Color,
+) {
+    var sidebarOpen by remember { mutableStateOf(false) }
+    var hasTriedOpen by remember { mutableStateOf(false) }
+    var hasTriedClose by remember { mutableStateOf(false) }
+
+    val transition = rememberInfiniteTransition(label = "vertical_tabs_tutorial_arrow")
+    val arrowProgress by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec =
+            infiniteRepeatable(
+                animation = tween(durationMillis = 1500, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart,
+            ),
+        label = "arrow_progress",
+    )
+
+    val drawerWidth = 112.dp
+    val animatedDrawerOffset by animateDpAsState(
+        targetValue = if (sidebarOpen) 0.dp else -drawerWidth,
+        animationSpec = spring(dampingRatio = 0.8f, stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow),
+        label = "demo_drawer_offset",
+    )
+
+    val statusText =
+        when {
+            hasTriedOpen && hasTriedClose -> stringResource(R.string.zeno_setup_vertical_tabs_tried)
+            sidebarOpen -> stringResource(R.string.zeno_setup_vertical_tabs_try_close_hint)
+            else -> stringResource(R.string.zeno_setup_vertical_tabs_try_hint)
+        }
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        // Interactive phone browser screen illustration
+        Box(
+            modifier =
+                Modifier
+                    .width(216.dp)
+                    .height(320.dp)
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(cardBg)
+                    .border(2.dp, cardBorder, RoundedCornerShape(24.dp))
+                    .pointerInput(sidebarOpen) {
+                        var totalDrag = 0f
+                        detectHorizontalDragGestures(
+                            onDragStart = { totalDrag = 0f },
+                            onHorizontalDrag = { _, dragAmount -> totalDrag += dragAmount },
+                            onDragEnd = {
+                                if (!sidebarOpen && totalDrag > 32f) {
+                                    sidebarOpen = true
+                                    hasTriedOpen = true
+                                } else if (sidebarOpen && totalDrag < -32f) {
+                                    sidebarOpen = false
+                                    hasTriedClose = true
+                                }
+                            },
+                        )
+                    },
+        ) {
+            // Mock webpage content lines
+            Column(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 24.dp, vertical = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Box(
+                    Modifier
+                        .fillMaxWidth(0.55f)
+                        .height(14.dp)
+                        .clip(RoundedCornerShape(7.dp))
+                        .background(onBgMuted.copy(alpha = 0.22f)),
+                )
+                repeat(4) { idx ->
+                    Box(
+                        Modifier
+                            .fillMaxWidth(if (idx == 3) 0.7f else 1f)
+                            .height(10.dp)
+                            .clip(RoundedCornerShape(5.dp))
+                            .background(onBgMuted.copy(alpha = 0.14f)),
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(64.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(onBgMuted.copy(alpha = 0.10f)),
+                )
+            }
+
+            // Mock bottom address bar
+            Box(
+                modifier =
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(horizontal = 14.dp, vertical = 14.dp)
+                        .fillMaxWidth()
+                        .height(30.dp)
+                        .clip(RoundedCornerShape(15.dp))
+                        .background(onBgMuted.copy(alpha = 0.16f)),
+            )
+
+            // Animated swipe hint arrow pointing from left handle to right when closed
+            if (!sidebarOpen) {
+                Canvas(
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    val y = size.height * 0.60f
+                    val startX = 18.dp.toPx()
+                    val endX = startX + 76.dp.toPx() * arrowProgress
+                    val alpha = (1f - arrowProgress * 0.3f).coerceIn(0.25f, 1f)
+                    val color = accentColor.copy(alpha = alpha)
+                    drawLine(
+                        color = color,
+                        start = Offset(startX, y),
+                        end = Offset(endX, y),
+                        strokeWidth = 3.dp.toPx(),
+                        cap = StrokeCap.Round,
+                    )
+                    if (endX - startX > 10.dp.toPx()) {
+                        val head = 7.dp.toPx()
+                        drawLine(
+                            color = color,
+                            start = Offset(endX, y),
+                            end = Offset(endX - head, y - head),
+                            strokeWidth = 3.dp.toPx(),
+                            cap = StrokeCap.Round,
+                        )
+                        drawLine(
+                            color = color,
+                            start = Offset(endX, y),
+                            end = Offset(endX - head, y + head),
+                            strokeWidth = 3.dp.toPx(),
+                            cap = StrokeCap.Round,
+                        )
+                    }
+                }
+            }
+
+            // Interactive mini sidebar drawer
+            if (animatedDrawerOffset > -drawerWidth + 1.dp) {
+                Box(
+                    modifier =
+                        Modifier
+                            .fillMaxHeight()
+                            .width(drawerWidth)
+                            .padding(end = 0.dp)
+                            .clip(RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp))
+                            .background(cardBg)
+                            .border(1.dp, cardBorder, RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp))
+                            .padding(horizontal = 10.dp, vertical = 22.dp),
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        repeat(5) { idx ->
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .height(26.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(
+                                            if (idx == 0) accentColor.copy(alpha = 0.22f) else onBgMuted.copy(alpha = 0.1f),
+                                        )
+                                        .padding(horizontal = 8.dp),
+                            ) {
+                                Box(
+                                    Modifier
+                                        .size(8.dp)
+                                        .clip(CircleShape)
+                                        .background(if (idx == 0) accentColor else onBgMuted.copy(alpha = 0.4f)),
+                                )
+                                Box(
+                                    Modifier
+                                        .weight(1f)
+                                        .height(6.dp)
+                                        .clip(RoundedCornerShape(3.dp))
+                                        .background(onBgMuted.copy(alpha = 0.35f)),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Highlighted pull-handle marker on the left edge at ~60% height
+            Box(
+                modifier =
+                    Modifier
+                        .align(Alignment.TopStart)
+                        .padding(top = 166.dp)
+                        .size(width = 34.dp, height = 64.dp)
+                        .clickable(
+                            role = Role.Button,
+                            onClick = {
+                                if (sidebarOpen) {
+                                    sidebarOpen = false
+                                    hasTriedClose = true
+                                } else {
+                                    sidebarOpen = true
+                                    hasTriedOpen = true
+                                }
+                            },
+                        ),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                Box(
+                    modifier =
+                        Modifier
+                            .size(width = 11.dp, height = 52.dp)
+                            .clip(RoundedCornerShape(topEnd = 8.dp, bottomEnd = 8.dp))
+                            .background(accentColor),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(
+                        Modifier
+                            .size(width = 2.5.dp, height = 18.dp)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(Color.White.copy(alpha = 0.9f)),
+                    )
+                }
+            }
+        }
+
+        Text(
+            text = statusText,
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (hasTriedOpen && hasTriedClose) accentColor else onBgMuted,
+            textAlign = TextAlign.Center,
+            fontWeight = if (hasTriedOpen && hasTriedClose) FontWeight.SemiBold else FontWeight.Normal,
+        )
+    }
+}

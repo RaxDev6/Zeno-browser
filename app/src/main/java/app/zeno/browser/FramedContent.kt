@@ -27,8 +27,8 @@ data class FrameInsets(
 )
 
 /**
- * Content insets for a docked Sidebar of [dockedWidthPx] on [side]. When [framed] is false (no
- * Sidebar on this screen or window) the content is edge to edge, as in plain Fenix.
+ * Content insets for a docked Sidebar of [dockedWidthPx] on [side]. Webpages are rendered
+ * edge-to-edge with no outer frame gutter margins around the content panel.
  */
 fun frameInsets(
     dockedWidthPx: Int,
@@ -36,12 +36,7 @@ fun frameInsets(
     framed: Boolean,
     side: SidebarSide = SidebarSide.Left,
 ): FrameInsets {
-    val left =
-        if (!framed) {
-            FrameInsets(dockedWidthPx, 0, 0, 0)
-        } else {
-            FrameInsets(start = dockedWidthPx + gutterPx, top = gutterPx, end = gutterPx, bottom = gutterPx)
-        }
+    val left = FrameInsets(start = dockedWidthPx, top = 0, end = 0, bottom = 0)
     return if (side == SidebarSide.Right) left.copy(start = left.end, end = left.start) else left
 }
 

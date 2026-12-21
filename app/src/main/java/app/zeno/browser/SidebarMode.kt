@@ -290,8 +290,8 @@ open class SidebarModeStore(
     /** Whether the Sidebar Flap shows in Auto-Hide Mode. */
     val flapEnabled = flag(KEY_FLAP, true)
 
-    /** Where the Sidebar Flap sits along the edge: 0 at the top, 1 at the bottom. */
-    val flapPosition = number(KEY_FLAP_POSITION, 0.5f)
+    /** Where the Sidebar Flap sits along the edge: 0 at the top, 1 at the bottom (default ~60% down). */
+    val flapPosition = number(KEY_FLAP_POSITION, 0.6f)
 
     private val arrangedEssentialsPortrait = number(KEY_ARRANGED_ESSENTIALS_PORTRAIT, NOT_ARRANGED)
     private val arrangedPinnedPortrait = number(KEY_ARRANGED_PINNED_PORTRAIT, NOT_ARRANGED)
@@ -423,10 +423,10 @@ open class SidebarModeStore(
     val accent = text(KEY_ACCENT, DEFAULT_SPACE_ACCENT)
 
     /** Whether content sits in a rounded frame beside the Sidebar. */
-    val roundedFrame = flag(KEY_ROUNDED_FRAME, true)
+    val roundedFrame = flag(KEY_ROUNDED_FRAME, false)
 
-    /** How round the page frame's corners are, in dp (0..24); 12 is the 1.2 look (ticket 29). */
-    val frameCornerRadius = number(KEY_FRAME_CORNER_RADIUS, 12f)
+    /** How round the page frame's corners are, in dp (0..24). */
+    val frameCornerRadius = number(KEY_FRAME_CORNER_RADIUS, 0f)
 
     /** How much the Sidebar animates. */
     val animations = choice(KEY_ANIMATIONS, AnimationLevel.Full)

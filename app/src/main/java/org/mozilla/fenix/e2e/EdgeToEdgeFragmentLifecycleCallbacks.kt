@@ -80,8 +80,8 @@ class EdgeToEdgeFragmentLifecycleCallbacks : FragmentLifecycleCallbacks() {
          *   shown.
          */
         fun register(supportFragmentManager: FragmentManager, window: Window) {
-            // Matching the same API guard used for the methods controlling the edge-to-edge insets.
-            if (SDK_INT < VERSION_CODES.TIRAMISU) return
+            // Matching the same API guard used for the methods controlling the edge-to-edge insets (Android 11 / API 30+).
+            if (SDK_INT < VERSION_CODES.R) return
             enableEdgeToEdge(window)
 
             val contentView = window.peekDecorView()?.findViewById<ViewGroup>(android.R.id.content)

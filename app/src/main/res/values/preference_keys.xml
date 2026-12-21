@@ -715,4 +715,17 @@
     <string name="pref_key_zeno_new_tab_behavior" translatable="false">pref_key_zeno_new_tab_behavior</string>
     <string name="pref_key_zeno_google_ai_mode" translatable="false">pref_key_zeno_google_ai_mode</string>
     <string name="pref_key_zeno_home_widgets" translatable="false">pref_key_zeno_home_widgets</string>
+    <!-- Zeno News -->
+    <string name="pref_key_zeno_google_news_enabled" translatable="false">pref_key_zeno_google_news_enabled</string>
+    <string name="pref_key_zeno_google_news_setup_completed" translatable="false">pref_key_zeno_google_news_setup_completed</string>
+    <string name="pref_key_zeno_google_news_topics" translatable="false">pref_key_zeno_google_news_topics</string>
+    <string name="pref_key_zeno_google_news_feed_visible" translatable="false">pref_key_zeno_google_news_feed_visible</string>
+    <string name="pref_key_zeno_google_news_edit_interests" translatable="false">pref_key_zeno_google_news_edit_interests</string>
+    <string name="pref_key_zeno_google_news_reset" translatable="false">pref_key_zeno_google_news_reset</string>
+    <string name="pref_key_zeno_news_provider_id" translatable="false">pref_key_zeno_news_provider_id</string>
+    <string name="pref_key_zeno_news_custom_providers" translatable="false">pref_key_zeno_news_custom_providers</string>
+    <string name="pref_key_zeno_news_add_provider" translatable="false">pref_key_zeno_news_add_provider</string>
+
+    <!-- Zeno Media Settings -->
+    <string name="pref_key_zeno_media" translatable="false">pref_key_zeno_media</string>
 </resources>

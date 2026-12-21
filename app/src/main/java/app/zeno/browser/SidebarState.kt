@@ -179,8 +179,8 @@ data class SidebarMedia(
     val icon: Bitmap? = null,
 )
 
-/** Whether content sits in a rounded frame beside the Sidebar: while it shows, if Rounded frame is on. */
-val SidebarUiState.framesContent: Boolean get() = isVisible && look.roundedFrame
+/** Whether content sits in a rounded frame beside the Sidebar. Disabled for edge-to-edge pages. */
+val SidebarUiState.framesContent: Boolean get() = false
 
 /**
  * Whether the Auto-Hide tray must snap home instead of animating: Collapsed Mode's reveal overlay

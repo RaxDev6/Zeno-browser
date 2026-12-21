@@ -690,6 +690,15 @@
             app:exitAnim="@anim/slide_out_left"
             app:popEnterAnim="@anim/slide_in_left"
             app:popExitAnim="@anim/slide_out_right" />
+        <!-- ZENO-HOOK: Settings -> Media -->
+        <action
+            android:id="@+id/action_settingsFragment_to_zenoMediaSettingsFragment"
+            app:destination="@id/zenoMediaSettingsFragment"
+            app:enterAnim="@anim/slide_in_right"
+            app:exitAnim="@anim/slide_out_left"
+            app:popEnterAnim="@anim/slide_in_left"
+            app:popExitAnim="@anim/slide_out_right" />
+        <!-- ZENO-HOOK-END -->
         <action
             android:id="@+id/action_settingsFragment_to_privateBrowsingFragment"
             app:destination="@id/privateBrowsingFragment"
@@ -1119,6 +1128,10 @@
         android:id="@+id/zenoSettingsFragment"
         android:name="app.zeno.browser.settings.ZenoSettingsFragment"
         android:label="@string/zeno_settings_title" />
+    <fragment
+        android:id="@+id/zenoMediaSettingsFragment"
+        android:name="app.zeno.browser.settings.ZenoMediaSettingsFragment"
+        android:label="@string/zeno_media_settings_title" />
     <!-- ZENO-HOOK-END -->
     <fragment
         android:id="@+id/customizationFragment"

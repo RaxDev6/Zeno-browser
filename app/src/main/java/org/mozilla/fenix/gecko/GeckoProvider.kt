@@ -5,6 +5,7 @@
 package org.mozilla.fenix.gecko
 
 import android.content.Context
+import androidx.annotation.OptIn
 import androidx.annotation.VisibleForTesting
 import kotlinx.coroutines.CoroutineScope
 import mozilla.components.browser.engine.gecko.autofill.GeckoAutocompleteStorageDelegate
@@ -18,12 +19,19 @@ import mozilla.components.lib.crash.handler.CrashHandlerService
 import mozilla.components.lib.crash.store.CrashAction
 import mozilla.components.service.sync.autofill.GeckoCreditCardsAddressesStorageDelegate
 import mozilla.components.service.sync.logins.GeckoLoginStorageDelegate
+import mozilla.components.support.base.log.logger.Logger
 import org.mozilla.fenix.Config
 import org.mozilla.fenix.components.appstate.AppAction
 import org.mozilla.fenix.ext.components
 import org.mozilla.fenix.nimbus.FxNimbus
+import org.mozilla.geckoview.ExperimentalGeckoViewApi
+import org.mozilla.geckoview.GeckoPreferenceController
 import org.mozilla.geckoview.GeckoRuntime
 import org.mozilla.geckoview.GeckoRuntimeSettings
+
+private const val PREF_CUBEB_LATENCY_PLAYBACK_MS = "media.cubeb_latency_playback_ms"
+private const val CUBEB_LATENCY_PLAYBACK_MS = 50
+private val logger = Logger("GeckoProvider")
 
 object GeckoProvider {
     private var runtime: GeckoRuntime? = null
@@ -71,6 +79,13 @@ object GeckoProvider {
         }
 
         val geckoRuntime = GeckoRuntime.create(context, runtimeSettings)
+
+        // ZENO-HOOK: mitigate AudioTrack/Cubeb buffer underruns during DRM playback (e.g. Netflix, ZEE5, Hotstar)
+        // on Android 11+ while preserving Widevine DRM, A/V sync, and hardware decoding quality.
+        applyMediaAudioLatencyPrefs()
+        // ZENO-HOOK: apply persisted Settings -> Media GeckoView prefs (Widevine DRM & background media).
+        app.zeno.browser.ZenoMediaSettings.applyGeckoPrefs(appContext)
+        // ZENO-HOOK-END
 
         geckoRuntime.autocompleteStorageDelegate =
             GeckoAutocompleteStorageDelegate(
@@ -144,5 +159,23 @@ object GeckoProvider {
                 .fissionEnabled(context.components.settings.isFissionEnabled)
 
         return builder.build()
+    }
+
+    @OptIn(ExperimentalGeckoViewApi::class)
+    private fun applyMediaAudioLatencyPrefs() {
+        runCatching {
+            GeckoPreferenceController.setGeckoPref(
+                PREF_CUBEB_LATENCY_PLAYBACK_MS,
+                CUBEB_LATENCY_PLAYBACK_MS,
+                GeckoPreferenceController.PREF_BRANCH_DEFAULT,
+            ).accept(
+                {},
+                { error ->
+                    logger.warn("Failed to set $PREF_CUBEB_LATENCY_PLAYBACK_MS=$CUBEB_LATENCY_PLAYBACK_MS", error)
+                },
+            )
+        }.onFailure { error ->
+            logger.warn("Failed to apply Cubeb audio latency preference", error)
+        }
     }
 }

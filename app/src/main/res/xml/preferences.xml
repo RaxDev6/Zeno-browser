@@ -79,6 +79,11 @@
             app:iconSpaceReserved="false"
             android:title="@string/preferences_customize" />
 
+        <androidx.preference.Preference
+            android:key="@string/pref_key_zeno_media"
+            app:iconSpaceReserved="false"
+            android:title="@string/zeno_media_settings_title" />
+
         <androidx.preference.SwitchPreferenceCompat
             android:defaultValue="false"
             android:key="@string/pref_key_zeno_night_mode"
@@ -150,7 +155,7 @@
         <androidx.preference.Preference
             android:key="@string/pref_key_private_browsing"
             app:iconSpaceReserved="false"
-            android:title="@string/preferences_private_browsing_options" />
+            android:title="@string/zeno_settings_incognito_title" />
 
         <org.mozilla.fenix.settings.IPProtectionPreference
             android:key="@string/pref_key_ip_protection_settings"
