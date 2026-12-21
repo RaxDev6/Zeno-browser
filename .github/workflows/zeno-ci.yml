@@ -60,20 +60,20 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
 
-      - name: Build zenoDebug
+      - name: Build debug
         env:
           GRADLE_OPTS: -Dorg.gradle.jvmargs="-XX:MaxMetaspaceSize=1g -Xms1g -Xmx5g" -Dorg.gradle.workers.max=2
-        run: ./gradlew app:assembleZenoDebug -Pkotlin.compiler.execution.strategy=in-process --stacktrace --no-daemon
+        run: ./gradlew app:assembleDebug -Pkotlin.compiler.execution.strategy=in-process --stacktrace --no-daemon
 
       - name: Zeno unit tests
         env:
           GRADLE_OPTS: -Dorg.gradle.jvmargs="-XX:MaxMetaspaceSize=1g -Xms1g -Xmx5g" -Dorg.gradle.workers.max=2
-        run: ./gradlew -PtestBuildType=zenoDebug -PzenoTests -Pkotlin.compiler.execution.strategy=in-process app:testZenoDebugUnitTest --tests 'app.zeno.browser.*' --no-daemon
+        run: ./gradlew -PtestBuildType=debug -PzenoTests -Pkotlin.compiler.execution.strategy=in-process app:testDebugUnitTest --tests 'app.zeno.browser.*' --no-daemon
 
       # Private repos: 2 CPU / 8 GB runners, ~2,000 min and 500 MB storage per month.
       - name: Upload arm64 debug APK
         uses: actions/upload-artifact@v7
         with:
           name: zeno-debug-arm64
-          path: gradle/build/app/outputs/apk/zenoDebug/*arm64-v8a*.apk
+          path: gradle/build/app/outputs/apk/debug/*arm64-v8a*.apk
           retention-days: 3
