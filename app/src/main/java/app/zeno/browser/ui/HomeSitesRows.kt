@@ -367,7 +367,7 @@ private fun HomeSitesSectionCard(
     onHideWidget: () -> Unit,
 ) {
     val dark = isSystemInDarkTheme()
-    val cardFill = if (dark) Color.White.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.045f)
+    val cardFill = if (dark) Color.Black.copy(alpha = 0.34f) else Color.Black.copy(alpha = 0.045f)
     val cardBorder = if (dark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.07f)
 
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -560,7 +560,7 @@ private fun AddSiteTile(
     onClick: () -> Unit,
 ) {
     val dark = isSystemInDarkTheme()
-    val circleBg = if (dark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.07f)
+    val circleBg = if (dark) Color.Black.copy(alpha = 0.34f) else Color.Black.copy(alpha = 0.07f)
 
     Column(
         modifier =

@@ -79,7 +79,7 @@ class TrustPanelStore(
                         PhoneFeature.AUTOPLAY -> {
                             WebsitePermission.Autoplay(
                                 autoplayValue = sitePermissions.toAutoplayValue(settings),
-                                isVisible = sitePermissions != null || permissionHighlights.isAutoPlayBlocking,
+                                isVisible = true,
                                 deviceFeature = phoneFeature,
                             )
                         }

@@ -5,7 +5,6 @@
 package app.zeno.browser
 
 import android.content.Context
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.preference.Preference
 import androidx.preference.PreferenceManager
@@ -93,7 +92,7 @@ class ZenoWhatsNewTest {
 
         assertEquals("A bold and code.", text.text)
         assertTrue(text.spanStyles.any { it.item.fontWeight == FontWeight.Bold })
-        assertTrue(text.spanStyles.any { it.item.fontFamily == FontFamily.Monospace })
+        assertTrue(text.spanStyles.any { it.item.fontWeight == FontWeight.SemiBold })
     }
 
     @Test

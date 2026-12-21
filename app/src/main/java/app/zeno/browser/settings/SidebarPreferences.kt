@@ -558,42 +558,13 @@ object SidebarPreferences {
         group: PreferenceGroup,
         store: SidebarModeStore,
     ) {
-        val options = SidebarAppearance.entries
-        val stylePref =
-            group.findPreference<Preference>(APPEARANCE_KEY)
-                ?: Preference(context).apply {
-                    key = APPEARANCE_KEY
-                    title = context.getString(R.string.zeno_sidebar_appearance_title)
-                    isPersistent = false
-                    isIconSpaceReserved = false
-                    group.addPreference(this)
-                }
-
-        fun labelFor(style: SidebarAppearance): String =
-            when (style) {
-                SidebarAppearance.Minimal -> context.getString(R.string.zeno_sidebar_appearance_minimal)
-                SidebarAppearance.Floating -> context.getString(R.string.zeno_sidebar_appearance_floating)
-                SidebarAppearance.Compact -> context.getString(R.string.zeno_sidebar_appearance_compact)
-                SidebarAppearance.AutoHide -> context.getString(R.string.zeno_sidebar_appearance_autohide)
-                SidebarAppearance.Custom -> context.getString(R.string.zeno_sidebar_appearance_custom)
-            }
-
-        fun summaryFor(style: SidebarAppearance): String =
-            when (style) {
-                SidebarAppearance.Minimal -> context.getString(R.string.zeno_sidebar_appearance_minimal_summary)
-                SidebarAppearance.Floating -> context.getString(R.string.zeno_sidebar_appearance_floating_summary)
-                SidebarAppearance.Compact -> context.getString(R.string.zeno_sidebar_appearance_compact_summary)
-                SidebarAppearance.AutoHide -> context.getString(R.string.zeno_sidebar_appearance_autohide_summary)
-                SidebarAppearance.Custom -> context.getString(R.string.zeno_sidebar_appearance_custom_summary)
-            }
-
         val opacityPref =
             group.findPreference<Preference>(CUSTOM_OPACITY_KEY)
                 ?: Preference(context).apply {
                     key = CUSTOM_OPACITY_KEY
                     isPersistent = false
                     isIconSpaceReserved = false
-                    group.addPreference(this)
+                    order = 1
                 }
         val radiusPref =
             group.findPreference<Preference>(CUSTOM_RADIUS_KEY)
@@ -601,12 +572,11 @@ object SidebarPreferences {
                     key = CUSTOM_RADIUS_KEY
                     isPersistent = false
                     isIconSpaceReserved = false
-                    group.addPreference(this)
+                    order = 2
                 }
 
         fun refresh() {
             val current = store.sidebarAppearance.value
-            stylePref.summary = "${labelFor(current)} — ${summaryFor(current)}"
             val isCustom = current == SidebarAppearance.Custom
             opacityPref.isVisible = isCustom
             radiusPref.isVisible = isCustom
@@ -621,28 +591,31 @@ object SidebarPreferences {
                     store.customSidebarCornerRadius.value.roundToInt(),
                 )
         }
-        refresh()
 
-        stylePref.setOnPreferenceClickListener {
-            val currentIndex = options.indexOf(store.sidebarAppearance.value).coerceAtLeast(0)
-            val labels = options.map { "${labelFor(it)} — ${summaryFor(it)}" }.toTypedArray()
-            MaterialAlertDialogBuilder(context)
-                .setTitle(R.string.zeno_sidebar_appearance_title)
-                .setSingleChoiceItems(labels, currentIndex) { dialog, which ->
-                    val chosen = options[which]
+        val picker =
+            findOrAdd(group, APPEARANCE_KEY, store.sidebarAppearance.value) {
+                SidebarStylePickerPreference(context, store, store.sidebarAppearance.value) { chosen ->
                     store.sidebarAppearance.set(chosen)
                     when (chosen) {
                         SidebarAppearance.AutoHide -> store.chosenMode.set(SidebarMode.AutoHide)
                         SidebarAppearance.Compact -> store.chosenMode.set(SidebarMode.Collapsed)
                         else -> Unit
                     }
-                    dialog.dismiss()
                     refresh()
+                }.apply {
+                    title = context.getString(R.string.zeno_sidebar_appearance_title)
+                    order = 0
                 }
-                .setNegativeButton(android.R.string.cancel, null)
-                .show()
-            true
+            }
+        picker.show(store.sidebarAppearance.value)
+
+        if (group.findPreference<Preference>(CUSTOM_OPACITY_KEY) == null) {
+            group.addPreference(opacityPref)
         }
+        if (group.findPreference<Preference>(CUSTOM_RADIUS_KEY) == null) {
+            group.addPreference(radiusPref)
+        }
+        refresh()
 
         opacityPref.setOnPreferenceClickListener {
             val steps = listOf(0, 10, 20, 35, 50, 70, 85, 100)

@@ -54,7 +54,7 @@ enum class PhoneFeature(val androidPermissionsList: Array<String>) : Parcelable 
             if (isAndroidPermissionGranted(context)) {
                 when (this) {
                     AUTOPLAY_AUDIBLE ->
-                        when (settings?.getAutoplayUserSetting() ?: AUTOPLAY_BLOCK_ALL) {
+                        when (settings?.getAutoplayUserSetting() ?: AUTOPLAY_ALLOW_ALL) {
                             AUTOPLAY_ALLOW_ALL -> R.string.preference_option_autoplay_allowed2
                             AUTOPLAY_ALLOW_ON_WIFI -> R.string.preference_option_autoplay_allowed_wifi_only2
                             AUTOPLAY_BLOCK_AUDIBLE -> R.string.preference_option_autoplay_block_audio2
@@ -165,7 +165,7 @@ enum class PhoneFeature(val androidPermissionsList: Array<String>) : Parcelable 
 
     private fun getDefault(): SitePermissionsRules.Action {
         return when (this) {
-            AUTOPLAY_AUDIBLE -> SitePermissionsRules.Action.BLOCKED
+            AUTOPLAY_AUDIBLE -> SitePermissionsRules.Action.ALLOWED
             AUTOPLAY_INAUDIBLE -> SitePermissionsRules.Action.ALLOWED
             else -> SitePermissionsRules.Action.ASK_TO_ALLOW
         }

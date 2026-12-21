@@ -64,10 +64,6 @@ class AboutFragment(private val toastHandler: ToastHandler = DefaultToastHandler
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         setupDebugMenu(binding.cardAppVersion, view.context.components.settings, lifecycle)
         populateAboutCards()
-
-        binding.cardSupportDeveloper.setOnClickListener {
-            showSupportDialog()
-        }
     }
 
     override fun onResume() {
@@ -189,10 +185,6 @@ class AboutFragment(private val toastHandler: ToastHandler = DefaultToastHandler
             R.string.zeno_about_card_legal_copyright,
             currentYear,
         )
-    }
-
-    private fun showSupportDialog() {
-        showSupportDialog(requireContext(), layoutInflater, toastHandler)
     }
 
     companion object {

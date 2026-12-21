@@ -42,11 +42,14 @@ object GoogleNewsRepository {
     private const val MAX_HTML_PEEK_BYTES = 262_144
     private const val CACHE_TTL_MS = 5 * 60 * 1000L
     private const val NEGATIVE_CACHE_TTL_MS = 2 * 60 * 1000L
-    private const val MAX_PARALLEL_TOPICS = 12
+    private const val MAX_PARALLEL_TOPICS = 16
     private const val MAX_ARTICLES_PER_FEED = 12
-    private const val MAX_TOTAL_ARTICLES = 48
-    private const val MAX_DISK_THUMB_FILES = 128
-    private const val MIN_BITMAP_DIMENSION = 48
+    private const val MAX_TOTAL_ARTICLES = 60
+    private const val MAX_DISK_THUMB_FILES = 160
+    private const val MAX_MEMORY_CACHE_BYTES = 16 * 1024 * 1024 // 16 MB
+    private const val MIN_BITMAP_WIDTH = 80
+    private const val MIN_BITMAP_HEIGHT = 60
+    private const val MAX_DESCRIPTION_CHARS = 160
     private const val USER_AGENT =
         "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Mobile Safari/537.36"
     private const val THUMB_CACHE_DIR = "zeno_news_thumbs"
@@ -66,7 +69,10 @@ object GoogleNewsRepository {
     @Volatile
     private var cachedFeed: CacheEntry? = null
 
-    private val thumbnailCache = object : LruCache<String, Bitmap>(64) {}
+    private val thumbnailCache =
+        object : LruCache<String, Bitmap>(MAX_MEMORY_CACHE_BYTES) {
+            override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount
+        }
     private val resolvedImageUrlCache = ConcurrentHashMap<String, String>()
     private val failedImageLookupCache = ConcurrentHashMap<String, NegativeCacheEntry>()
     private val failedImageUrlCache = ConcurrentHashMap<String, NegativeCacheEntry>()
@@ -294,6 +300,46 @@ object GoogleNewsRepository {
         invalidateCache()
     }
 
+    /**
+     * Returns multi-selected provider IDs across [languages].
+     * Defaults to each language's recommended providers (including Google News, Sakal, Lokmat, BBC News, The Hindu, NDTV, etc.).
+     */
+    fun getSelectedProviderIds(
+        context: Context,
+        languages: List<NewsLanguage> = getSelectedLanguages(context),
+    ): List<String> {
+        val activeLangs = languages.distinct().ifEmpty { listOf(NewsLanguage.ENGLISH) }
+        val available =
+            RegionalNewsSource.sourcesForLanguages(activeLangs) +
+                activeLangs.flatMap { getCustomRegionalSources(context, it) }
+        if (available.isEmpty()) return emptyList()
+
+        val rawUnified = context.components.settings.zenoNewsSelectedProvidersJson
+        val rawLegacy = context.components.settings.zenoNewsRegionalSourcesJson
+        val saved =
+            when {
+                rawUnified.isNotBlank() -> parseTopics(rawUnified)
+                rawLegacy.isNotBlank() -> parseTopics(rawLegacy)
+                else -> emptyList()
+            }
+        val valid = saved.filter { id -> available.any { it.id.equals(id, ignoreCase = true) } }
+        return valid.ifEmpty { RegionalNewsSource.defaultSourceIdsForLanguages(activeLangs) }
+    }
+
+    fun saveSelectedProviderIds(
+        context: Context,
+        providerIds: List<String>,
+    ) {
+        val clean = providerIds.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        val array = JSONArray()
+        clean.forEach { array.put(it) }
+        val json = array.toString()
+        val settings = context.components.settings
+        settings.zenoNewsSelectedProvidersJson = json
+        settings.zenoNewsRegionalSourcesJson = json
+        invalidateCache()
+    }
+
     fun saveSelectedTopicIds(
         context: Context,
         topicIds: List<String>,
@@ -308,6 +354,8 @@ object GoogleNewsRepository {
     fun resetPersonalization(context: Context) {
         val settings = context.components.settings
         settings.zenoGoogleNewsTopicsJson = "[]"
+        settings.zenoNewsSelectedProvidersJson = ""
+        settings.zenoNewsRegionalSourcesJson = ""
         settings.zenoGoogleNewsSetupCompleted = false
         invalidateCache()
     }
@@ -365,68 +413,102 @@ object GoogleNewsRepository {
 
             if (adapter.providerId == BuiltInNewsProvider.NEWS.id) {
                 val filterTopic = filterTopicId?.let { GoogleNewsTopic.fromIdOrLabel(it) }
+                val selectedTopics =
+                    selectedTopicIds.mapNotNull { token -> GoogleNewsTopic.fromIdOrLabel(token) }
                 for (lang in activeLanguages) {
-                    val builtInRegional = RegionalNewsSource.sourcesFor(lang)
-                    val regionalForLang =
-                        builtInRegional + customRegionalSources.filter { it.languageCode.equals(lang.code, ignoreCase = true) }
-                    if (lang == NewsLanguage.MARATHI && regionalForLang.isNotEmpty()) {
-                        val chosenSources =
-                            regionalForLang.filter { src ->
-                                enabledRegionalSourceIds.any { it.equals(src.id, ignoreCase = true) }
-                            }.ifEmpty { regionalForLang.filter { it.isDefault } }
+                    val builtInForLang = RegionalNewsSource.sourcesFor(lang)
+                    val allForLang =
+                        builtInForLang + customRegionalSources.filter { it.languageCode.equals(lang.code, ignoreCase = true) }
+                    val chosenSources =
+                        allForLang.filter { src ->
+                            enabledRegionalSourceIds.any { it.equals(src.id, ignoreCase = true) }
+                        }.ifEmpty { allForLang.filter { it.isDefault } }
 
-                        val query =
-                            when {
-                                filterTopic == GoogleNewsTopic.TOP_STORIES -> null
-                                filterTopic != null -> filterTopic.queryFor(lang)
-                                filterTopicId != null -> filterTopicId
-                                else -> null
+                    when {
+                        // A specific topic filter chip is active
+                        filterTopicId != null -> {
+                            val labelSuffix = filterTopic?.labelFor(lang) ?: filterTopicId
+                            val query =
+                                when {
+                                    filterTopic == GoogleNewsTopic.TOP_STORIES -> null
+                                    filterTopic != null -> filterTopic.queryFor(lang)
+                                    else -> filterTopicId
+                                }
+                            chosenSources.forEach { src ->
+                                val url = src.feedUrlFor(lang, query = query, topic = filterTopic)
+                                allTargets += FeedTarget(
+                                    label = labelSuffix,
+                                    url = url,
+                                    priority = if (src.isGoogleNewsAggregator) 0 else 1,
+                                    fallbackSource = src.name,
+                                )
                             }
-                        val labelSuffix =
-                            when {
-                                filterTopic == GoogleNewsTopic.TOP_STORIES -> null
-                                filterTopic != null -> filterTopic.labelFor(lang)
-                                filterTopicId != null -> filterTopicId
-                                else -> null
-                            }
-                        chosenSources.forEach { src ->
-                            val label = if (labelSuffix != null) "${src.name} · $labelSuffix" else src.name
-                            allTargets += FeedTarget(
-                                label = label,
-                                url = src.feedUrlFor(lang, query),
-                                priority = 2,
-                                fallbackSource = src.name,
-                            )
                         }
-                        if (filterTopicId == null || filterTopic == GoogleNewsTopic.MAHARASHTRA_NEWS) {
-                            allTargets += FeedTarget(
-                                label = GoogleNewsTopic.MAHARASHTRA_NEWS.labelFor(lang),
-                                url = GoogleNewsTopic.MAHARASHTRA_NEWS.feedUrlFor(lang),
-                                priority = 1,
-                                fallbackSource = adapter.displayName,
-                            )
-                        }
-                    } else {
-                        when {
-                            filterTopicId != null -> {
-                                val interest = GoogleNewsInterest.fromToken(filterTopicId, lang)
-                                allTargets += FeedTarget(label = interest.label, url = interest.feedUrlFor(lang))
-                            }
-                            selectedTopicIds.isNotEmpty() -> {
-                                val topicLimit = if (activeLanguages.size > 1) 3 else MAX_PARALLEL_TOPICS
-                                selectedTopicIds.take(topicLimit).forEach { token ->
-                                    val interest = GoogleNewsInterest.fromToken(token, lang)
-                                    allTargets += FeedTarget(label = interest.label, url = interest.feedUrlFor(lang))
+                        // "For You" unified feed: combine all selected providers filtered by selected interests
+                        selectedTopicIds.isNotEmpty() -> {
+                            val primaryTopics = selectedTopics.take(2)
+                            chosenSources.forEach { src ->
+                                if (primaryTopics.isNotEmpty()) {
+                                    // Give each provider its top interest RSS (direct RSS when available)
+                                    val assignedTopic =
+                                        if (src.isGoogleNewsAggregator) {
+                                            primaryTopics.first()
+                                        } else {
+                                            primaryTopics.firstOrNull { src.topicRssUrls.containsKey(it.id) }
+                                                ?: primaryTopics.first()
+                                        }
+                                    val useQuery =
+                                        if (src.isGoogleNewsAggregator || !src.topicRssUrls.containsKey(assignedTopic.id)) {
+                                            assignedTopic.queryFor(lang)
+                                        } else {
+                                            null
+                                        }
+                                    allTargets += FeedTarget(
+                                        label = assignedTopic.labelFor(lang),
+                                        url = src.feedUrlFor(lang, query = useQuery, topic = assignedTopic),
+                                        priority = if (src.directRssUrl != null || src.topicRssUrls.isNotEmpty()) 2 else 1,
+                                        fallbackSource = src.name,
+                                    )
+                                } else {
+                                    // Custom free-text interests
+                                    val customQuery = selectedTopicIds.first()
+                                    allTargets += FeedTarget(
+                                        label = customQuery,
+                                        url = src.feedUrlFor(lang, query = customQuery),
+                                        priority = 1,
+                                        fallbackSource = src.name,
+                                    )
                                 }
                             }
-                            else -> {
-                                val topLabel =
-                                    when (lang) {
-                                        NewsLanguage.MARATHI -> "ताज्या बातम्या"
-                                        NewsLanguage.HINDI -> "प्रमुख समाचार"
-                                        else -> "Top Stories"
-                                    }
-                                allTargets += FeedTarget(label = topLabel, url = lang.topStoriesUrl)
+                            // Also include up to 2 extra selected topics via Google News aggregator
+                            val googleAgg = chosenSources.firstOrNull { it.isGoogleNewsAggregator }
+                            if (googleAgg != null && selectedTopicIds.size > 1) {
+                                selectedTopicIds.drop(1).take(2).forEach { token ->
+                                    val interest = GoogleNewsInterest.fromToken(token, lang)
+                                    allTargets += FeedTarget(
+                                        label = interest.label,
+                                        url = interest.feedUrlFor(lang),
+                                        priority = 0,
+                                        fallbackSource = "Google News",
+                                    )
+                                }
+                            }
+                        }
+                        // No specific topics selected: unified Top Stories from all selected providers
+                        else -> {
+                            val topLabel =
+                                when (lang) {
+                                    NewsLanguage.MARATHI -> "ताज्या बातम्या"
+                                    NewsLanguage.HINDI -> "प्रमुख समाचार"
+                                    else -> "Top Stories"
+                                }
+                            chosenSources.forEach { src ->
+                                allTargets += FeedTarget(
+                                    label = topLabel,
+                                    url = src.feedUrlFor(lang),
+                                    priority = if (src.directRssUrl != null) 2 else 1,
+                                    fallbackSource = src.name,
+                                )
                             }
                         }
                     }
@@ -440,7 +522,7 @@ object GoogleNewsRepository {
                 }
             }
 
-            val targets = allTargets.take(MAX_PARALLEL_TOPICS)
+            val targets = allTargets.distinctBy { it.url }.take(MAX_PARALLEL_TOPICS)
             val results =
                 coroutineScope {
                     targets.map { target ->
@@ -459,20 +541,22 @@ object GoogleNewsRepository {
                 return@withContext Result.failure(firstError ?: IllegalStateException("Failed to fetch News"))
             }
 
-            val hasMarathiSelected = activeLanguages.contains(NewsLanguage.MARATHI)
+            val seenTitles = mutableSetOf<String>()
             val merged =
                 successful
                     .flatten()
-                    .distinctBy { (_, article) -> article.link.ifBlank { article.title } }
-                    .let { pairs ->
-                        if (hasMarathiSelected) {
-                            pairs.sortedWith(
-                                compareByDescending<Pair<Int, GoogleNewsArticle>> { it.first }
-                                    .thenByDescending { it.second.publishedAtMillis },
-                            )
-                        } else {
-                            pairs.sortedByDescending { it.second.publishedAtMillis }
-                        }
+                    .filter { (_, article) -> article.title.isNotBlank() && article.link.isNotBlank() }
+                    .sortedWith(
+                        // Prefer articles with real RSS images slightly when timestamps are close,
+                        // while keeping newest articles at the top across all selected providers.
+                        compareByDescending<Pair<Int, GoogleNewsArticle>> { it.second.publishedAtMillis }
+                            .thenByDescending { if (it.second.imageUrl != null) 1 else 0 }
+                            .thenByDescending { it.first },
+                    )
+                    .distinctBy { (_, article) -> canonicalLinkKey(article.link) }
+                    .filter { (_, article) ->
+                        val normTitle = normalizeTitleForDedup(article.title)
+                        normTitle.isNotEmpty() && seenTitles.add(normTitle)
                     }
                     .map { it.second }
                     .take(MAX_TOTAL_ARTICLES)
@@ -673,14 +757,18 @@ object GoogleNewsRepository {
         try {
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-            if (bounds.outWidth < MIN_BITMAP_DIMENSION || bounds.outHeight < MIN_BITMAP_DIMENSION) {
+            if (bounds.outWidth < MIN_BITMAP_WIDTH || bounds.outHeight < MIN_BITMAP_HEIGHT) {
                 null
             } else {
                 var sampleSize = 1
                 while (bounds.outWidth / sampleSize > targetSize * 2 || bounds.outHeight / sampleSize > targetSize * 2) {
                     sampleSize *= 2
                 }
-                val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+                val decodeOpts =
+                    BitmapFactory.Options().apply {
+                        inSampleSize = sampleSize
+                        inPreferredConfig = Bitmap.Config.RGB_565
+                    }
                 BitmapFactory.decodeByteArray(bytes, 0, bytes.size, decodeOpts)
             }
         } catch (_: Throwable) {
@@ -1018,12 +1106,13 @@ object GoogleNewsRepository {
         var insideItem = false
         var isAtomEntry = false
         var insideAuthor = false
+        var insideItemImage = false
         var rawTitle = ""
         var link = ""
         var pubDate = ""
         var source = ""
         var description = ""
-        var imageUrl: String? = null
+        var imageCandidates = mutableListOf<Pair<Int, String>>() // widthHint -> url
         var currentTag = ""
 
         var eventType = parser.eventType
@@ -1035,35 +1124,56 @@ object GoogleNewsRepository {
                         insideItem = true
                         isAtomEntry = currentTag.equals("entry", ignoreCase = true)
                         insideAuthor = false
+                        insideItemImage = false
                         rawTitle = ""
                         link = ""
                         pubDate = ""
                         source = ""
                         description = ""
-                        imageUrl = null
+                        imageCandidates = mutableListOf()
                     } else if (insideItem) {
-                        if (currentTag.equals("author", ignoreCase = true)) {
-                            insideAuthor = true
-                        } else if (currentTag.equals("link", ignoreCase = true) && isAtomEntry) {
-                            val rel = parser.getAttributeValue(null, "rel")
-                            val href = parser.getAttributeValue(null, "href")
-                            if (!href.isNullOrBlank() && (rel == null || rel.equals("alternate", ignoreCase = true))) {
-                                link = href
+                        when {
+                            currentTag.equals("author", ignoreCase = true) -> insideAuthor = true
+                            currentTag.equals("image", ignoreCase = true) -> insideItemImage = true
+                            currentTag.equals("link", ignoreCase = true) && isAtomEntry -> {
+                                val rel = parser.getAttributeValue(null, "rel")
+                                val href = parser.getAttributeValue(null, "href")
+                                val type = parser.getAttributeValue(null, "type").orEmpty().lowercase(Locale.US)
+                                if (!href.isNullOrBlank()) {
+                                    if (rel.equals("enclosure", ignoreCase = true) && type.startsWith("image/")) {
+                                        normalizeImageUrl(href)?.let { url ->
+                                            if (!isBlockedPlaceholderImage(url)) imageCandidates += 600 to url
+                                        }
+                                    } else if (rel == null || rel.equals("alternate", ignoreCase = true)) {
+                                        link = href
+                                    }
+                                }
                             }
-                        } else if (currentTag.equals("media:content", ignoreCase = true) ||
-                            currentTag.equals("media:thumbnail", ignoreCase = true) ||
-                            currentTag.equals("enclosure", ignoreCase = true)
-                        ) {
-                            val type = parser.getAttributeValue(null, "type").orEmpty().lowercase(Locale.US)
-                            val isNonImage = type.startsWith("audio/") || type.startsWith("video/")
-                            val candidate = parser.getAttributeValue(null, "url")
-                            if (!isNonImage && imageUrl == null) {
-                                imageUrl = normalizeImageUrl(candidate)
+                            currentTag.equals("media:content", ignoreCase = true) ||
+                                currentTag.equals("media:thumbnail", ignoreCase = true) ||
+                                currentTag.equals("enclosure", ignoreCase = true) -> {
+                                val type = parser.getAttributeValue(null, "type").orEmpty().lowercase(Locale.US)
+                                val medium = parser.getAttributeValue(null, "medium").orEmpty().lowercase(Locale.US)
+                                val isNonImage = type.startsWith("audio/") || type.startsWith("video/") || medium == "audio" || medium == "video"
+                                val candidate = parser.getAttributeValue(null, "url")
+                                val widthHint =
+                                    parser.getAttributeValue(null, "width")?.toIntOrNull()
+                                        ?: if (currentTag.equals("media:content", ignoreCase = true)) 800 else 300
+                                if (!isNonImage) {
+                                    normalizeImageUrl(candidate)?.let { url ->
+                                        if (!isBlockedPlaceholderImage(url)) {
+                                            imageCandidates += widthHint to url
+                                        }
+                                    }
+                                }
                             }
-                        } else if (currentTag.equals("itunes:image", ignoreCase = true)) {
-                            val candidate = parser.getAttributeValue(null, "href")
-                            if (imageUrl == null) {
-                                imageUrl = normalizeImageUrl(candidate)
+                            currentTag.equals("itunes:image", ignoreCase = true) -> {
+                                val candidate = parser.getAttributeValue(null, "href")
+                                normalizeImageUrl(candidate)?.let { url ->
+                                    if (!isBlockedPlaceholderImage(url)) {
+                                        imageCandidates += 500 to url
+                                    }
+                                }
                             }
                         }
                     }
@@ -1073,11 +1183,26 @@ object GoogleNewsRepository {
                         val text = parser.text.orEmpty()
                         when (currentTag.lowercase(Locale.US)) {
                             "title" -> rawTitle += text
-                            "link" -> if (!isAtomEntry) link += text
-                            "pubdate", "published", "updated", "dc:date" -> if (pubDate.isEmpty() || currentTag.equals("published", ignoreCase = true)) pubDate += text
+                            "link" -> if (!isAtomEntry && !insideItemImage) link += text
+                            "pubdate", "published", "updated", "dc:date" -> {
+                                if (pubDate.isEmpty() || currentTag.equals("published", ignoreCase = true)) {
+                                    pubDate += text
+                                }
+                            }
                             "source" -> source += text
                             "name" -> if (insideAuthor) source += text
-                            "news:image" -> if (imageUrl == null) imageUrl = normalizeImageUrl(text)
+                            "url" -> {
+                                if (insideItemImage) {
+                                    normalizeImageUrl(text)?.let { url ->
+                                        if (!isBlockedPlaceholderImage(url)) imageCandidates += 450 to url
+                                    }
+                                }
+                            }
+                            "news:image" -> {
+                                normalizeImageUrl(text)?.let { url ->
+                                    if (!isBlockedPlaceholderImage(url)) imageCandidates += 700 to url
+                                }
+                            }
                             "description", "summary", "content", "content:encoded" -> description += text
                         }
                     }
@@ -1087,16 +1212,26 @@ object GoogleNewsRepository {
                     if (tag.equals("author", ignoreCase = true)) {
                         insideAuthor = false
                     }
+                    if (tag.equals("image", ignoreCase = true)) {
+                        insideItemImage = false
+                    }
                     if ((tag.equals("item", ignoreCase = true) || tag.equals("entry", ignoreCase = true)) && insideItem) {
                         insideItem = false
                         val cleanLink = link.trim()
                         val cleanSource = source.trim().ifEmpty { extractSourceFromTitle(rawTitle) }
                         val cleanTitle = cleanHeadline(rawTitle, cleanSource)
                         val millis = parsePubDate(pubDate.trim())
-                        if (imageUrl == null && description.isNotBlank()) {
-                            imageUrl = extractImageFromHtml(description)
+                        if (description.isNotBlank()) {
+                            extractImageFromHtml(description)?.let { htmlImg ->
+                                imageCandidates += 400 to htmlImg
+                            }
                         }
-                        if (cleanTitle.isNotBlank() && cleanLink.isNotBlank()) {
+                        val bestImageUrl =
+                            imageCandidates
+                                .maxByOrNull { it.first }
+                                ?.second
+                        val cleanDesc = cleanDescription(description, cleanTitle, cleanSource)
+                        if (cleanTitle.isNotBlank() && isValidArticleUrl(cleanLink)) {
                             articles +=
                                 GoogleNewsArticle(
                                     id = cleanLink,
@@ -1106,7 +1241,8 @@ object GoogleNewsRepository {
                                     topicLabel = topicLabel,
                                     publishedAtMillis = millis,
                                     relativeTime = formatRelativeTime(millis),
-                                    imageUrl = imageUrl,
+                                    imageUrl = bestImageUrl,
+                                    description = cleanDesc,
                                 )
                             if (articles.size >= MAX_ARTICLES_PER_FEED) {
                                 break
@@ -1119,6 +1255,55 @@ object GoogleNewsRepository {
             eventType = parser.next()
         }
         return articles
+    }
+
+    private fun isValidArticleUrl(url: String): Boolean =
+        url.startsWith("http://", ignoreCase = true) || url.startsWith("https://", ignoreCase = true)
+
+    private fun canonicalLinkKey(url: String): String {
+        val trimmed = url.trim().lowercase(Locale.US)
+        return trimmed.substringBefore('#').trimEnd('/')
+    }
+
+    private fun normalizeTitleForDedup(title: String): String =
+        title
+            .lowercase(Locale.US)
+            .replace(Regex("""[^\p{L}\p{N}\s]"""), "")
+            .replace(Regex("""\s+"""), " ")
+            .trim()
+            .take(80)
+
+    private fun cleanDescription(
+        rawHtml: String,
+        title: String,
+        source: String,
+    ): String {
+        if (rawHtml.isBlank()) return ""
+        val withoutTags =
+            rawHtml
+                .replace(Regex("""<script[^>]*>[\s\S]*?</script>""", RegexOption.IGNORE_CASE), " ")
+                .replace(Regex("""<style[^>]*>[\s\S]*?</style>""", RegexOption.IGNORE_CASE), " ")
+                .replace(Regex("""<[^>]+>"""), " ")
+        val decoded =
+            decodeHtmlEntities(withoutTags)
+                .replace("&nbsp;", " ")
+                .replace(Regex("""\s+"""), " ")
+                .trim()
+        if (decoded.length < 18) return ""
+        // Skip Google News boilerplate where description simply repeats the title & source
+        val normalizedDesc = normalizeTitleForDedup(decoded)
+        val normalizedTitle = normalizeTitleForDedup(title)
+        if (normalizedTitle.isNotEmpty() &&
+            (normalizedDesc == normalizedTitle ||
+                (source.isNotBlank() && normalizedDesc.startsWith(normalizedTitle) && decoded.length < title.length + source.length + 12))
+        ) {
+            return ""
+        }
+        return if (decoded.length > MAX_DESCRIPTION_CHARS) {
+            decoded.take(MAX_DESCRIPTION_CHARS).substringBeforeLast(' ').trimEnd('.', ',', ';', ':') + "…"
+        } else {
+            decoded
+        }
     }
 
     private fun cleanHeadline(
@@ -1145,7 +1330,7 @@ object GoogleNewsRepository {
     }
 
     private fun extractImageFromHtml(html: String): String? {
-        val srcRegex = Regex("""<img[^>]+(?:src|data-src|data-lazy-src)=["']([^"']+)["']""", RegexOption.IGNORE_CASE)
+        val srcRegex = Regex("""<img[^>]+(?:src|data-src|data-lazy-src|data-original)=["']([^"']+)["']""", RegexOption.IGNORE_CASE)
         srcRegex.findAll(html)
             .mapNotNull { normalizeImageUrl(it.groupValues.getOrNull(1)) }
             .firstOrNull { !isBlockedPlaceholderImage(it) }
@@ -1154,8 +1339,9 @@ object GoogleNewsRepository {
         val srcsetRegex = Regex("""srcset=["']([^"']+)["']""", RegexOption.IGNORE_CASE)
         return srcsetRegex.findAll(html)
             .mapNotNull { match ->
-                val firstEntry = match.groupValues.getOrNull(1)?.split(',')?.firstOrNull()?.trim()
-                val urlPart = firstEntry?.substringBefore(' ')?.trim()
+                val entries = match.groupValues.getOrNull(1)?.split(',').orEmpty()
+                val preferred = entries.lastOrNull()?.trim() ?: entries.firstOrNull()?.trim()
+                val urlPart = preferred?.substringBefore(' ')?.trim()
                 normalizeImageUrl(urlPart)
             }
             .firstOrNull { !isBlockedPlaceholderImage(it) }
@@ -1191,15 +1377,29 @@ object GoogleNewsRepository {
         val lower = url.lowercase(Locale.US)
         return lower.contains(GOOGLE_NEWS_LOGO_TOKEN.lowercase(Locale.US)) ||
             lower.endsWith(".svg") ||
+            lower.contains(".svg?") ||
             lower.contains("1x1") ||
             lower.contains("pixel") ||
             lower.contains("spacer.gif") ||
             lower.contains("blank.gif") ||
-            lower.contains("favicon")
+            lower.contains("favicon") ||
+            lower.contains("placeholder") ||
+            lower.contains("sprite") ||
+            lower.contains("default-image") ||
+            lower.contains("default_image") ||
+            lower.contains("no-image") ||
+            lower.contains("noimage") ||
+            (lower.contains("googleusercontent.com") && (lower.contains("=s32") || lower.contains("=s48") || lower.contains("=w24") || lower.contains("=w32")))
     }
 
     private fun normalizeImageUrl(raw: String?): String? {
-        val cleaned = decodeHtmlEntities(raw?.trim().orEmpty()).replace("\\/", "/")
+        val cleaned =
+            decodeHtmlEntities(raw?.trim().orEmpty())
+                .replace("\\/", "/")
+                .replace("\\u002F", "/")
+                .replace("\\u002f", "/")
+                .replace("\\u003A", ":")
+                .replace("\\u003a", ":")
         if (cleaned.isEmpty()) return null
         val withScheme = if (cleaned.startsWith("//")) "https:$cleaned" else cleaned
         if (!withScheme.startsWith("http://", ignoreCase = true) && !withScheme.startsWith("https://", ignoreCase = true)) {
@@ -1219,13 +1419,24 @@ object GoogleNewsRepository {
     private fun decodeHtmlEntities(value: String): String =
         value
             .replace("&amp;", "&")
+            .replace("&#038;", "&")
+            .replace("&#38;", "&")
             .replace("&quot;", "\"")
             .replace("&#39;", "'")
+            .replace("&#039;", "'")
             .replace("&apos;", "'")
             .replace("&#x2F;", "/")
             .replace("&#x2f;", "/")
             .replace("&#x3A;", ":")
             .replace("&#x3a;", ":")
+            .replace("&lt;", "<")
+            .replace("&gt;", ">")
+            .replace("&ndash;", "–")
+            .replace("&mdash;", "—")
+            .replace("&rsquo;", "’")
+            .replace("&lsquo;", "‘")
+            .replace("&rdquo;", "”")
+            .replace("&ldquo;", "“")
 
     private fun parsePubDate(raw: String): Long {
         if (raw.isEmpty()) return System.currentTimeMillis()

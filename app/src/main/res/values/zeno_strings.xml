@@ -667,8 +667,14 @@
     <string name="zeno_news_language_title">News languages</string>
     <string name="zeno_news_language_setup_title">Choose your news languages</string>
     <string name="zeno_news_language_setup_subtitle">Select one or more languages to personalize your news feed.</string>
+    <string name="zeno_news_provider_setup_title">Choose news providers</string>
+    <string name="zeno_news_provider_setup_subtitle">Pick one or more trusted sources for your selected languages.</string>
+    <string name="zeno_news_step_indicator">Step %1$d of %2$d</string>
+    <string name="zeno_news_sources_count">%1$d providers</string>
+    <string name="zeno_news_providers_selected_summary">%1$d selected: %2$s</string>
     <string name="zeno_news_next">Next</string>
     <string name="zeno_news_back">Back</string>
+    <string name="zeno_news_finish">Finish</string>
     <string name="zeno_news_sources_title">Newspaper sources</string>
     <string name="zeno_news_sources_marathi_summary">Default: Sakal, Lokmat, Pudhari, Punyanagari, Maharashtra Times, Loksatta, Divya Marathi</string>
     <string name="zeno_news_source_add">Add source</string>
@@ -803,17 +809,17 @@
     <!-- Settings -> Zeno -> Fonts -->
     <string name="zeno_category_fonts">Fonts</string>
     <string name="zeno_category_fonts_summary">Choose the typeface style used across Zeno</string>
-    <string name="zeno_fonts_picker_subtitle">Select a font style for Zeno. Editorial (Anthropic-style) is the default pairing, with sans-serif UI and serif reading text.</string>
-    <string name="zeno_font_anthropic">Warm Editorial (Default)</string>
-    <string name="zeno_font_anthropic_desc">Newsreader headings, Source Sans 3 body &amp; UI, and JetBrains Mono for code.</string>
+    <string name="zeno_fonts_picker_subtitle">Select a font style for Zeno. Newsreader Serif is applied globally across the UI, typing inputs, and optionally websites.</string>
+    <string name="zeno_font_anthropic">Newsreader Serif (Default)</string>
+    <string name="zeno_font_anthropic_desc">Claude-style literary serif typography across headings, body text, UI labels, and typing inputs.</string>
     <string name="zeno_font_system">System Default</string>
     <string name="zeno_font_system_desc">Uses the device\'s default Android typography.</string>
     <string name="zeno_font_serif">Serif</string>
     <string name="zeno_font_serif_desc">Classic serif typography across headings and body text.</string>
     <string name="zeno_font_small_caps">Small Caps</string>
     <string name="zeno_font_small_caps_desc">Applies OpenType small caps (Lᴀᴢʏ_Sʜʀᴇʏᴀs style) to headings and labels.</string>
-    <string name="zeno_font_monospace">Monospace</string>
-    <string name="zeno_font_monospace_desc">Clean fixed-width typography throughout the app.</string>
+    <string name="zeno_use_serif_on_websites_title">Use Zeno Serif on Websites</string>
+    <string name="zeno_use_serif_on_websites_summary">Apply Newsreader serif to webpage text and typing fields while preserving code and icons.</string>
 
     <!-- Address Bar Quick Shortcuts -->
     <string name="zeno_group_address_shortcuts">Address bar shortcuts</string>
@@ -888,4 +894,22 @@
     <string name="zeno_settings_experimental_summary">Preview upcoming browser features</string>
     <string name="zeno_settings_menu_title">More Zeno settings</string>
     <string name="zeno_settings_menu_summary">Sidebar, tab list, address bar, sync and backup</string>
+
+    <!-- 3-dot Menu Customization -->
+    <string name="zeno_customize_menu_title">Customize menu</string>
+    <string name="zeno_customize_menu_hint">Drag the handle to reorder. Tap the eye icon to hide or show.</string>
+    <string name="zeno_customize_menu_restore_defaults">Restore defaults</string>
+    <string name="zeno_customize_menu_library">Library (History, Bookmarks, Downloads, Passwords)</string>
+    <string name="zeno_customize_menu_zeno_controls">Sidebar &amp; tab controls</string>
+    <string name="zeno_customize_menu_always_visible">Always visible</string>
+    <string name="zeno_customize_menu_hidden">Hidden</string>
+    <string name="zeno_customize_menu_hide_item">Hide item</string>
+    <string name="zeno_customize_menu_show_item">Show item</string>
+
+    <!-- Custom Playback Speed -->
+    <string name="zeno_playback_speed_custom">Custom</string>
+    <string name="zeno_playback_speed_custom_title">Custom playback speed</string>
+    <string name="zeno_playback_speed_custom_apply">Apply</string>
+    <string name="zeno_playback_speed_drm_status_note">Protected (DRM) player restricted playback rate; actual speed is %1$s.</string>
+    <string name="zeno_playback_speed_status_note">This player kept playback speed at %1$s.</string>
 </resources>

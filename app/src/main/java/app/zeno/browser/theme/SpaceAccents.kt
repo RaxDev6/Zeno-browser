@@ -25,7 +25,7 @@ object SpaceAccents {
      */
     val all =
         listOf(
-            SpaceAccent("ember", light = Color(0xFFA9502D), dark = Color(0xFFA9502D)),
+            SpaceAccent("ember", light = ZenoCreamAccent, dark = ZenoCreamAccent),
             SpaceAccent("rose", light = Color(0xFFA8325A), dark = Color(0xFFA8325A)),
             SpaceAccent("violet", light = Color(0xFF6A4FB8), dark = Color(0xFF6A4FB8)),
             SpaceAccent("blue", light = Color(0xFF2E5DAE), dark = Color(0xFF2E5DAE)),
@@ -59,5 +59,6 @@ fun ColorScheme.withSpaceAccent(
     dark: Boolean,
 ): ColorScheme {
     val accent = SpaceAccents.of(key).let { if (dark) it.dark else it.light }
-    return copy(primary = accent, onPrimary = Color.White, surfaceTint = accent)
+    val onAccent = if (accent == ZenoCreamAccent) ZenoOnCreamAccent else Color.White
+    return copy(primary = accent, onPrimary = onAccent, surfaceTint = accent)
 }

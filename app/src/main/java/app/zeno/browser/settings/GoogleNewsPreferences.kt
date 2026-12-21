@@ -85,16 +85,12 @@ object GoogleNewsPreferences {
                         "${lang.nativeName} (${lang.displayName})"
                     }
                 }
-            val showMarathiSources = selectedLangs.contains(NewsLanguage.MARATHI)
             val available =
-                if (showMarathiSources) {
-                    GoogleNewsRepository.getAllRegionalSources(context, NewsLanguage.MARATHI)
-                } else {
-                    emptyList()
-                }
+                RegionalNewsSource.sourcesForLanguages(selectedLangs) +
+                    selectedLangs.flatMap { GoogleNewsRepository.getCustomRegionalSources(context, it) }
             regionalSourcesPref.isVisible = available.isNotEmpty()
             if (available.isNotEmpty()) {
-                val enabledIds = GoogleNewsRepository.getEnabledRegionalSourceIds(context, NewsLanguage.MARATHI)
+                val enabledIds = GoogleNewsRepository.getSelectedProviderIds(context, selectedLangs)
                 val names =
                     available
                         .filter { src -> enabledIds.any { it.equals(src.id, ignoreCase = true) } }
@@ -107,7 +103,7 @@ object GoogleNewsPreferences {
                         }
                 regionalSourcesPref.summary =
                     if (names.isEmpty()) {
-                        context.getString(R.string.zeno_news_sources_marathi_summary)
+                        context.getString(R.string.zeno_news_provider_setup_subtitle)
                     } else {
                         names.joinToString(", ")
                     }
@@ -195,8 +191,15 @@ object GoogleNewsPreferences {
                 visiblePref.isChecked = true
             }
             if (enabled && !settings.zenoGoogleNewsSetupCompleted) {
-                showEditInterestsDialog(context) {
-                    refreshInterestsSummary()
+                // Full first-time setup chain: Language -> News Providers -> Interests
+                showLanguageDialog(context) {
+                    refreshLanguageAndSourcesSummary()
+                    showRegionalSourcesDialog(context) {
+                        refreshLanguageAndSourcesSummary()
+                        showEditInterestsDialog(context) {
+                            refreshInterestsSummary()
+                        }
+                    }
                 }
             }
             true
@@ -352,14 +355,11 @@ object GoogleNewsPreferences {
             .setPositiveButton(R.string.zeno_space_save) { _, _ ->
                 val finalLangs = selected.toList().ifEmpty { listOf(NewsLanguage.ENGLISH) }
                 GoogleNewsRepository.saveSelectedLanguages(context, finalLangs)
-                if (finalLangs.contains(NewsLanguage.MARATHI) &&
-                    context.components.settings.zenoNewsRegionalSourcesJson.isBlank()
-                ) {
-                    GoogleNewsRepository.saveEnabledRegionalSourceIds(
-                        context,
-                        RegionalNewsSource.defaultSourceIdsFor(NewsLanguage.MARATHI),
-                    )
-                }
+                val existingProviders = GoogleNewsRepository.getSelectedProviderIds(context, finalLangs)
+                GoogleNewsRepository.saveSelectedProviderIds(
+                    context,
+                    existingProviders.ifEmpty { RegionalNewsSource.defaultSourceIdsForLanguages(finalLangs) },
+                )
                 NewsProviderRegistry.setActiveProviderId(context, BuiltInNewsProvider.NEWS.id)
                 onUpdated()
             }
@@ -370,9 +370,13 @@ object GoogleNewsPreferences {
         context: Context,
         onUpdated: () -> Unit,
     ) {
-        val language = NewsLanguage.MARATHI
-        val available = GoogleNewsRepository.getAllRegionalSources(context, language).toMutableList()
-        val enabledIds = GoogleNewsRepository.getEnabledRegionalSourceIds(context, language).toMutableSet()
+        val selectedLangs = GoogleNewsRepository.getSelectedLanguages(context)
+        val primaryLanguage = selectedLangs.firstOrNull() ?: NewsLanguage.ENGLISH
+        val available =
+            (RegionalNewsSource.sourcesForLanguages(selectedLangs) +
+                selectedLangs.flatMap { GoogleNewsRepository.getCustomRegionalSources(context, it) })
+                .toMutableList()
+        val enabledIds = GoogleNewsRepository.getSelectedProviderIds(context, selectedLangs).toMutableSet()
 
         val density = context.resources.displayMetrics.density
         val pad = (20 * density).toInt()
@@ -440,7 +444,7 @@ object GoogleNewsPreferences {
                         Button(context, null, android.R.attr.borderlessButtonStyle).apply {
                             text = "✕"
                             setOnClickListener {
-                                GoogleNewsRepository.removeCustomRegionalSource(context, language, src.id)
+                                GoogleNewsRepository.removeCustomRegionalSource(context, primaryLanguage, src.id)
                                 available.removeAll { it.id.equals(src.id, ignoreCase = true) }
                                 enabledIds.removeAll { it.equals(src.id, ignoreCase = true) }
                                 rebuildRows()
@@ -454,7 +458,7 @@ object GoogleNewsPreferences {
         rebuildRows()
 
         addBtn.setOnClickListener {
-            val added = GoogleNewsRepository.addCustomRegionalSource(context, language, nameInput.text.toString(), domainInput.text.toString())
+            val added = GoogleNewsRepository.addCustomRegionalSource(context, primaryLanguage, nameInput.text.toString(), domainInput.text.toString())
             if (added == null) {
                 domainInput.error = context.getString(R.string.zeno_news_source_invalid_domain)
             } else {
@@ -481,11 +485,11 @@ object GoogleNewsPreferences {
             .setPositiveButton(R.string.zeno_space_save) { _, _ ->
                 val finalIds =
                     if (enabledIds.isEmpty()) {
-                        RegionalNewsSource.defaultSourceIdsFor(language)
+                        RegionalNewsSource.defaultSourceIdsForLanguages(selectedLangs)
                     } else {
                         enabledIds.toList()
                     }
-                GoogleNewsRepository.saveEnabledRegionalSourceIds(context, finalIds)
+                GoogleNewsRepository.saveSelectedProviderIds(context, finalIds)
                 onUpdated()
             }
             .show()

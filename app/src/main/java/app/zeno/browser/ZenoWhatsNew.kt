@@ -24,20 +24,32 @@ object ZenoWhatsNew {
     internal const val PREFS = "zeno_whats_new"
     private const val LAST_VERSION = "last_version"
 
-    /** Must match the bundled changelog file (`docs/changelog/<version>.md`). */
+    /** Must match the bundled changelog file (`docs/changelog/<version>.md`) used as fallback. */
     const val CURRENT_VERSION = "1.3.0"
+
+    /** Returns the installed app's actual version name, falling back to [CURRENT_VERSION]. */
+    fun installedVersion(context: Context): String =
+        runCatching {
+            @Suppress("DEPRECATION")
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName
+        }.getOrNull()
+            ?.takeIf { it.isNotBlank() }
+            ?.let(::normalizeVersion)
+            ?.takeIf { it.isNotBlank() }
+            ?: CURRENT_VERSION
 
     fun maybeShow(activity: FragmentActivity) {
         activity.lifecycleScope.launch {
-            // One quiet update check per session, whether or not the notes open (ticket 37).
-            launch { ZenoUpdateRepository.check() }
             val app = activity.applicationContext
+            val currentVersion = installedVersion(app)
+            // One quiet update check per session, whether or not the notes open (ticket 37).
+            launch { ZenoUpdateRepository.check(currentVersion = currentVersion) }
             val fresh = withContext(Dispatchers.IO) { ZenoTour.isFreshInstall(app) }
             val seen = withContext(Dispatchers.IO) { lastVersion(app) }
             when {
                 // A fresh install meets the tour instead; the notes wait for the next update.
                 fresh -> withContext(Dispatchers.IO) { markSeen(app) }
-                shouldShow(seen, CURRENT_VERSION, freshInstall = false) &&
+                shouldShow(seen, currentVersion, freshInstall = false) &&
                     !activity.isFinishing &&
                     !activity.isDestroyed &&
                     // The activity may have saved state while the gate read disk (screen off, background).
@@ -54,10 +66,11 @@ object ZenoWhatsNew {
     }
 
     fun markSeen(context: Context) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(LAST_VERSION, CURRENT_VERSION).apply()
+        val current = installedVersion(context)
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(LAST_VERSION, current).apply()
     }
 
-    fun hasSeen(context: Context): Boolean = lastVersion(context) == CURRENT_VERSION
+    fun hasSeen(context: Context): Boolean = lastVersion(context) == installedVersion(context)
 
     internal fun lastVersion(context: Context): String? =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(LAST_VERSION, null)

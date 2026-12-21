@@ -24,18 +24,24 @@ import org.mozilla.fenix.theme.FirefoxTheme
 import mozilla.components.compose.base.theme.Theme
 
 /*
- * Zen Visual Language tokens. Restrained strategy: neutrals plus one accent,
+ * Zen Visual Language tokens. Restrained strategy: neutrals plus one cream accent,
  * reserved for the Active Tab Indicator, focus, drop targets and primary actions.
- * Values are starting points; DESIGN.md records the final ones.
+ * The same cream accent identity is preserved across both light and dark themes.
  */
+val ZenoCreamAccent = Color(0xFFE8D8C3)
+val ZenoOnCreamAccent = Color(0xFF1F1B18)
+val ZenoCreamContainerLight = Color(0xFFF3ECE2)
+val ZenoOnCreamContainerLight = Color(0xFF332920)
+val ZenoCreamContainerDark = Color(0xFF3A3128)
+val ZenoOnCreamContainerDark = Color(0xFFF3E9DC)
 
 private val ZenDark: ColorScheme =
     darkColorScheme(
-        primary = Color(0xFFD97757), // warm editorial terracotta accent
-        onPrimary = Color(0xFFFFFFFF),
-        primaryContainer = Color(0xFF5A3322),
-        onPrimaryContainer = Color(0xFFFFDBCB),
-        inversePrimary = Color(0xFFD97757),
+        primary = ZenoCreamAccent, // Zen-inspired cream accent (same across light & dark)
+        onPrimary = ZenoOnCreamAccent,
+        primaryContainer = ZenoCreamContainerDark,
+        onPrimaryContainer = ZenoOnCreamContainerDark,
+        inversePrimary = ZenoCreamAccent,
         secondary = Color(0xFFC9C5CE),
         onSecondary = Color(0xFF2F2E34),
         secondaryContainer = Color(0xFF33322F),
@@ -50,7 +56,7 @@ private val ZenDark: ColorScheme =
         onSurface = Color(0xFFE8E6E0),
         surfaceVariant = Color(0xFF2F2E2B),
         onSurfaceVariant = Color(0xFFB0AEA5), // secondary / hint text
-        surfaceTint = Color(0xFFD97757),
+        surfaceTint = ZenoCreamAccent,
         inverseSurface = Color(0xFFE8E6E0),
         inverseOnSurface = Color(0xFF262624),
         outline = Color(0xFF52504B),
@@ -67,11 +73,11 @@ private val ZenDark: ColorScheme =
 
 private val ZenLight: ColorScheme =
     lightColorScheme(
-        primary = Color(0xFFA9502D), // darker than the dark-theme accent so white text keeps 4.5:1
-        onPrimary = Color(0xFFFFFFFF),
-        primaryContainer = Color(0xFFFFDBCB),
-        onPrimaryContainer = Color(0xFF3A1D10),
-        inversePrimary = Color(0xFFF0A987),
+        primary = ZenoCreamAccent, // same cream accent identity as dark mode
+        onPrimary = ZenoOnCreamAccent,
+        primaryContainer = ZenoCreamContainerLight,
+        onPrimaryContainer = ZenoOnCreamContainerLight,
+        inversePrimary = ZenoCreamAccent,
         secondary = Color(0xFF5E5C66),
         onSecondary = Color(0xFFFFFFFF),
         secondaryContainer = Color(0xFFE4E3E8),
@@ -86,7 +92,7 @@ private val ZenLight: ColorScheme =
         onSurface = Color(0xFF1D1C21),
         surfaceVariant = Color(0xFFE4E3E8),
         onSurfaceVariant = Color(0xFF5E5C66),
-        surfaceTint = Color(0xFFA9502D),
+        surfaceTint = ZenoCreamAccent,
         inverseSurface = Color(0xFF2F2E34),
         inverseOnSurface = Color(0xFFF2F0F5),
         outline = Color(0xFF8A8891),
@@ -212,10 +218,11 @@ fun ZenFirefoxTheme(
         if (theme == Theme.Private) {
             content()
         } else {
+            val typography = MaterialTheme.typography
             MaterialTheme(
                 colorScheme = zenColorScheme(dark = theme == Theme.Dark),
                 shapes = ZenShapes,
-                typography = MaterialTheme.typography,
+                typography = typography,
                 content = content,
             )
         }

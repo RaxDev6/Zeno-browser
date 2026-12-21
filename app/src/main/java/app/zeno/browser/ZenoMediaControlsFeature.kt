@@ -202,6 +202,20 @@ object ZenoMediaControlsFeature {
         }
     }
 
+    /** Re-applies the active custom speed silently (e.g. when entering fullscreen) without toast spam. */
+    fun reapplyCurrentSpeed(context: Context) {
+        ensureLoaded(context)
+        val current = _currentSpeed.value
+        if (abs(current - 1.0f) <= 0.001f) return
+        val payload =
+            JSONObject()
+                .put("speed", current.toDouble())
+                .put("userInitiated", false)
+        backgroundPort?.let { port ->
+            runCatching { port.postMessage(payload) }
+        }
+    }
+
     /** Sets the active video playback speed across open tabs; optionally persists as default. */
     fun setPlaybackSpeed(
         context: Context,
@@ -226,6 +240,17 @@ object ZenoMediaControlsFeature {
             JSONObject()
                 .put("speed", clamped.toDouble())
                 .put("userInitiated", true)
+        val activePort = backgroundPort
+        if (activePort != null) {
+            val sent =
+                runCatching {
+                    activePort.postMessage(payload)
+                }.onFailure {
+                    backgroundPort = null
+                    logger.warn("Failed posting playback speed to active port; reinstalling", it)
+                }.isSuccess
+            if (sent) return
+        }
         controller.install(
             engine,
             onSuccess = {

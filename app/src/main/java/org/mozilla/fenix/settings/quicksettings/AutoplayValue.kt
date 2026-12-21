@@ -179,8 +179,8 @@ sealed class AutoplayValue(
             sitePermission: SitePermissions?,
         ): AutoplayValue {
             val rules = settings.getSitePermissionsCustomSettingsRules()
-            return BlockAudible(
-                context.getString(R.string.preference_option_autoplay_block_audio2),
+            return AllowAll(
+                context.getString(R.string.preference_option_autoplay_allowed2),
                 rules,
                 sitePermission,
             )

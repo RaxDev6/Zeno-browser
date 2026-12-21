@@ -73,7 +73,7 @@ object SettingsRegistry {
             // APPEARANCE
             SettingEntrySpec(R.string.pref_key_customize, SettingsGroup.APPEARANCE, listOf("customize", "appearance", "app icon", "light", "dark", "darkest", "oled", "night mode", "forced dark", "toolbar", "address bar", "gestures", "tab strip")),
             SettingEntrySpec(R.string.pref_key_zeno_themes, SettingsGroup.APPEARANCE, listOf("theme", "themes", "accent", "color", "colour", "palette")),
-            SettingEntrySpec(R.string.pref_key_zeno_fonts, SettingsGroup.APPEARANCE, listOf("font", "fonts", "typeface", "text style")),
+            SettingEntrySpec(R.string.pref_key_zeno_fonts, SettingsGroup.APPEARANCE, listOf("font", "fonts", "typeface", "text style", "serif", "newsreader", "website font", "websites")),
             SettingEntrySpec(R.string.pref_key_accessibility, SettingsGroup.APPEARANCE, listOf("accessibility", "font size", "text size", "zoom", "webpage appearance")),
             SettingEntrySpec(R.string.pref_key_zeno_sidebar_settings, SettingsGroup.APPEARANCE, listOf("sidebar", "dock", "width", "look and feel", "spaces", "rounded frame", "corner radius")),
             // PRIVACY & SECURITY
@@ -103,7 +103,6 @@ object SettingsRegistry {
             SettingEntrySpec(R.string.pref_key_enable_gecko_logs, SettingsGroup.ADVANCED, listOf("developer", "gecko", "logs", "debug")),
             // ABOUT & SUPPORT
             SettingEntrySpec(R.string.pref_key_about, SettingsGroup.ABOUT_AND_SUPPORT, listOf("about", "version", "geckoview", "engine", "legal", "copyright", "build")),
-            SettingEntrySpec(R.string.pref_key_open_source_licenses, SettingsGroup.ABOUT_AND_SUPPORT, listOf("licenses", "licences", "open source", "notices", "libraries")),
             SettingEntrySpec(R.string.pref_key_zeno_support, SettingsGroup.ABOUT_AND_SUPPORT, listOf("support", "donate", "upi", "qr", "chai", "coffee", "developer")),
             SettingEntrySpec(R.string.pref_key_zeno_feedback, SettingsGroup.ABOUT_AND_SUPPORT, listOf("feedback", "bug", "report", "issue", "github", "feature request")),
             SettingEntrySpec(R.string.pref_key_zeno_whats_new, SettingsGroup.ABOUT_AND_SUPPORT, listOf("updates", "what's new", "changelog", "release")),

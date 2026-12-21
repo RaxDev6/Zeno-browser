@@ -263,12 +263,18 @@ fun ZenMinimalHomepage(
                     if (googleNewsEnabled) {
                         Surface(
                             shape = CircleShape,
-                            color = if (isDark) Color.White.copy(alpha = 0.10f) else colors.surfaceContainerHigh.copy(alpha = 0.6f),
-                            border = BorderStroke(1.dp, if (isDark) Color.White.copy(alpha = 0.14f) else colors.outlineVariant.copy(alpha = 0.4f)),
+                            color = if (isDark) Color.Black.copy(alpha = 0.36f) else colors.surfaceContainerHigh.copy(alpha = 0.6f),
+                            border = BorderStroke(1.dp, if (isDark) Color.White.copy(alpha = 0.10f) else colors.outlineVariant.copy(alpha = 0.4f)),
                             modifier =
                                 Modifier
                                     .clip(CircleShape)
-                                    .clickable { showNewsScreen = true },
+                                    .clickable {
+                                        if (!settings.zenoGoogleNewsSetupCompleted) {
+                                            showNewsSetupDialog = true
+                                        } else {
+                                            showNewsScreen = true
+                                        }
+                                    },
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
@@ -354,8 +360,8 @@ fun ZenMinimalHomepage(
                                     )
                                 },
                         shape = RoundedCornerShape(28.dp),
-                        color = if (isDark) Color.White.copy(alpha = 0.12f) else colors.surfaceContainerHigh,
-                        border = BorderStroke(1.dp, if (isDark) Color.White.copy(alpha = 0.16f) else colors.outlineVariant.copy(alpha = 0.6f)),
+                        color = if (isDark) Color.Black.copy(alpha = 0.42f) else colors.surfaceContainerHigh,
+                        border = BorderStroke(1.dp, if (isDark) Color.White.copy(alpha = 0.12f) else colors.outlineVariant.copy(alpha = 0.6f)),
                         tonalElevation = if (isDark) 0.dp else 2.dp,
                     ) {
                         Row(
@@ -563,9 +569,11 @@ fun ZenMinimalHomepage(
     }
 
     if (showNewsSetupDialog) {
+        val initialLangs = GoogleNewsRepository.getSelectedLanguages(context)
         GoogleNewsPersonalizationDialog(
             initialSelectedIds = selectedNewsTopicIds,
-            initialSelectedLanguages = GoogleNewsRepository.getSelectedLanguages(context),
+            initialSelectedLanguages = initialLangs,
+            initialSelectedProviderIds = GoogleNewsRepository.getSelectedProviderIds(context, initialLangs),
             isFirstTimeSetup = true,
             onContinue = { selected ->
                 GoogleNewsRepository.saveSelectedTopicIds(context, selected)
@@ -577,9 +585,11 @@ fun ZenMinimalHomepage(
                 googleNewsEnabled = true
                 googleNewsFeedVisible = true
                 showNewsSetupDialog = false
+                showNewsScreen = true
             },
-            onContinueWithLanguages = { languages, selected ->
+            onCompleteSetup = { languages, providerIds, selected ->
                 GoogleNewsRepository.saveSelectedLanguages(context, languages)
+                GoogleNewsRepository.saveSelectedProviderIds(context, providerIds)
                 GoogleNewsRepository.saveSelectedTopicIds(context, selected)
                 settings.zenoGoogleNewsSetupCompleted = true
                 settings.zenoGoogleNewsEnabled = true
@@ -589,6 +599,7 @@ fun ZenMinimalHomepage(
                 googleNewsEnabled = true
                 googleNewsFeedVisible = true
                 showNewsSetupDialog = false
+                showNewsScreen = true
             },
             onSkip = {
                 settings.zenoGoogleNewsSetupCompleted = true
@@ -598,15 +609,18 @@ fun ZenMinimalHomepage(
                 googleNewsEnabled = true
                 googleNewsFeedVisible = true
                 showNewsSetupDialog = false
+                showNewsScreen = true
             },
             onDismiss = { showNewsSetupDialog = false },
         )
     }
 
     if (showNewsEditTopicsDialog) {
+        val initialLangs = GoogleNewsRepository.getSelectedLanguages(context)
         GoogleNewsPersonalizationDialog(
             initialSelectedIds = selectedNewsTopicIds,
-            initialSelectedLanguages = GoogleNewsRepository.getSelectedLanguages(context),
+            initialSelectedLanguages = initialLangs,
+            initialSelectedProviderIds = GoogleNewsRepository.getSelectedProviderIds(context, initialLangs),
             isFirstTimeSetup = false,
             onContinue = { selected ->
                 GoogleNewsRepository.saveSelectedTopicIds(context, selected)
@@ -616,8 +630,9 @@ fun ZenMinimalHomepage(
                 }
                 showNewsEditTopicsDialog = false
             },
-            onContinueWithLanguages = { languages, selected ->
+            onCompleteSetup = { languages, providerIds, selected ->
                 GoogleNewsRepository.saveSelectedLanguages(context, languages)
+                GoogleNewsRepository.saveSelectedProviderIds(context, providerIds)
                 GoogleNewsRepository.saveSelectedTopicIds(context, selected)
                 selectedNewsTopicIds = GoogleNewsRepository.getSelectedTopicIds(context)
                 if (activeNewsFilterId != null && selectedNewsTopicIds.none { it.equals(activeNewsFilterId, ignoreCase = true) }) {
@@ -683,8 +698,8 @@ private fun HomeSitesSectionCard(
                 .widthIn(max = 560.dp)
                 .fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
-        color = if (isDark) Color.White.copy(alpha = 0.08f) else colors.surfaceContainerHigh.copy(alpha = 0.72f),
-        border = BorderStroke(1.dp, if (isDark) Color.White.copy(alpha = 0.12f) else colors.outlineVariant.copy(alpha = 0.45f)),
+        color = if (isDark) Color.Black.copy(alpha = 0.34f) else colors.surfaceContainerHigh.copy(alpha = 0.72f),
+        border = BorderStroke(1.dp, if (isDark) Color.White.copy(alpha = 0.08f) else colors.outlineVariant.copy(alpha = 0.45f)),
     ) {
         Column(
             modifier =
@@ -705,7 +720,7 @@ private fun HomeSitesSectionCard(
                 Text(
                     text = stringResource(R.string.zeno_home_hide_section),
                     style = MaterialTheme.typography.labelMedium,
-                    color = if (isDark) colors.primary.brightenedForDarkSurface() else colors.primary,
+                    color = if (isDark) colors.primary else colors.onPrimaryContainer,
                     modifier =
                         Modifier
                             .clip(RoundedCornerShape(8.dp))
@@ -786,7 +801,7 @@ private fun HomeSiteTile(
                     Modifier
                         .size(48.dp)
                         .clip(CircleShape)
-                        .background(if (isDark) Color.White.copy(alpha = 0.12f) else colors.surfaceContainerHighest),
+                        .background(if (isDark) Color.Black.copy(alpha = 0.34f) else colors.surfaceContainerHighest),
                 contentAlignment = Alignment.Center,
             ) {
                 Favicon(
@@ -877,7 +892,7 @@ private fun AddSiteTile(onClick: () -> Unit) {
                 Modifier
                     .size(48.dp)
                     .clip(CircleShape)
-                    .background(if (isDark) Color.White.copy(alpha = 0.12f) else colors.surfaceContainerHighest),
+                    .background(if (isDark) Color.Black.copy(alpha = 0.34f) else colors.surfaceContainerHighest),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -909,7 +924,7 @@ private fun SectionRestoreChip(
     val isDark = colors.onSurface.luminance() > 0.5f
     Surface(
         shape = CircleShape,
-        color = if (isDark) Color.White.copy(alpha = 0.10f) else colors.surfaceContainer,
+        color = if (isDark) Color.Black.copy(alpha = 0.38f) else colors.surfaceContainer,
         modifier =
             Modifier
                 .clip(CircleShape)
@@ -918,18 +933,11 @@ private fun SectionRestoreChip(
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,
-            color = if (isDark) colors.primary.brightenedForDarkSurface() else colors.primary,
+            color = if (isDark) colors.primary else colors.onPrimaryContainer,
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
         )
     }
 }
-
-private fun Color.brightenedForDarkSurface(): Color =
-    if (luminance() < 0.32f) {
-        lerp(this, Color.White, 0.28f)
-    } else {
-        this
-    }
 
 @Composable
 private fun FavoriteSiteDialog(

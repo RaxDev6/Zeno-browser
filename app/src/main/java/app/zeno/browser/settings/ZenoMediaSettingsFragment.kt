@@ -27,16 +27,23 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -322,8 +329,56 @@ private fun PlaybackSpeedSettingsCard() {
     val context = LocalContext.current
     LaunchedEffect(context) { ZenoMediaControlsFeature.ensureLoaded(context) }
     val defaultSpeed by ZenoMediaControlsFeature.defaultSpeed.collectAsState()
+    val playbackStatus by ZenoMediaControlsFeature.playbackStatus.collectAsState()
+    var showCustomDialog by remember { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(CARD_OUTER_RADIUS)
+    val isCustomSelected = ZenoMediaControlsFeature.SUPPORTED_SPEEDS.none { abs(it - defaultSpeed) < 0.001f }
+
+    if (showCustomDialog) {
+        var sliderValue by remember(defaultSpeed) { mutableFloatStateOf(defaultSpeed) }
+        AlertDialog(
+            onDismissRequest = { showCustomDialog = false },
+            title = { Text(text = stringResource(R.string.zeno_playback_speed_custom_title)) },
+            text = {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = ZenoMediaControlsFeature.formatSpeed(sliderValue),
+                        style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = colors.primary,
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Slider(
+                        value = sliderValue,
+                        onValueChange = { raw ->
+                            sliderValue = (kotlin.math.round(raw * 20f) / 20f)
+                                .coerceIn(ZenoMediaControlsFeature.MIN_SPEED, ZenoMediaControlsFeature.MAX_SPEED)
+                        },
+                        valueRange = ZenoMediaControlsFeature.MIN_SPEED..ZenoMediaControlsFeature.MAX_SPEED,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        ZenoMediaControlsFeature.setPlaybackSpeed(
+                            context = context,
+                            speed = sliderValue,
+                            saveAsDefault = true,
+                        )
+                        showCustomDialog = false
+                    },
+                ) {
+                    Text(text = stringResource(R.string.zeno_playback_speed_custom_apply))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showCustomDialog = false }) {
+                    Text(text = stringResource(R.string.zeno_cancel))
+                }
+            },
+        )
+    }
 
     Surface(
         shape = shape,
@@ -411,6 +466,54 @@ private fun PlaybackSpeedSettingsCard() {
                         )
                     }
                 }
+                Box(
+                    modifier =
+                        Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(
+                                if (isCustomSelected) colors.primaryContainer else colors.surfaceContainerHigh,
+                            )
+                            .then(
+                                if (isCustomSelected) {
+                                    Modifier.border(
+                                        1.dp,
+                                        colors.primary.copy(alpha = 0.6f),
+                                        RoundedCornerShape(10.dp),
+                                    )
+                                } else {
+                                    Modifier
+                                },
+                            )
+                            .clickable(role = Role.Button) { showCustomDialog = true }
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text =
+                            if (isCustomSelected) {
+                                "${stringResource(R.string.zeno_playback_speed_custom)} (${ZenoMediaControlsFeature.formatSpeed(defaultSpeed)})"
+                            } else {
+                                stringResource(R.string.zeno_playback_speed_custom)
+                            },
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = if (isCustomSelected) FontWeight.SemiBold else FontWeight.Normal,
+                        color = if (isCustomSelected) colors.onPrimaryContainer else colors.onSurface,
+                    )
+                }
+            }
+            if (!playbackStatus.supported) {
+                Spacer(modifier = Modifier.height(10.dp))
+                val actualFormatted = ZenoMediaControlsFeature.formatSpeed(playbackStatus.actualSpeed)
+                Text(
+                    text =
+                        if (playbackStatus.isDrm || playbackStatus.reason == "drm_rejected") {
+                            stringResource(R.string.zeno_playback_speed_drm_status_note, actualFormatted)
+                        } else {
+                            stringResource(R.string.zeno_playback_speed_status_note, actualFormatted)
+                        },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.error,
+                )
             }
         }
     }

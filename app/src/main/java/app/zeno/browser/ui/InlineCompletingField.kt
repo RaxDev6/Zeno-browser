@@ -37,9 +37,11 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.res.ResourcesCompat
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import mozilla.components.ui.autocomplete.InlineAutocompleteEditText
+import org.mozilla.fenix.R
 
 /**
  * The pop-up's field as the upstream toolbar's own control: the completion tail is a span over
@@ -279,6 +281,8 @@ internal fun InlineCompletingField(
                                     EditorInfo.IME_FLAG_NO_FULLSCREEN
                             setTextColor(colors.onSurface.toArgb())
                             setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+                            typeface = ResourcesCompat.getFont(context, R.font.zeno_serif)
+                            letterSpacing = 0.01f
                             // The tail, in the selection colour the M3 field's tail used.
                             autoCompleteBackgroundColor = colors.primary.copy(alpha = TAIL_ALPHA).toArgb()
 

@@ -22,6 +22,7 @@ enum class MenuAccessPoint {
 enum class Route {
     MainMenu,
     CustomTabMenu,
+    CustomizeMenu,
 }
 
 /** Returns the [FenixFxAEntryPoint] equivalent from the given [MenuAccessPoint]. */

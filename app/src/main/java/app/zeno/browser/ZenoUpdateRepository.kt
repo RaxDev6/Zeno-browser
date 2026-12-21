@@ -47,7 +47,6 @@ object ZenoUpdateRepository {
     const val LATEST_RELEASE_URL = "https://api.github.com/repos/Dweep4269/zeno/releases/latest"
 
     private const val TIMEOUT_MS = 10_000
-    private val userAgent = "Zeno/${ZenoWhatsNew.CURRENT_VERSION}"
     private val mutex = Mutex()
     private val state = MutableStateFlow<UpdateCheck?>(null)
 
@@ -65,7 +64,7 @@ object ZenoUpdateRepository {
     suspend fun check(
         currentVersion: String = ZenoWhatsNew.CURRENT_VERSION,
         force: Boolean = false,
-        fetch: suspend (String) -> String = { fetchRelease(it) },
+        fetch: suspend (String, String) -> String = { url, version -> fetchRelease(url, version) },
     ): UpdateCheck =
         mutex.withLock {
             val cached = state.value
@@ -75,7 +74,7 @@ object ZenoUpdateRepository {
                 try {
                     withContext(Dispatchers.IO) {
                         parseLatestRelease(
-                            json = fetch(LATEST_RELEASE_URL),
+                            json = fetch(LATEST_RELEASE_URL, currentVersion),
                             currentVersion = currentVersion,
                             supportedAbis = Build.SUPPORTED_ABIS.toList(),
                         )
@@ -96,14 +95,14 @@ object ZenoUpdateRepository {
         state.value = null
     }
 
-    private suspend fun fetchRelease(url: String): String {
+    private suspend fun fetchRelease(url: String, version: String): String {
         val connection =
             (URL(url).openConnection() as HttpURLConnection).apply {
                 connectTimeout = TIMEOUT_MS
                 readTimeout = TIMEOUT_MS
                 requestMethod = "GET"
                 setRequestProperty("Accept", "application/vnd.github+json")
-                setRequestProperty("User-Agent", userAgent)
+                setRequestProperty("User-Agent", "Zeno/$version")
             }
         try {
             val code = connection.responseCode

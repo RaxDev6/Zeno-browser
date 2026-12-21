@@ -430,7 +430,7 @@ class MenuDialogFragment : BottomSheetDialogFragment() {
                 }
                     .collectAsState(initial = menuStore.state.ipProtectionMenuState)
 
-                val contentState: Route by remember { mutableStateOf(initRoute) }
+                var contentState: Route by remember { mutableStateOf(initRoute) }
 
                 var shouldShowMenuBanner by remember { mutableStateOf(settings.shouldShowMenuBanner) }
 
@@ -450,7 +450,11 @@ class MenuDialogFragment : BottomSheetDialogFragment() {
                     }
 
                 BackHandler {
-                    this@MenuDialogFragment.dismissAllowingStateLoss()
+                    if (contentState == Route.CustomizeMenu) {
+                        contentState = Route.MainMenu
+                    } else {
+                        this@MenuDialogFragment.dismissAllowingStateLoss()
+                    }
                 }
 
                 AnimatedContent(
@@ -643,6 +647,9 @@ class MenuDialogFragment : BottomSheetDialogFragment() {
                                 onZenoMediaSettingsClick = {
                                     findNavController().navigate(R.id.zenoMediaSettingsFragment)
                                 },
+                                onCustomizeMenuClick = {
+                                    contentState = Route.CustomizeMenu
+                                },
                                 onShareButtonClick = {
                                     selectedTab?.let {
                                         menuStore.dispatch(MenuAction.Navigate.Share)
@@ -759,6 +766,12 @@ class MenuDialogFragment : BottomSheetDialogFragment() {
                                         },
                                     )
                                 },
+                            )
+                        }
+
+                        Route.CustomizeMenu -> {
+                            app.zeno.browser.ui.ZenoCustomizeMenuScreen(
+                                onBack = { contentState = Route.MainMenu },
                             )
                         }
 

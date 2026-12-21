@@ -70,8 +70,8 @@ import org.mozilla.fenix.settings.PhoneFeature
 import org.mozilla.fenix.settings.ShortcutType
 import org.mozilla.fenix.settings.deletebrowsingdata.DeleteBrowsingDataOnQuitType
 import org.mozilla.fenix.settings.registerOnSharedPreferenceChangeListener
+import org.mozilla.fenix.settings.sitepermissions.AUTOPLAY_ALLOW_ALL
 import org.mozilla.fenix.settings.sitepermissions.AUTOPLAY_BLOCK_ALL
-import org.mozilla.fenix.settings.sitepermissions.AUTOPLAY_BLOCK_AUDIBLE
 import org.mozilla.fenix.tabstray.DefaultTabManagementFeatureHelper
 import org.mozilla.fenix.termsofuse.TOU_VERSION
 import org.mozilla.fenix.utils.Settings.Companion.LONGFOX_PEEK_ANIMATION_MAX_SHOWS
@@ -241,7 +241,7 @@ class Settings(
     var toolbarSimpleShortcut2Key: String by
         stringPreference(
             key = appContext.getPreferenceKey(R.string.pref_key_toolbar_simple_shortcut_2),
-            default = { ShortcutType.SHARE.value },
+            default = { ShortcutType.NONE.value },
             persistDefaultIfNotExists = true,
         )
 
@@ -249,7 +249,7 @@ class Settings(
     var toolbarTabStripShortcut2Key: String by
         stringPreference(
             key = appContext.getPreferenceKey(R.string.pref_key_toolbar_tab_strip_shortcut_2),
-            default = { ShortcutType.BOOKMARK.value },
+            default = { ShortcutType.NONE.value },
             persistDefaultIfNotExists = true,
         )
 
@@ -1341,6 +1341,13 @@ class Settings(
             default = false,
         )
 
+    /** Applies Zeno's bundled Newsreader serif font to browsed webpages. */
+    var useZenoSerifOnWebsites by
+        booleanPreference(
+            appContext.getPreferenceKey(R.string.pref_key_zeno_use_serif_on_websites),
+            default = true,
+        )
+
     /** Shows the manual search engine selector alongside the search input. */
     var showSearchEngineSelector by
         booleanPreference(
@@ -2021,11 +2028,11 @@ class Settings(
      * they will be indistinguishable from either [AUTOPLAY_ALLOW_ALL] or [AUTOPLAY_BLOCK_ALL]. Because of this, we are
      * forced to save the user selected setting as well.
      */
-    fun getAutoplayUserSetting() = preferences.getInt(AUTOPLAY_USER_SETTING, AUTOPLAY_BLOCK_AUDIBLE)
+    fun getAutoplayUserSetting() = preferences.getInt(AUTOPLAY_USER_SETTING, AUTOPLAY_ALLOW_ALL)
 
     private fun getSitePermissionsPhoneFeatureAutoplayAction(
         feature: PhoneFeature,
-        default: AutoplayAction = AutoplayAction.BLOCKED,
+        default: AutoplayAction = AutoplayAction.ALLOWED,
     ) = preferences.getInt(feature.getPreferenceKey(appContext), default.toInt()).toAutoplayAction()
 
     /** Sets a sitePermissions action for the provided [feature]. */
@@ -2045,7 +2052,7 @@ class Settings(
             autoplayAudible =
                 getSitePermissionsPhoneFeatureAutoplayAction(
                     feature = PhoneFeature.AUTOPLAY_AUDIBLE,
-                    default = AutoplayAction.BLOCKED,
+                    default = AutoplayAction.ALLOWED,
                 ),
             autoplayInaudible =
                 getSitePermissionsPhoneFeatureAutoplayAction(
@@ -3852,7 +3859,7 @@ class Settings(
     var zenoGoogleNewsEnabled by
         booleanPreference(
             key = appContext.getPreferenceKey(R.string.pref_key_zeno_google_news_enabled),
-            default = false,
+            default = true,
         )
 
     /** Whether the first-time Google News personalization setup has been completed or skipped. */
@@ -3916,5 +3923,12 @@ class Settings(
         stringPreference(
             key = "pref_key_zeno_news_custom_regional_sources",
             default = "[]",
+        )
+
+    /** JSON array of multi-selected news provider IDs for the unified feed. */
+    var zenoNewsSelectedProvidersJson by
+        stringPreference(
+            key = "pref_key_zeno_news_selected_providers",
+            default = "",
         )
 }

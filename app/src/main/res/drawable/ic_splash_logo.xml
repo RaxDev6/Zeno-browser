@@ -8,13 +8,16 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
     <path
-        android:fillColor="#161519"
+        android:fillColor="#F2F0E3"
         android:pathData="M54,0a54,54 0,1 1,0 108a54,54 0,1 1,0 -108z" />
+    <path
+        android:fillColor="#161519"
+        android:pathData="M54,11a43,43 0,1 1,0 86a43,43 0,1 1,0 -86z" />
     <group
-        android:translateX="22.9068"
-        android:translateY="22.9068"
-        android:scaleX="2.5911"
-        android:scaleY="2.5911">
+        android:translateX="28.2"
+        android:translateY="28.2"
+        android:scaleX="2.15"
+        android:scaleY="2.15">
         <path
             android:fillColor="#F76F53"
             android:fillType="evenOdd"

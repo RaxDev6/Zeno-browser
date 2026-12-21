@@ -24,12 +24,16 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CollectionInfo
@@ -180,7 +184,21 @@ fun MainMenu(
     // ZENO-HOOK: closes the menu after one of Zeno's entries is chosen.
     onZenoEntryChosen: () -> Unit = {},
     onZenoMediaSettingsClick: () -> Unit = {},
+    onCustomizeMenuClick: () -> Unit = {},
 ) {
+    val context = LocalContext.current
+    val inInspection = LocalInspectionMode.current
+    if (!inInspection) {
+        LaunchedEffect(context) {
+            app.zeno.browser.ZenoMenuCustomization.ensureLoaded(context)
+        }
+    }
+    val customization =
+        if (inInspection) {
+            app.zeno.browser.ZenoMenuCustomizationState()
+        } else {
+            app.zeno.browser.ZenoMenuCustomization.state.collectAsState().value
+        }
     MenuFrame(
         contentModifier =
             Modifier.padding(
@@ -272,7 +290,9 @@ fun MainMenu(
             }
         }
 
-        if (accessPoint == MenuAccessPoint.Home) {
+        val visibleOrder = customization.order.filter { customization.isVisible(it) }
+
+        if (accessPoint == MenuAccessPoint.Home && customization.isVisible(app.zeno.browser.ZenoMenuItemId.EXTENSIONS)) {
             MenuGroup {
                 ExtensionsMenuItem(
                     inCustomTab = false,
@@ -287,64 +307,176 @@ fun MainMenu(
             }
         }
 
-        if (accessPoint == MenuAccessPoint.Browser) {
-            ToolsAndActionsMenuGroup(
-                isBookmarked = isBookmarked,
-                isDesktopMode = isDesktopMode,
-                isPdf = isPdf,
-                isExtensionsProcessDisabled = isExtensionsProcessDisabled,
-                isExtensionsExpanded = isExtensionsExpanded,
-                isMoreMenuHighlighted = isMoreMenuHighlighted,
-                moreMenuExpanded = isMoreMenuExpanded,
-                webExtensionMenuCount = webExtensionMenuCount,
-                isAllWebExtensionsDisabled = isAllWebExtensionsDisabled,
-                onExtensionsMenuClick = onExtensionsMenuClick,
-                onBookmarkPageMenuClick = onBookmarkPageMenuClick,
-                onEditBookmarkButtonClick = onEditBookmarkButtonClick,
-                onSwitchToDesktopSiteMenuClick = onSwitchToDesktopSiteMenuClick,
-                onFindInPageMenuClick = onFindInPageMenuClick,
-                onMoreMenuClick = onMoreMenuClick,
-                extensionsMenuItemDescription = extensionsMenuItemDescription,
-                moreSettingsSubmenu = moreSettingsSubmenu,
-                extensionSubmenu = extensionSubmenu,
-            )
+        // Render customizable items in the user's persisted order, grouping consecutive card rows cleanly.
+        val isGroupedRow: (app.zeno.browser.ZenoMenuItemId) -> Boolean = { id ->
+            when (id) {
+                app.zeno.browser.ZenoMenuItemId.BOOKMARK,
+                app.zeno.browser.ZenoMenuItemId.FIND_IN_PAGE,
+                app.zeno.browser.ZenoMenuItemId.DESKTOP_SITE,
+                app.zeno.browser.ZenoMenuItemId.EXTENSIONS,
+                app.zeno.browser.ZenoMenuItemId.MORE,
+                -> accessPoint == MenuAccessPoint.Browser
+                app.zeno.browser.ZenoMenuItemId.ACCOUNT,
+                app.zeno.browser.ZenoMenuItemId.SETTINGS,
+                -> true
+                else -> false
+            }
         }
 
-        LibraryMenuGroup(
-            isDownloadHighlighted = isDownloadHighlighted,
-            showPasswords = showPasswords,
-            onBookmarksMenuClick = onBookmarksMenuClick,
-            onHistoryMenuClick = onHistoryMenuClick,
-            onDownloadsMenuClick = onDownloadsMenuClick,
-            onPasswordsMenuClick = onPasswordsMenuClick,
-        )
+        var idx = 0
+        while (idx < visibleOrder.size) {
+            val id = visibleOrder[idx]
+            if (isGroupedRow(id)) {
+                val batch = mutableListOf<app.zeno.browser.ZenoMenuItemId>()
+                while (idx < visibleOrder.size && isGroupedRow(visibleOrder[idx])) {
+                    batch.add(visibleOrder[idx])
+                    idx++
+                }
+                MenuGroup {
+                    batch.forEach { rowId ->
+                        when (rowId) {
+                            app.zeno.browser.ZenoMenuItemId.BOOKMARK -> {
+                                if (isBookmarked) {
+                                    MenuItem(
+                                        label = stringResource(id = R.string.browser_menu_edit_bookmark),
+                                        beforeIconPainter = painterResource(id = iconsR.drawable.mozac_ic_bookmark_fill_24),
+                                        state = MenuItemState.ACTIVE,
+                                        onClick = onEditBookmarkButtonClick,
+                                    )
+                                } else {
+                                    MenuItem(
+                                        label = stringResource(id = R.string.browser_menu_bookmark_this_page_2),
+                                        beforeIconPainter = painterResource(id = iconsR.drawable.mozac_ic_bookmark_24),
+                                        onClick = onBookmarkPageMenuClick,
+                                    )
+                                }
+                            }
+                            app.zeno.browser.ZenoMenuItemId.FIND_IN_PAGE -> {
+                                MenuItem(
+                                    label = stringResource(id = R.string.browser_menu_find_in_page),
+                                    beforeIconPainter = painterResource(id = iconsR.drawable.mozac_ic_search_24),
+                                    onClick = onFindInPageMenuClick,
+                                )
+                            }
+                            app.zeno.browser.ZenoMenuItemId.DESKTOP_SITE -> {
+                                val labelId = R.string.browser_menu_desktop_site
+                                val badgeText: String
+                                val menuItemState: MenuItemState
+                                if (isDesktopMode) {
+                                    badgeText = stringResource(id = R.string.browser_feature_desktop_site_on)
+                                    menuItemState = if (isPdf) MenuItemState.DISABLED else MenuItemState.ACTIVE
+                                } else {
+                                    badgeText = stringResource(id = R.string.browser_feature_desktop_site_off)
+                                    menuItemState = if (isPdf) MenuItemState.DISABLED else MenuItemState.ENABLED
+                                }
+                                MenuItem(
+                                    modifier =
+                                        Modifier.semantics {
+                                            testTagsAsResourceId = true
+                                            testTag =
+                                                when (menuItemState) {
+                                                    MenuItemState.ACTIVE -> DESKTOP_SITE_ON
+                                                    else -> DESKTOP_SITE_OFF
+                                                }
+                                        },
+                                    label = stringResource(id = labelId),
+                                    stateDescription = badgeText,
+                                    beforeIconPainter = painterResource(id = iconsR.drawable.mozac_ic_device_desktop_24),
+                                    state = menuItemState,
+                                    onClick = onSwitchToDesktopSiteMenuClick,
+                                ) {
+                                    if (menuItemState != MenuItemState.DISABLED) {
+                                        Badge(
+                                            badgeText = badgeText,
+                                            state = menuItemState,
+                                        )
+                                    }
+                                }
+                            }
+                            app.zeno.browser.ZenoMenuItemId.EXTENSIONS -> {
+                                ExtensionsMenuItem(
+                                    inCustomTab = false,
+                                    isExtensionsProcessDisabled = isExtensionsProcessDisabled,
+                                    isExtensionsExpanded = isExtensionsExpanded,
+                                    isAllWebExtensionsDisabled = isAllWebExtensionsDisabled,
+                                    webExtensionMenuCount = webExtensionMenuCount,
+                                    extensionsMenuItemDescription = extensionsMenuItemDescription,
+                                    onExtensionsMenuClick = onExtensionsMenuClick,
+                                    extensionSubmenu = extensionSubmenu,
+                                )
+                            }
+                            app.zeno.browser.ZenoMenuItemId.MORE -> {
+                                if (!moreMenuExpanded) {
+                                    MoreMenuButtonGroup(
+                                        isMoreMenuHighlighted = isMoreMenuHighlighted,
+                                        onMoreMenuClick = onMoreMenuClick,
+                                    )
+                                }
+                                ExpandableMenuItemAnimation(
+                                    isExpanded = moreMenuExpanded,
+                                    content = moreSettingsSubmenu,
+                                )
+                            }
+                            app.zeno.browser.ZenoMenuItemId.ACCOUNT -> {
+                                MozillaAccountMenuItem(
+                                    account = account,
+                                    accountState = accountState,
+                                    onClick = onMozillaAccountButtonClick,
+                                )
+                            }
+                            app.zeno.browser.ZenoMenuItemId.SETTINGS -> {
+                                if (accessPoint == MenuAccessPoint.Home) {
+                                    MenuItem(
+                                        label = stringResource(id = R.string.browser_menu_customize_homepage),
+                                        beforeIconPainter = painterResource(id = iconsR.drawable.mozac_ic_home_24),
+                                        onClick = onCustomizeHomepageButtonClick,
+                                    )
+                                }
+                                MenuItem(
+                                    label = stringResource(id = R.string.browser_menu_settings),
+                                    beforeIconPainter = painterResource(id = iconsR.drawable.mozac_ic_settings_24),
+                                    onClick = onSettingsButtonClick,
+                                )
+                            }
+                            else -> Unit
+                        }
+                    }
+                }
+            } else {
+                when (id) {
+                    app.zeno.browser.ZenoMenuItemId.LIBRARY -> {
+                        LibraryMenuGroup(
+                            isDownloadHighlighted = isDownloadHighlighted,
+                            showPasswords = showPasswords,
+                            onBookmarksMenuClick = onBookmarksMenuClick,
+                            onHistoryMenuClick = onHistoryMenuClick,
+                            onDownloadsMenuClick = onDownloadsMenuClick,
+                            onPasswordsMenuClick = onPasswordsMenuClick,
+                        )
+                    }
+                    app.zeno.browser.ZenoMenuItemId.ZENO_CONTROLS -> {
+                        // ZENO-HOOK: Zeno's Optional Controls in the menu.
+                        app.zeno.browser.ui.ZenoMenuGroup(onChosen = onZenoEntryChosen)
+                    }
+                    app.zeno.browser.ZenoMenuItemId.MEDIA -> {
+                        // ZENO-HOOK: Dedicated Media settings card opening ZenoMediaSettingsFragment directly.
+                        app.zeno.browser.ui.ZenoMediaSettingsCard(onClick = onZenoMediaSettingsClick)
+                    }
+                    else -> Unit
+                }
+                idx++
+            }
+        }
 
-        // ZENO-HOOK: Zeno's Optional Controls in the menu.
-        app.zeno.browser.ui.ZenoMenuGroup(onChosen = onZenoEntryChosen)
-
-        // ZENO-HOOK: Dedicated Media settings card opening ZenoMediaSettingsFragment directly.
-        app.zeno.browser.ui.ZenoMediaSettingsCard(onClick = onZenoMediaSettingsClick)
-
-        MenuGroup {
-            MozillaAccountMenuItem(
-                account = account,
-                accountState = accountState,
-                onClick = onMozillaAccountButtonClick,
-            )
-
-            if (accessPoint == MenuAccessPoint.Home) {
+        // ZENO-HOOK: Always keep "Customize menu" reachable so users can reorder, unhide, or restore defaults.
+        if (!inInspection) {
+            MenuGroup {
                 MenuItem(
-                    label = stringResource(id = R.string.browser_menu_customize_homepage),
-                    beforeIconPainter = painterResource(id = iconsR.drawable.mozac_ic_home_24),
-                    onClick = onCustomizeHomepageButtonClick,
+                    label = stringResource(id = R.string.zeno_customize_menu_title),
+                    beforeIconPainter = painterResource(id = iconsR.drawable.mozac_ic_edit_24),
+                    onClick = onCustomizeMenuClick,
                 )
             }
-
-            MenuItem(
-                label = stringResource(id = R.string.browser_menu_settings),
-                beforeIconPainter = painterResource(id = iconsR.drawable.mozac_ic_settings_24),
-                onClick = onSettingsButtonClick,
-            )
         }
 
         if (showQuitMenu) {

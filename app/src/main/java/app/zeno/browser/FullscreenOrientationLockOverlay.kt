@@ -5,6 +5,7 @@
 package app.zeno.browser
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.pm.ActivityInfo
 import android.graphics.Color
 import android.graphics.Typeface
@@ -20,6 +21,7 @@ import android.widget.HorizontalScrollView
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.SeekBar
 import android.widget.TextView
 import androidx.coordinatorlayout.widget.CoordinatorLayout
 import androidx.core.content.ContextCompat
@@ -104,7 +106,8 @@ object FullscreenOrientationLockOverlay {
         containerRef = WeakReference(container)
 
         updateOrientationAppearance(orientationButtonRef?.get())
-        updateSpeedAppearance(ZenoMediaControlsFeature.playbackStatus.value.actualSpeed)
+        updateSpeedAppearance(ZenoMediaControlsFeature.currentSpeed.value)
+        ZenoMediaControlsFeature.reapplyCurrentSpeed(activity)
         if (!hiddenForPip) {
             showTemporarily(container)
         } else {
@@ -403,8 +406,97 @@ object FullscreenOrientationLockOverlay {
             speedChipViews.add(speed to WeakReference(chip))
         }
 
+        val customChip =
+            TextView(activity).apply {
+                text = activity.getString(R.string.zeno_playback_speed_custom)
+                gravity = Gravity.CENTER
+                setTextColor(Color.WHITE)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                includeFontPadding = false
+                setPadding(chipHPad, chipVPad, chipHPad, chipVPad)
+                setOnClickListener {
+                    cancelAutoHide()
+                    hideSpeedPicker()
+                    showCustomSpeedDialog(activity)
+                }
+            }
+        row.addView(
+            customChip,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply {
+                marginStart = chipGap
+            },
+        )
+
         scroll.addView(row)
         return scroll
+    }
+
+    private fun showCustomSpeedDialog(activity: Activity) {
+        val current = ZenoMediaControlsFeature.currentSpeed.value
+        val stepCount = ((ZenoMediaControlsFeature.MAX_SPEED - ZenoMediaControlsFeature.MIN_SPEED) / 0.05f).toInt()
+        val initialProgress = ((current - ZenoMediaControlsFeature.MIN_SPEED) / 0.05f).toInt().coerceIn(0, stepCount)
+        val density = activity.resources.displayMetrics.density
+        val pad = (20 * density).toInt()
+
+        val label =
+            TextView(activity).apply {
+                text = ZenoMediaControlsFeature.formatSpeed(current)
+                gravity = Gravity.CENTER
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            }
+        var selectedSpeed = current
+        val seekBar =
+            SeekBar(activity).apply {
+                max = stepCount
+                progress = initialProgress
+                setOnSeekBarChangeListener(
+                    object : SeekBar.OnSeekBarChangeListener {
+                        override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
+                            selectedSpeed =
+                                (ZenoMediaControlsFeature.MIN_SPEED + progress * 0.05f)
+                                    .coerceIn(ZenoMediaControlsFeature.MIN_SPEED, ZenoMediaControlsFeature.MAX_SPEED)
+                            label.text = ZenoMediaControlsFeature.formatSpeed(selectedSpeed)
+                        }
+
+                        override fun onStartTrackingTouch(sb: SeekBar?) = Unit
+
+                        override fun onStopTrackingTouch(sb: SeekBar?) = Unit
+                    },
+                )
+            }
+        val content =
+            LinearLayout(activity).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(pad, pad, pad, pad / 2)
+                addView(label)
+                addView(
+                    seekBar,
+                    LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                    ).apply { topMargin = (12 * density).toInt() },
+                )
+            }
+        AlertDialog.Builder(activity)
+            .setTitle(R.string.zeno_playback_speed_custom_title)
+            .setView(content)
+            .setPositiveButton(R.string.zeno_playback_speed_custom_apply) { _, _ ->
+                ZenoMediaControlsFeature.setPlaybackSpeed(
+                    context = activity,
+                    speed = selectedSpeed,
+                    saveAsDefault = false,
+                )
+                updateSpeedAppearance(selectedSpeed)
+                containerRef?.get()?.let(::showTemporarily)
+            }
+            .setNegativeButton(R.string.zeno_cancel) { _, _ ->
+                containerRef?.get()?.let(::showTemporarily)
+            }
+            .show()
     }
 
     private fun updateOrientationAppearance(button: ImageButton?) {

@@ -66,7 +66,7 @@ object ZenoBrowserThemes {
                 nameRes = org.mozilla.fenix.R.string.zeno_theme_default,
                 light = null,
                 dark = null,
-                previewColors = listOf(Color(0xFFA9502D), Color(0xFFEEEDF0), Color(0xFF1C1B20)),
+                previewColors = listOf(ZenoCreamAccent, Color(0xFFEEEDF0), Color(0xFF1F1E1D)),
             ),
             ZenoBrowserTheme(
                 key = "midnight_blue",
@@ -426,14 +426,25 @@ object ZenoBrowserThemes {
     fun of(key: String): ZenoBrowserTheme = all.firstOrNull { it.key == key } ?: all.first()
 
     /**
-     * Applies the selected optional theme to [base], preserving exact contrast and leaving
-     * [base] completely untouched when [DEFAULT_THEME_KEY] is selected.
+     * Applies the selected optional theme to [base], preserving exact contrast.
+     * For [DEFAULT_THEME_KEY], applies Zeno's cream accent identity consistently across
+     * light and dark modes while preserving all existing light/dark surface colours.
      */
     fun applyToColorScheme(
         base: ColorScheme,
         themeKey: String,
         dark: Boolean,
     ): ColorScheme {
+        if (themeKey == DEFAULT_THEME_KEY) {
+            return base.copy(
+                primary = ZenoCreamAccent,
+                onPrimary = ZenoOnCreamAccent,
+                primaryContainer = if (dark) ZenoCreamContainerDark else ZenoCreamContainerLight,
+                onPrimaryContainer = if (dark) ZenoOnCreamContainerDark else ZenoOnCreamContainerLight,
+                inversePrimary = ZenoCreamAccent,
+                surfaceTint = ZenoCreamAccent,
+            )
+        }
         val palette = of(themeKey).let { if (dark) it.dark else it.light } ?: return base
         return base.copy(
             primary = palette.primary,

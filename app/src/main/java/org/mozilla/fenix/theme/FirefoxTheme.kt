@@ -12,6 +12,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalContext
 import app.zeno.browser.theme.ZenoBrowserFonts
 import app.zeno.browser.theme.ZenoBrowserThemes
@@ -101,6 +102,7 @@ fun FirefoxTheme(
         ) {
             val selectionColors = LocalTextSelectionColors.current
             val typography = ZenoBrowserFonts.applyToTypography(MaterialTheme.typography, selectedFontKey)
+            val acornTypography = ZenoBrowserFonts.applyToAcornTypography(AcornTheme.typography, selectedFontKey)
             MaterialTheme(
                 colorScheme = MaterialTheme.colorScheme,
                 shapes = MaterialTheme.shapes,
@@ -108,6 +110,7 @@ fun FirefoxTheme(
             ) {
                 CompositionLocalProvider(
                     LocalTextSelectionColors provides selectionColors,
+                    localFirefoxTypography provides acornTypography,
                     content = content,
                 )
             }
@@ -126,13 +129,18 @@ private fun ProvideFirefoxTokens(
     )
 }
 
+private val localFirefoxTypography =
+    staticCompositionLocalOf<AcornTypography> {
+        AcornTheme.typography
+    }
+
 /** Provides access to the Firefox design system tokens. */
 object FirefoxTheme {
     val colors: AcornColors
         @Composable @ReadOnlyComposable get() = AcornTheme.colors
 
     val typography: AcornTypography
-        get() = AcornTheme.typography
+        @Composable @ReadOnlyComposable get() = localFirefoxTypography.current
 
     val layout: AcornLayout
         @Composable @ReadOnlyComposable get() = AcornTheme.layout

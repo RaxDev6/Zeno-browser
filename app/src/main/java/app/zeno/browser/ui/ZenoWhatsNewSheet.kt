@@ -74,7 +74,6 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -230,7 +229,7 @@ internal fun ZenoWhatsNewContent(
     scrollReset: StateFlow<Int>,
 ) {
     val context = LocalContext.current
-    val version = ZenoWhatsNew.CURRENT_VERSION
+    val version = ZenoWhatsNew.installedVersion(context)
     val check by ZenoUpdateRepository.result.collectAsState()
     val scope = rememberCoroutineScope()
     val reset by scrollReset.collectAsState()
@@ -245,8 +244,8 @@ internal fun ZenoWhatsNewContent(
                 }
         }
     // The launch check usually got here first; a sheet opened without one checks now.
-    LaunchedEffect(Unit) {
-        if (ZenoUpdateRepository.cached() == null) ZenoUpdateRepository.check()
+    LaunchedEffect(version) {
+        if (ZenoUpdateRepository.cached() == null) ZenoUpdateRepository.check(currentVersion = version)
     }
     // Every collapse sends the notes back to the top, so the partial never holds a stale position.
     LaunchedEffect(reset) {
@@ -309,7 +308,7 @@ internal fun ZenoWhatsNewContent(
                     Spacer(Modifier.height(8.dp))
                     UpdateStatus(
                         check = check,
-                        onRetry = { scope.launch { ZenoUpdateRepository.check(force = true) } },
+                        onRetry = { scope.launch { ZenoUpdateRepository.check(currentVersion = version, force = true) } },
                     )
                     Spacer(Modifier.height(8.dp))
                 }
@@ -605,7 +604,7 @@ private fun ChangelogInline(
     )
 }
 
-/** Bold `**...**` and monospace `` `...` `` spans; everything else is literal. */
+/** Bold `**...**` and inline code `` `...` `` spans; everything else is literal. */
 internal fun inlineChangelog(text: String): AnnotatedString =
     buildAnnotatedString {
         val buffer = StringBuilder()
@@ -615,8 +614,12 @@ internal fun inlineChangelog(text: String): AnnotatedString =
             if (buffer.isEmpty()) return
             withStyle(
                 SpanStyle(
-                    fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
-                    fontFamily = if (code) FontFamily.Monospace else null,
+                    fontWeight =
+                        when {
+                            bold -> FontWeight.Bold
+                            code -> FontWeight.SemiBold
+                            else -> FontWeight.Normal
+                        },
                 ),
             ) {
                 append(buffer)

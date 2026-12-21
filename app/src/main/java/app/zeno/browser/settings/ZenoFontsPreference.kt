@@ -23,11 +23,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,10 +49,12 @@ import androidx.compose.ui.unit.dp
 import androidx.preference.Preference
 import androidx.preference.PreferenceGroup
 import androidx.preference.PreferenceViewHolder
+import app.zeno.browser.ZenoSerifFeature
 import app.zeno.browser.theme.ZenoBrowserFont
 import app.zeno.browser.theme.ZenoBrowserFonts
 import mozilla.components.ui.icons.R as iconsR
 import org.mozilla.fenix.R
+import org.mozilla.fenix.ext.components
 import org.mozilla.fenix.theme.FirefoxTheme
 
 /** Installs the browser fonts picker inside Zeno Settings → Fonts. */
@@ -102,6 +108,9 @@ private fun ZenoFontsPickerScreen() {
     val context = LocalContext.current
     LaunchedEffect(context) { ZenoBrowserFonts.ensureLoaded(context) }
     val selectedKey by ZenoBrowserFonts.selectedFontKey.collectAsState()
+    var useSerifOnWebsites by remember(context) {
+        mutableStateOf(context.components.settings.useZenoSerifOnWebsites)
+    }
     val colors = MaterialTheme.colorScheme
 
     Column(
@@ -118,6 +127,15 @@ private fun ZenoFontsPickerScreen() {
             modifier = Modifier.padding(horizontal = 4.dp),
         )
 
+        WebsiteSerifToggleCard(
+            checked = useSerifOnWebsites,
+            onCheckedChange = { enabled ->
+                useSerifOnWebsites = enabled
+                context.components.settings.useZenoSerifOnWebsites = enabled
+                ZenoSerifFeature.setEnabled(context, enabled)
+            },
+        )
+
         ZenoBrowserFonts.all.forEach { font ->
             FontPreviewCard(
                 font = font,
@@ -127,6 +145,56 @@ private fun ZenoFontsPickerScreen() {
         }
 
         Spacer(Modifier.height(16.dp))
+    }
+}
+
+@Composable
+private fun WebsiteSerifToggleCard(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(16.dp)
+
+    Surface(
+        shape = shape,
+        color = colors.surfaceContainerLow,
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clip(shape)
+                .border(
+                    width = 1.dp,
+                    color = colors.outlineVariant.copy(alpha = 0.7f),
+                    shape = shape,
+                )
+                .clickable(role = Role.Switch) { onCheckedChange(!checked) },
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.zeno_use_serif_on_websites_title),
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium),
+                    color = colors.onSurface,
+                )
+                Text(
+                    text = stringResource(R.string.zeno_use_serif_on_websites_summary),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.onSurfaceVariant.copy(alpha = 0.85f),
+                )
+            }
+            Switch(
+                checked = checked,
+                onCheckedChange = onCheckedChange,
+            )
+        }
     }
 }
 

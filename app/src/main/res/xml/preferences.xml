@@ -357,12 +357,6 @@
             android:summary="@string/zeno_settings_feedback_summary" />
 
         <androidx.preference.Preference
-            android:key="@string/pref_key_open_source_licenses"
-            app:iconSpaceReserved="false"
-            android:title="@string/zeno_settings_licenses_title"
-            android:summary="@string/zeno_settings_licenses_summary" />
-
-        <androidx.preference.Preference
             android:key="@string/pref_key_zeno_replay_tour"
             app:iconSpaceReserved="false"
             android:title="@string/zeno_tour_replay"
