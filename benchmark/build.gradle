@@ -26,13 +26,6 @@ android {
             signingConfig = signingConfigs.debug
             matchingFallbacks = ["release"]
         }
-        // ZENO-HOOK: Zeno's benchmarks and baseline profile run against zenoRelease (spec 0009)
-        zenoRelease {
-            debuggable = true
-            signingConfig = signingConfigs.debug
-            matchingFallbacks = ["release"]
-        }
-        // ZENO-HOOK-END
     }
 
     targetProjectPath = project.findProject(":app") != null ? ":app" : ":fenix"
@@ -63,7 +56,6 @@ dependencies {
 
 androidComponents {
     beforeVariants(selector().all()) {
-        // ZENO-HOOK: also Zeno's zenoRelease benchmarks (spec 0009)
-        enable = (buildType == "benchmark" || buildType == "zenoRelease")
+        enable = (buildType == "benchmark")
     }
 }

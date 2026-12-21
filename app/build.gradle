@@ -172,16 +172,6 @@ android {
                     "deepLinkScheme": deepLinkSchemeValue
             ])
         }
-        beta releaseTemplate >> {
-            buildConfigField "boolean", "USE_RELEASE_VERSIONING", "true"
-            applicationIdSuffix ".browser.beta"
-            def deepLinkSchemeValue = "zeno-beta"
-            buildConfigField "String", "DEEP_LINK_SCHEME", "\"$deepLinkSchemeValue\""
-            manifestPlaceholders.putAll([
-                    "sharedUserId": "app.zeno.browser.sharedID",
-                    "deepLinkScheme": deepLinkSchemeValue,
-            ])
-        }
         release releaseTemplate >> {
             if (signingConfigs.release.storeFile != null) {
                 signingConfig = signingConfigs.release
@@ -194,54 +184,6 @@ android {
                     "sharedUserId": "app.zeno.browser.sharedID",
                     "deepLinkScheme": deepLinkSchemeValue,
             ])
-        }
-        zenoDebug {
-            isDefault true
-            shrinkResources false
-            minifyEnabled false
-            // ZENO-HOOK: Zeno debug ID, scheme and sharedUserId
-            applicationIdSuffix ".browser.debug"
-            pseudoLocalesEnabled true
-            // Need to replicate default debug config features
-            signingConfig signingConfigs.debug
-            debuggable true
-            def deepLinkSchemeValue = "zeno-debug"
-            buildConfigField "String", "DEEP_LINK_SCHEME", "\"$deepLinkSchemeValue\""
-            manifestPlaceholders.putAll([
-                    "sharedUserId": "app.zeno.browser.sharedID",
-                    "deepLinkScheme": deepLinkSchemeValue,
-            ])
-            // Use custom default allowed addon list
-            buildConfigField "String", "AMO_COLLECTION_USER", "\"18187371\""
-            buildConfigField "String", "AMO_COLLECTION_NAME", "\"Iceraven_Addon_Collection\""
-            resValue "bool", "IS_DEBUG", "true"
-            matchingFallbacks = ['debug']
-        }
-        zenoRelease releaseTemplate >> {
-            if (signingConfigs.release.storeFile != null) {
-                signingConfig = signingConfigs.release
-            }
-            buildConfigField "boolean", "USE_RELEASE_VERSIONING", "true"
-            // ZENO-HOOK: Zeno release ID, scheme and sharedUserId
-            applicationIdSuffix ".browser"
-            def deepLinkSchemeValue = "zeno"
-            buildConfigField "String", "DEEP_LINK_SCHEME", "\"$deepLinkSchemeValue\""
-            manifestPlaceholders.putAll([
-                    "sharedUserId": "app.zeno.browser.sharedID",
-                    "deepLinkScheme": deepLinkSchemeValue,
-            ])
-            // Use custom default allowed addon list
-            buildConfigField "String", "AMO_COLLECTION_USER", "\"18187371\""
-            buildConfigField "String", "AMO_COLLECTION_NAME", "\"Iceraven_Addon_Collection\""
-        }
-        benchmark releaseTemplate >> {
-            initWith buildTypes.nightly
-            shrinkResources = false
-            minifyEnabled = false
-            applicationIdSuffix ".fenix"
-            signingConfig = signingConfigs.debug
-            debuggable false
-            buildConfigField "boolean", "IS_BENCHMARK_BUILD", "true"
         }
     }
 
@@ -395,7 +337,7 @@ androidComponents {
         // their buildConfigField. The legacy variant API exposed buildConfigFields on the build type
         // object so we could read the flag directly; onVariants only gives us the build type name, so
         // we gate on the names instead.
-        if (buildType in ['nightly', 'beta', 'release', 'benchmark', 'zenoRelease']) {
+        if (buildType in ['nightly', 'release']) {
             // The Google Play Store does not allow multiple APKs for the same app that all have the
             // same version code. Therefore we need to have different version codes for our ARM and x86
             // builds.
@@ -559,12 +501,8 @@ nimbus {
     // shouldn't be needed.
     channels = [
             debug: "developer",
-            zenoDebug: "developer",
             nightly: "nightly",
-            beta: "beta",
             release: "release",
-            zenoRelease: "release",
-            benchmark: "nightly",
     ]
     applicationServicesDir = gradle.hasProperty('localProperties.autoPublish.application-services.dir')
             ? gradle.getProperty('localProperties.autoPublish.application-services.dir') : null
@@ -749,8 +687,6 @@ dependencies {
 
     debugImplementation libs.androidx.compose.ui.tooling
     debugImplementation libs.leakcanary
-    zenoDebugImplementation libs.androidx.compose.ui.tooling
-    zenoDebugImplementation libs.leakcanary
 
     // Exclude Mockito to prevent classpath conflicts with MockK in tests.
     testImplementation (project(':components:support-test')) {
@@ -879,9 +815,6 @@ if (project.hasProperty("coverage")) {
         buildTypes {
             debug {
                 testCoverageEnabled = true
-            }
-            zenoDebug {
-                testCoverageEnabled true
             }
         }
     }
