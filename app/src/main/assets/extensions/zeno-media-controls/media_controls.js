@@ -1,4 +1,7 @@
 (() => {
+  if (globalThis.__zenoMediaControlsLoaded) return;
+  globalThis.__zenoMediaControlsLoaded = true;
+
   let targetSpeed = 1.0;
   let applying = false;
   const hookedVideos = new WeakSet();
@@ -99,10 +102,17 @@
     }
   });
 
+  let observing = false;
   function startObserver() {
-    if (document.documentElement) {
-      observer.observe(document.documentElement, { childList: true, subtree: true });
-    }
+    if (observing || !document.documentElement) return;
+    observer.observe(document.documentElement, { childList: true, subtree: true });
+    observing = true;
+  }
+
+  function stopObserver() {
+    if (!observing) return;
+    observer.disconnect();
+    observing = false;
   }
 
   function setSpeed(nextSpeed) {
@@ -113,7 +123,15 @@
     for (const v of videos) {
       rateRetryCounts.delete(v);
     }
-    applyAll();
+    if (Math.abs(targetSpeed - 1.0) > 0.001) {
+      applyAll();
+      startObserver();
+    } else {
+      stopObserver();
+      for (const v of videos) {
+        applyToVideo(v);
+      }
+    }
   }
 
   browser.runtime.onMessage.addListener((msg) => {
@@ -128,13 +146,16 @@
     }
   }).catch(() => {});
 
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", () => {
+  function initForCurrentSpeed() {
+    if (Math.abs(targetSpeed - 1.0) > 0.001) {
       applyAll();
       startObserver();
-    }, { once: true });
+    }
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initForCurrentSpeed, { once: true });
   } else {
-    applyAll();
-    startObserver();
+    initForCurrentSpeed();
   }
 })();

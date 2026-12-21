@@ -96,12 +96,16 @@ object GeckoProvider {
                         "uBlock Origin ready (id=${extension?.id}, version=${extension?.metaData?.version})",
                     )
                     if (extension != null && !settings.preferences.getBoolean(PREF_UBLOCK_PB_INITIALIZED, false)) {
-                        settings.preferences.edit().putBoolean(PREF_UBLOCK_PB_INITIALIZED, true).apply()
-                        if (!extension.metaData.allowedInPrivateBrowsing) {
+                        if (extension.metaData.allowedInPrivateBrowsing) {
+                            settings.preferences.edit().putBoolean(PREF_UBLOCK_PB_INITIALIZED, true).apply()
+                        } else {
                             geckoRuntime.webExtensionController
                                 .setAllowedInPrivateBrowsing(extension, true)
                                 .accept(
                                     { updated ->
+                                        if (updated?.metaData?.allowedInPrivateBrowsing == true) {
+                                            settings.preferences.edit().putBoolean(PREF_UBLOCK_PB_INITIALIZED, true).apply()
+                                        }
                                         Log.i(
                                             SHIELDS_TAG,
                                             "uBlock Origin enabled in private browsing (allowed=${updated?.metaData?.allowedInPrivateBrowsing})",

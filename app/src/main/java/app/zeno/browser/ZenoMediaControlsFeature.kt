@@ -6,6 +6,7 @@ package app.zeno.browser
 
 import android.content.Context
 import android.content.SharedPreferences
+import kotlin.math.abs
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -93,9 +94,11 @@ object ZenoMediaControlsFeature {
                 }
             },
         )
-        // Always install at startup so content scripts are injected into every tab and frame
-        // (including already-open videos like Zee5) for immediate fullscreen speed changes.
-        controller.install(engine)
+        // Only install at startup when a non-1.0x default speed is configured; otherwise
+        // setPlaybackSpeed() installs lazily and injects into open tabs on demand.
+        if (abs(_currentSpeed.value - 1.0f) > 0.001f) {
+            controller.install(engine)
+        }
     }
 
     /** Sets the active video playback speed across open tabs; optionally persists as default. */
@@ -110,6 +113,9 @@ object ZenoMediaControlsFeature {
         if (saveAsDefault) {
             _defaultSpeed.value = clamped
             prefs(context).edit().putFloat(KEY_DEFAULT_SPEED, clamped).apply()
+        }
+        if (abs(clamped - 1.0f) <= 0.001f && backgroundPort == null) {
+            return
         }
         val engine = context.components.core.engine
         val payload = JSONObject().put("speed", clamped.toDouble())

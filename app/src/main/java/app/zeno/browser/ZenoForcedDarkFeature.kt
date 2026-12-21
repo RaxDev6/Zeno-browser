@@ -75,6 +75,10 @@ object ZenoForcedDarkFeature {
         core.engine.settings.preferredColorScheme =
             if (enabled) PreferredColorScheme.Dark else core.getPreferredColorScheme(ignoreForcedDark = true)
 
+        if (!enabled && backgroundPort == null) {
+            return
+        }
+
         controller.install(
             core.engine,
             onSuccess = {
