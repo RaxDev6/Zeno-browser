@@ -2532,14 +2532,6 @@ private fun SidebarPanel(
         }
         }
         }
-    }
-    SidebarDragLayer(
-        drag = drag,
-        showLabels = showLabels,
-        currentSpace = state.currentSpace,
-        essentialsBlocked = state.pinBlock != null,
-        pinBlocked = state.spacePinBlock != null,
-    )
     if (showCreateGroupDialog) {
         TabGroupNameDialog(
             title = stringResource(R.string.zeno_tab_group_new),
@@ -2568,6 +2560,14 @@ private fun SidebarPanel(
             },
         )
     }
+    }
+    SidebarDragLayer(
+        drag = drag,
+        showLabels = showLabels,
+        currentSpace = state.currentSpace,
+        essentialsBlocked = state.pinBlock != null,
+        pinBlocked = state.spacePinBlock != null,
+    )
     }
     }
 }

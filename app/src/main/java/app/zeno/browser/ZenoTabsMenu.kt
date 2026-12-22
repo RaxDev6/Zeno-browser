@@ -164,6 +164,7 @@ object ZenoTabsMenu {
     }
 
     /** Opens Google AI Mode in a new tab for the current browsing mode. */
+    @Suppress("DEPRECATION")
     fun openGoogleAiMode(
         navController: NavController,
         isPrivate: Boolean,
