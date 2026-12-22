@@ -5,6 +5,7 @@
 package app.zeno.browser.webapp
 
 import android.content.Context
+import android.util.Log
 import com.android.apksig.ApkSigner
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -23,6 +24,7 @@ import java.util.zip.ZipOutputStream
  * signs with apksig (v1 + v2) using the key in Android Keystore.
  */
 object ShellApkBuilder {
+    private const val TAG = "ZenoShellApkBuilder"
     const val TEMPLATE_ASSET_NAME = "zeno-shell-template.apk"
     private const val TEMPLATE_PACKAGE_DEBUG = "app.zeno.shell.debug"
     private const val TEMPLATE_PACKAGE_RELEASE = "app.zeno.shell"
@@ -50,6 +52,7 @@ object ShellApkBuilder {
         val certSha256Hex: String,
     )
 
+    @Suppress("DEPRECATION")
     fun buildAndSign(context: Context, request: BuildRequest): BuildResult {
         val workDir = File(context.cacheDir, "shell_apk_builds").apply { mkdirs() }
         val unsignedApk = File(workDir, "${request.packageName}-unsigned.apk")
@@ -80,6 +83,10 @@ object ShellApkBuilder {
                 apkFile = signedApk,
                 certSha256Hex = signingMaterial.certSha256Hex,
             )
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to build or sign shell APK for ${request.packageName}", e)
+            signedApk.delete()
+            throw e
         } finally {
             unsignedApk.delete()
         }

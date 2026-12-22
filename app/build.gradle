@@ -867,7 +867,7 @@ def copyShellTemplateApk = tasks.register("copyShellTemplateApk", Copy) {
     rename { "zeno-shell-template.apk" }
 }
 
-tasks.matching { it.name.startsWith("merge") && it.name.endsWith("Assets") }.configureEach {
+tasks.matching { (it.name.startsWith("merge") && it.name.endsWith("Assets")) || it.name.toLowerCase().contains("lintvital") }.configureEach {
     dependsOn(copyShellTemplateApk)
 }
 

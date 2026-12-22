@@ -7,6 +7,7 @@ import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
+import android.util.Log;
 import android.widget.Toast;
 
 /**
@@ -14,6 +15,7 @@ import android.widget.Toast;
  * in the same task (standard launchMode, startActivityForResult, no NEW_TASK / NEW_DOCUMENT).
  */
 public class MainActivity extends Activity {
+    private static final String TAG = "ZenoShellMain";
     private static final int REQ_OPEN_WEBAPP = 1001;
     private static final String META_TARGET_PACKAGE = "zeno.target_package";
     private static final String WEBAPP_ACTIVITY = "app.zeno.browser.webapp.WebAppActivity";
@@ -59,7 +61,8 @@ public class MainActivity extends Activity {
                     return value;
                 }
             }
-        } catch (PackageManager.NameNotFoundException ignored) {
+        } catch (PackageManager.NameNotFoundException e) {
+            Log.w(TAG, "Unable to read shell application metadata", e);
         }
         return DEFAULT_TARGET_PACKAGE;
     }

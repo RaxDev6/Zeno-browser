@@ -11,6 +11,7 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
+import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -84,6 +85,10 @@ private sealed class InstallSheetState {
 class InstallWebAppBottomSheet : BottomSheetDialogFragment() {
     companion object {
         const val TAG = "InstallWebAppBottomSheet"
+        private const val MAX_ICON_BYTES = 5 * 1024 * 1024 // 5 MB
+        private const val MAX_ICON_DIMENSION = 1024
+        private const val STATE_APP_NAME = "state_app_name"
+        private const val STATE_CURRENT_URL = "state_current_url"
 
         fun show(fragmentManager: FragmentManager) {
             if (fragmentManager.findFragmentByTag(TAG) != null) return
@@ -156,9 +161,13 @@ class InstallWebAppBottomSheet : BottomSheetDialogFragment() {
         }
 
         val manifest = tab.content.webAppManifest
-        val startUrl = resolveStartUrl(tab, manifest)
+        val savedUrl = savedInstanceState?.getString(STATE_CURRENT_URL)
+        val startUrl = savedUrl?.takeIf { !WebAppRegistry.isDisabledPageUrl(it) }
+            ?: resolveStartUrl(tab, manifest)
         currentUrl = startUrl
-        currentHost = runCatching { startUrl.toUri().host.orEmpty() }.getOrDefault("")
+        currentHost = runCatching { startUrl.toUri().host.orEmpty() }
+            .onFailure { Log.w(TAG, "Failed to parse host for $startUrl", it) }
+            .getOrDefault("")
         isHttpsEligible = WebAppRegistry.isEligibleHttpsUrl(startUrl)
         isLegacyPwaInstallable = requireComponents.useCases.webAppUseCases.isInstallable()
 
@@ -170,13 +179,26 @@ class InstallWebAppBottomSheet : BottomSheetDialogFragment() {
             ?: manifest?.name?.takeIf { it.isNotBlank() }
             ?: tab.content.title.takeIf { it.isNotBlank() }
             ?: currentHost.ifBlank { startUrl }
-        appName = defaultLabel
+        appName = savedInstanceState?.getString(STATE_APP_NAME)
+            ?.takeIf { it.isNotBlank() }
+            ?: defaultLabel
 
         preferredBgColor = manifest?.backgroundColor ?: manifest?.themeColor
 
         val initialIcon = tab.content.icon
         sourceIconBitmap = initialIcon
-        previewBitmap = AdaptiveIconGenerator.generate(initialIcon, defaultLabel, preferredBgColor).previewBitmap
+        viewLifecycleOwner.lifecycleScope.launch {
+            val initialPreview = withContext(Dispatchers.Default) {
+                runCatching {
+                    AdaptiveIconGenerator.generate(initialIcon, defaultLabel, preferredBgColor).previewBitmap
+                }.onFailure {
+                    Log.w(TAG, "Failed to generate initial icon preview", it)
+                }.getOrNull()
+            }
+            if (initialPreview != null) {
+                previewBitmap = initialPreview
+            }
+        }
 
         // Try loading a higher-resolution manifest icon in the background.
         if (manifest != null && manifest.icons.isNotEmpty()) {
@@ -184,11 +206,20 @@ class InstallWebAppBottomSheet : BottomSheetDialogFragment() {
                 val manifestBitmap = loadBestManifestIcon(manifest)
                 if (manifestBitmap != null) {
                     sourceIconBitmap = manifestBitmap
-                    previewBitmap = AdaptiveIconGenerator.generate(
-                        manifestBitmap,
-                        appName.ifBlank { defaultLabel },
-                        preferredBgColor,
-                    ).previewBitmap
+                    val updatedPreview = withContext(Dispatchers.Default) {
+                        runCatching {
+                            AdaptiveIconGenerator.generate(
+                                manifestBitmap,
+                                appName.ifBlank { defaultLabel },
+                                preferredBgColor,
+                            ).previewBitmap
+                        }.onFailure {
+                            Log.w(TAG, "Failed to generate manifest icon preview", it)
+                        }.getOrNull()
+                    }
+                    if (updatedPreview != null) {
+                        previewBitmap = updatedPreview
+                    }
                 }
             }
         }
@@ -228,19 +259,61 @@ class InstallWebAppBottomSheet : BottomSheetDialogFragment() {
         }
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(STATE_APP_NAME, appName)
+        if (currentUrl.isNotBlank()) {
+            outState.putString(STATE_CURRENT_URL, currentUrl)
+        }
+    }
+
     private suspend fun loadBestManifestIcon(manifest: WebAppManifest): Bitmap? = withContext(Dispatchers.IO) {
         val best = manifest.icons
             .filter { it.src.startsWith("https://") }
             .maxByOrNull { icon -> icon.sizes.maxOfOrNull { it.width } ?: 0 }
             ?: return@withContext null
-        runCatching {
-            URL(best.src).openConnection().apply {
+        try {
+            val conn = URL(best.src).openConnection().apply {
                 connectTimeout = 5000
                 readTimeout = 5000
-            }.getInputStream().use { input ->
-                BitmapFactory.decodeStream(input)
             }
-        }.getOrNull()
+            val bytes = conn.getInputStream().use { input ->
+                val out = java.io.ByteArrayOutputStream()
+                val buffer = ByteArray(8192)
+                var total = 0
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read == -1) break
+                    total += read
+                    if (total > MAX_ICON_BYTES) {
+                        Log.w(TAG, "Manifest icon exceeds ${MAX_ICON_BYTES} bytes: ${best.src}")
+                        return@withContext null
+                    }
+                    out.write(buffer, 0, read)
+                }
+                out.toByteArray()
+            }
+            val boundsOpts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, boundsOpts)
+            if (boundsOpts.outWidth <= 0 || boundsOpts.outHeight <= 0) {
+                Log.w(TAG, "Invalid manifest icon dimensions for ${best.src}")
+                return@withContext null
+            }
+            var sampleSize = 1
+            while (boundsOpts.outWidth / sampleSize > MAX_ICON_DIMENSION ||
+                boundsOpts.outHeight / sampleSize > MAX_ICON_DIMENSION
+            ) {
+                sampleSize *= 2
+            }
+            val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, decodeOpts)
+        } catch (e: OutOfMemoryError) {
+            Log.e(TAG, "Out of memory decoding manifest icon: ${best.src}", e)
+            null
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to load manifest icon: ${best.src}", e)
+            null
+        }
     }
 
     private fun startBuildAndInstall() {
@@ -305,7 +378,13 @@ class InstallWebAppBottomSheet : BottomSheetDialogFragment() {
                 withContext(Dispatchers.IO) {
                     ShellApkInstaller.install(ctx, buildResult.apkFile, pendingRecord)
                 }
+            } catch (e: OutOfMemoryError) {
+                Log.e(TAG, "Out of memory building web app package", e)
+                sheetState = InstallSheetState.Error(
+                    "Not enough memory to build app icon or package. Please try again.",
+                )
             } catch (e: Exception) {
+                Log.e(TAG, "Failed to build or install web app package", e)
                 sheetState = InstallSheetState.Error(
                     e.message?.takeIf { it.isNotBlank() } ?: "Could not build app package.",
                 )
@@ -335,6 +414,13 @@ class InstallWebAppBottomSheet : BottomSheetDialogFragment() {
             Uri.parse("package:${ctx.packageName}"),
         )
         runCatching { startActivity(intent) }
+            .onFailure {
+                Log.w(TAG, "Unable to open unknown apps settings", it)
+                sheetState = InstallSheetState.Error(
+                    message = "Could not open install permission settings. Enable it in Android Settings.",
+                    needsInstallPermission = true,
+                )
+            }
     }
 }
 

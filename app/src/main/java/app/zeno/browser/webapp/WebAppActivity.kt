@@ -6,12 +6,17 @@ package app.zeno.browser.webapp
 
 import android.app.ActivityManager
 import android.os.Bundle
+import android.util.Log
 import android.view.ViewGroup
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.mozilla.fenix.ext.components
 import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.GeckoSessionSettings
@@ -22,9 +27,16 @@ import org.mozilla.geckoview.GeckoView
  * Strictly validates callingPackage, signing certificate, and saved https URL before loading.
  */
 class WebAppActivity : AppCompatActivity() {
+    companion object {
+        private const val TAG = "ZenoWebAppActivity"
+        private const val STATE_CURRENT_URL = "state_current_url"
+    }
+
     private var geckoView: GeckoView? = null
     private var geckoSession: GeckoSession? = null
     private var canGoBack = false
+    private var currentUrl: String? = null
+    private var initialUrl: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -36,10 +48,23 @@ class WebAppActivity : AppCompatActivity() {
             return
         }
 
-        // Update Recents task title and icon to match the installed site.
-        val iconBitmap = WebAppRegistry.loadIcon(this, record)
+        initialUrl = record.url
+        val restoredUrl = savedInstanceState?.getString(STATE_CURRENT_URL)
+            ?.takeIf { WebAppRegistry.isEligibleHttpsUrl(it) }
+        currentUrl = restoredUrl ?: record.url
+
+        // Update Recents task title and icon off the main thread.
         @Suppress("DEPRECATION")
-        setTaskDescription(ActivityManager.TaskDescription(record.appName, iconBitmap))
+        setTaskDescription(ActivityManager.TaskDescription(record.appName))
+        lifecycleScope.launch {
+            val iconBitmap = withContext(Dispatchers.IO) {
+                WebAppRegistry.loadIcon(this@WebAppActivity, record)
+            }
+            if (iconBitmap != null && !isFinishing && !isDestroyed) {
+                @Suppress("DEPRECATION")
+                setTaskDescription(ActivityManager.TaskDescription(record.appName, iconBitmap))
+            }
+        }
 
         applyFullscreen()
 
@@ -52,22 +77,17 @@ class WebAppActivity : AppCompatActivity() {
         setContentView(view)
         geckoView = view
 
-        val session = GeckoSession(
-            GeckoSessionSettings.Builder()
-                .usePrivateMode(false)
-                .build(),
-        )
-        session.historyDelegate = object : GeckoSession.HistoryDelegate {
-            override fun onHistoryStateChange(
-                session: GeckoSession,
-                historyList: GeckoSession.HistoryDelegate.HistoryList,
-            ) {
-                canGoBack = historyList.currentIndex > 0
-            }
-        }
-        session.open(components.core.geckoRuntime)
-        view.setSession(session)
+        val session = createSession()
         geckoSession = session
+        try {
+            session.open(components.core.geckoRuntime)
+            view.setSession(session)
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to open GeckoSession", e)
+            setResult(RESULT_CANCELED)
+            finish()
+            return
+        }
 
         onBackPressedDispatcher.addCallback(
             this,
@@ -84,7 +104,66 @@ class WebAppActivity : AppCompatActivity() {
             },
         )
 
-        session.loadUri(record.url)
+        session.loadUri(currentUrl ?: record.url)
+    }
+
+    private fun createSession(): GeckoSession {
+        return GeckoSession(
+            GeckoSessionSettings.Builder()
+                .usePrivateMode(false)
+                .build(),
+        ).apply {
+            historyDelegate = object : GeckoSession.HistoryDelegate {
+                override fun onHistoryStateChange(
+                    session: GeckoSession,
+                    historyList: GeckoSession.HistoryDelegate.HistoryList,
+                ) {
+                    canGoBack = historyList.currentIndex > 0
+                }
+            }
+            navigationDelegate = object : GeckoSession.NavigationDelegate {
+                override fun onLocationChange(
+                    session: GeckoSession,
+                    url: String?,
+                    perms: MutableList<GeckoSession.PermissionDelegate.ContentPermission>,
+                    hasUserGesture: Boolean,
+                ) {
+                    if (WebAppRegistry.isEligibleHttpsUrl(url)) {
+                        currentUrl = url
+                    }
+                }
+            }
+            contentDelegate = object : GeckoSession.ContentDelegate {
+                override fun onCrash(session: GeckoSession) {
+                    Log.w(TAG, "GeckoView content process crashed; reloading session")
+                    reloadAfterProcessLoss(session)
+                }
+
+                override fun onKill(session: GeckoSession) {
+                    Log.w(TAG, "GeckoView content process killed; reloading session")
+                    reloadAfterProcessLoss(session)
+                }
+            }
+        }
+    }
+
+    private fun reloadAfterProcessLoss(crashedSession: GeckoSession) {
+        if (isFinishing || isDestroyed) return
+        val urlToLoad = currentUrl ?: initialUrl ?: return
+        try {
+            if (!crashedSession.isOpen) {
+                crashedSession.open(components.core.geckoRuntime)
+                geckoView?.setSession(crashedSession)
+            }
+            crashedSession.loadUri(urlToLoad)
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to reload GeckoSession after process loss", e)
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        currentUrl?.let { outState.putString(STATE_CURRENT_URL, it) }
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {

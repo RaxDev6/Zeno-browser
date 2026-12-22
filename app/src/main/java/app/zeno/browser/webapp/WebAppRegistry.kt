@@ -180,7 +180,9 @@ object WebAppRegistry {
         val fileName = record.iconFileName ?: return null
         val file = File(iconsDir(context), fileName)
         if (!file.exists()) return null
-        return runCatching { BitmapFactory.decodeFile(file.absolutePath) }.getOrNull()
+        return runCatching { BitmapFactory.decodeFile(file.absolutePath) }
+            .onFailure { Log.w(TAG, "Failed to decode icon for ${record.packageName}", it) }
+            .getOrNull()
     }
 
     fun launchInstalledApp(context: Context, record: ShellWebAppRecord): Boolean {
@@ -190,6 +192,8 @@ object WebAppRegistry {
         return runCatching {
             context.startActivity(launchIntent)
             true
+        }.onFailure {
+            Log.w(TAG, "Failed to launch installed web app ${record.packageName}", it)
         }.getOrDefault(false)
     }
 
@@ -296,6 +300,8 @@ object WebAppRegistry {
             ByteArray(clean.length / 2) { i ->
                 clean.substring(i * 2, i * 2 + 2).toInt(16).toByte()
             }
+        }.onFailure {
+            Log.w(TAG, "Failed to parse hex certificate fingerprint", it)
         }.getOrNull()
     }
 }

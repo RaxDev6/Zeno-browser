@@ -37,9 +37,10 @@ object AdaptiveIconGenerator {
         appName: String,
         preferredBackgroundColor: Int? = null,
     ): Layers {
+        val safeSource = sourceIcon?.takeIf { !it.isRecycled && it.width > 0 && it.height > 0 }
         val bgColor = preferredBackgroundColor
             ?.let { makeOpaque(it) }
-            ?: sampleCornerColor(sourceIcon)
+            ?: sampleCornerColor(safeSource)
             ?: DEFAULT_BG_COLOR
 
         val bgBitmap = Bitmap.createBitmap(CANVAS_SIZE, CANVAS_SIZE, Bitmap.Config.ARGB_8888)
@@ -50,18 +51,18 @@ object AdaptiveIconGenerator {
         fgCanvas.drawColor(Color.TRANSPARENT)
 
         val maxSide = (CANVAS_SIZE * SAFE_CONTENT_FRACTION).toInt()
-        if (sourceIcon != null && sourceIcon.width > 0 && sourceIcon.height > 0) {
+        if (safeSource != null) {
             val scale = minOf(
-                maxSide.toFloat() / sourceIcon.width.toFloat(),
-                maxSide.toFloat() / sourceIcon.height.toFloat(),
+                maxSide.toFloat() / safeSource.width.toFloat(),
+                maxSide.toFloat() / safeSource.height.toFloat(),
             )
-            val drawW = (sourceIcon.width * scale).toInt().coerceAtLeast(1)
-            val drawH = (sourceIcon.height * scale).toInt().coerceAtLeast(1)
+            val drawW = (safeSource.width * scale).toInt().coerceAtLeast(1)
+            val drawH = (safeSource.height * scale).toInt().coerceAtLeast(1)
             val left = (CANVAS_SIZE - drawW) / 2f
             val top = (CANVAS_SIZE - drawH) / 2f
             val dest = RectF(left, top, left + drawW, top + drawH)
             val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-            fgCanvas.drawBitmap(sourceIcon, null, dest, paint)
+            fgCanvas.drawBitmap(safeSource, null, dest, paint)
         } else {
             drawMonogram(fgCanvas, appName, bgColor)
         }
@@ -105,7 +106,7 @@ object AdaptiveIconGenerator {
     }
 
     private fun sampleCornerColor(bitmap: Bitmap?): Int? {
-        if (bitmap == null || bitmap.width < 2 || bitmap.height < 2) return null
+        if (bitmap == null || bitmap.isRecycled || bitmap.width < 2 || bitmap.height < 2) return null
         val samples = listOf(
             bitmap.getPixel(0, 0),
             bitmap.getPixel(bitmap.width - 1, 0),

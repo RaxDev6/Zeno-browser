@@ -8,6 +8,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
+import android.util.Log
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -26,6 +27,7 @@ sealed class ShellInstallEvent {
  * so the registry is updated only after confirmed installation.
  */
 object ShellApkInstaller {
+    private const val TAG = "ZenoShellApkInstaller"
     const val ACTION_INSTALL_RESULT = "app.zeno.browser.webapp.ACTION_SHELL_INSTALL_RESULT"
     const val EXTRA_PACKAGE_NAME = "extra_package_name"
 
@@ -47,9 +49,10 @@ object ShellApkInstaller {
             setSize(apkFile.length())
         }
 
-        val sessionId = installer.createSession(params)
-        val session = installer.openSession(sessionId)
+        var session: PackageInstaller.Session? = null
         try {
+            val sessionId = installer.createSession(params)
+            session = installer.openSession(sessionId)
             FileInputStream(apkFile).use { input ->
                 session.openWrite("base.apk", 0, apkFile.length()).use { output ->
                     input.copyTo(output)
@@ -69,7 +72,9 @@ object ShellApkInstaller {
             )
             session.commit(pendingIntent.intentSender)
         } catch (e: Exception) {
-            session.abandon()
+            Log.e(TAG, "Failed to install shell APK for ${pendingRecord.packageName}", e)
+            runCatching { session?.abandon() }
+                .onFailure { Log.w(TAG, "Failed to abandon install session", it) }
             pendingRecords.remove(pendingRecord.packageName)
             _events.tryEmit(
                 ShellInstallEvent.Failed(
@@ -78,7 +83,8 @@ object ShellApkInstaller {
                 ),
             )
         } finally {
-            session.close()
+            runCatching { session?.close() }
+                .onFailure { Log.w(TAG, "Failed to close install session", it) }
         }
     }
 
