@@ -130,6 +130,9 @@ internal data class SidebarInputs(
     val desktopSendingOn: Boolean = false,
     val essentialTap: PinTapAction = PinTapAction.Reopen,
     val pinnedTap: PinTapAction = PinTapAction.Resume,
+    val splitTabActive: Boolean = false,
+    val splitSecondaryTabId: String? = null,
+    val tabGroups: List<ZenoTabGroup> = emptyList(),
 )
 
 /** The Sidebar's state, recomputed when the tabs, the selection or any [inputs] change. */
@@ -179,6 +182,9 @@ internal fun rememberSidebarUiState(
                 essentialTap = essentialTap,
                 pinnedTap = pinnedTap,
                 look = look,
+                splitTabActive = splitTabActive,
+                splitSecondaryTabId = splitSecondaryTabId,
+                tabGroups = tabGroups,
             )
         }
     }
@@ -321,6 +327,15 @@ private fun SidebarRoot(
     val mutedTabIds by mutedTabs.collectAsState()
     var animateModeChanges by remember { mutableStateOf(true) }
     val showInactiveSection by modeStore.showInactiveSection.collectAsState()
+    val tabGroupingEnabled by modeStore.tabGrouping.collectAsState()
+    val tabGroupsStore = remember(activity) { PreferencesZenoTabGroupsStore.get(activity) }
+    val tabGroups by tabGroupsStore.groups.collectAsState()
+    val splitState by ZenoSplitTab.state.collectAsState()
+    LaunchedEffect(browserState.tabs) {
+        if (browserState.tabs.isNotEmpty()) {
+            tabGroupsStore.pruneClosedTabs(browserState.tabs.map { it.id }.toSet())
+        }
+    }
     val inactiveExpanded by modeStore.inactiveExpanded.collectAsState()
     val flapEnabled by modeStore.flapEnabled.collectAsState()
     val flapPosition by modeStore.flapPosition.collectAsState()
@@ -506,12 +521,16 @@ private fun SidebarRoot(
                         hideSidebar = hideSidebar,
                         customOpacity = customSidebarOpacity,
                         customCornerRadiusDp = customSidebarCornerRadius,
+                        tabGrouping = tabGroupingEnabled,
                     ),
                 animateModeChanges = animateModeChanges,
                 syncProblem = zenStatus.problem != null,
                 zenSyncOn = zenSettings.enabled,
                 essentialTap = essentialTap,
                 pinnedTap = pinnedTap,
+                splitTabActive = splitState.isActive,
+                splitSecondaryTabId = splitState.secondaryTabId,
+                tabGroups = tabGroups,
             ),
         )
     val live = remember(listState, selectedPage, screen) { listState.withLiveAddress(selectedPage, screen) }
@@ -569,7 +588,11 @@ private fun SidebarRoot(
                 selectTab = { tabId -> components.useCases.tabsUseCases.selectTab(tabId) },
                 openNewTab = { private -> openNewTab(activity, private) },
                 openSpaceHome = { openNewTab(activity, private = false, focus = false) },
-                closeTab = { tabId -> components.useCases.tabsUseCases.removeTab(tabId) },
+                closeTab = { tabId ->
+                    val current = components.core.store.state
+                    ZenoSplitTab.onTabClosed(tabId, current.tabs, current.selectedTabId, activity.browsingModeManager.mode.isPrivate)
+                    components.useCases.tabsUseCases.removeTab(tabId)
+                },
                 onTabClosed = { private, wasLastTab ->
                     activity.lifecycleScope.allowUndo(
                         view = snackbarParent,
@@ -642,6 +665,41 @@ private fun SidebarRoot(
                     }
                 },
                 removeDesktopSend = { id -> zenRunner.removeDesktopSend(id) },
+                toggleSplitTab = {
+                    val current = components.core.store.state
+                    val isPriv = activity.browsingModeManager.mode.isPrivate
+                    ZenoSplitTab.toggle(
+                        tabs = current.tabs,
+                        selectedTabId = current.selectedTabId,
+                        isPrivate = isPriv,
+                        createFallbackTab = {
+                            components.useCases.tabsUseCases.addTab(
+                                url = "about:blank",
+                                selectTab = false,
+                                private = isPriv,
+                                contextId = if (isPriv) null else ZenoProfiles.activeContextId(activity),
+                            )
+                        },
+                    )
+                    navController(activity)?.takeIf { it.currentDestination?.id == R.id.homeFragment }?.openToBrowser()
+                },
+                splitWithTab = { tabId ->
+                    if (tabId != components.core.store.state.selectedTabId) {
+                        ZenoSplitTab.open(tabId)
+                        navController(activity)?.takeIf { it.currentDestination?.id == R.id.homeFragment }?.openToBrowser()
+                    }
+                },
+                createTabGroup = { name, initialTabId -> tabGroupsStore.createGroup(name, initialTabId) },
+                renameTabGroup = { groupId, name -> tabGroupsStore.renameGroup(groupId, name) },
+                deleteTabGroup = { groupId -> tabGroupsStore.deleteGroup(groupId) },
+                toggleTabGroup = { groupId -> tabGroupsStore.toggleExpanded(groupId) },
+                moveTabToGroup = { tabId, groupId ->
+                    if (groupId == null) {
+                        tabGroupsStore.removeTabFromGroup(tabId)
+                    } else {
+                        tabGroupsStore.addTabToGroup(groupId, tabId)
+                    }
+                },
                 setFlapPosition = modeStore.flapPosition::set,
                 setArranging = { arranging = it },
                 setArrangedShare = { section, share -> modeStore.arrange(section, currentLandscape, share) },

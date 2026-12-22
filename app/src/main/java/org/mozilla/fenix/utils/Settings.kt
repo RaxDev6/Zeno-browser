@@ -682,7 +682,7 @@ class Settings(
     var allowScreenshotsInPrivateMode by
         booleanPreference(
             appContext.getPreferenceKey(R.string.pref_key_allow_screenshots_in_private_mode),
-            default = false,
+            default = true,
         )
 
     var allowScreenCaptureInSecureScreens by

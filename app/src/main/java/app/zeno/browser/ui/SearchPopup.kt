@@ -589,7 +589,7 @@ private fun EngineChip(
                 .padding(start = 4.dp)
                 .heightIn(min = 36.dp)
                 .clip(MaterialTheme.shapes.small)
-                .background(colors.surfaceContainerHighest.copy(alpha = 0.7f))
+                .background(colors.surfaceContainerHighest)
                 .clickable(role = Role.Button) { open = true }
                 .padding(horizontal = 8.dp, vertical = 6.dp)
                 .semantics { contentDescription = label }

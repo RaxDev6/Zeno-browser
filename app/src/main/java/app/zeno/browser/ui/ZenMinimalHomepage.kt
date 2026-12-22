@@ -4,6 +4,11 @@
 
 package app.zeno.browser.ui
 
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.speech.RecognizerIntent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -23,6 +28,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -69,6 +75,10 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.navigation.findNavController
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -104,6 +114,8 @@ import org.mozilla.fenix.browser.browsingmode.BrowsingMode
 import org.mozilla.fenix.compose.Favicon
 import org.mozilla.fenix.ext.components
 import org.mozilla.fenix.tabstray.data.TabGroupTheme
+import org.mozilla.fenix.widget.LensSearchActivity
+import org.mozilla.fenix.widget.VoiceSearchActivity
 
 private data class HomeShortcutUi(
     val id: String?,
@@ -263,8 +275,8 @@ fun ZenMinimalHomepage(
                     if (googleNewsEnabled) {
                         Surface(
                             shape = CircleShape,
-                            color = if (isDark) Color.Black.copy(alpha = 0.36f) else colors.surfaceContainerHigh.copy(alpha = 0.6f),
-                            border = BorderStroke(1.dp, if (isDark) Color.White.copy(alpha = 0.10f) else colors.outlineVariant.copy(alpha = 0.4f)),
+                            color = if (isDark) Color(0xFF121212) else colors.surfaceContainerHigh.copy(alpha = 0.6f),
+                            border = BorderStroke(1.dp, if (isDark) Color(0xFF262628) else colors.outlineVariant.copy(alpha = 0.4f)),
                             modifier =
                                 Modifier
                                     .clip(CircleShape)
@@ -333,8 +345,29 @@ fun ZenMinimalHomepage(
 
         Spacer(Modifier.height(24.dp))
 
-        // Multi-widget pill row (1 to 3 user-selected widgets)
-        if (selectedWidgets.isNotEmpty()) {
+        // Homepage widgets (Google Search bar replaces the legacy AI Mode pill)
+        val hasGoogleSearchWidget = ZenoHomeWidget.GOOGLE_SEARCH in selectedWidgets
+        val pillWidgets = selectedWidgets.filterNot { it == ZenoHomeWidget.GOOGLE_SEARCH }
+
+        if (hasGoogleSearchWidget) {
+            val canUseVoice = remember(context) {
+                Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                    .resolveActivity(context.packageManager) != null
+            }
+            GoogleSearchWidgetBar(
+                isDark = isDark,
+                canUseVoice = canUseVoice,
+                onGoogleLogoClicked = { onOpenUrl(ZenoHomeWidget.GOOGLE_HOMEPAGE_URL) },
+                onSearchClicked = onSearchClicked,
+                onVoiceSearchClicked = { launchVoiceSearch(context) },
+                onLensClicked = { launchGoogleLens(context, onOpenUrl) },
+            )
+            if (pillWidgets.isNotEmpty()) {
+                Spacer(Modifier.height(10.dp))
+            }
+        }
+
+        if (pillWidgets.isNotEmpty()) {
             Row(
                 modifier =
                     Modifier
@@ -343,7 +376,7 @@ fun ZenMinimalHomepage(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                selectedWidgets.forEach { widget ->
+                pillWidgets.forEach { widget ->
                     Surface(
                         modifier =
                             Modifier
@@ -355,13 +388,12 @@ fun ZenMinimalHomepage(
                                         view = view,
                                         onSearchClicked = onSearchClicked,
                                         onPrivateModeClicked = onPrivateModeClicked,
-                                        onOpenUrl = onOpenUrl,
                                         onBookmarksClicked = onBookmarksClicked,
                                     )
                                 },
                         shape = RoundedCornerShape(28.dp),
-                        color = if (isDark) Color.Black.copy(alpha = 0.42f) else colors.surfaceContainerHigh,
-                        border = BorderStroke(1.dp, if (isDark) Color.White.copy(alpha = 0.12f) else colors.outlineVariant.copy(alpha = 0.6f)),
+                        color = if (isDark) Color(0xFF121212) else colors.surfaceContainerHigh,
+                        border = BorderStroke(1.dp, if (isDark) Color(0xFF262628) else colors.outlineVariant.copy(alpha = 0.6f)),
                         tonalElevation = if (isDark) 0.dp else 2.dp,
                     ) {
                         Row(
@@ -698,8 +730,8 @@ private fun HomeSitesSectionCard(
                 .widthIn(max = 560.dp)
                 .fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
-        color = if (isDark) Color.Black.copy(alpha = 0.34f) else colors.surfaceContainerHigh.copy(alpha = 0.72f),
-        border = BorderStroke(1.dp, if (isDark) Color.White.copy(alpha = 0.08f) else colors.outlineVariant.copy(alpha = 0.45f)),
+        color = if (isDark) Color(0xFF0E0E0E) else colors.surfaceContainerHigh.copy(alpha = 0.72f),
+        border = BorderStroke(1.dp, if (isDark) Color(0xFF242426) else colors.outlineVariant.copy(alpha = 0.45f)),
     ) {
         Column(
             modifier =
@@ -801,7 +833,7 @@ private fun HomeSiteTile(
                     Modifier
                         .size(48.dp)
                         .clip(CircleShape)
-                        .background(if (isDark) Color.Black.copy(alpha = 0.34f) else colors.surfaceContainerHighest),
+                        .background(if (isDark) Color(0xFF1C1C1E) else colors.surfaceContainerHighest),
                 contentAlignment = Alignment.Center,
             ) {
                 Favicon(
@@ -892,7 +924,7 @@ private fun AddSiteTile(onClick: () -> Unit) {
                 Modifier
                     .size(48.dp)
                     .clip(CircleShape)
-                    .background(if (isDark) Color.Black.copy(alpha = 0.34f) else colors.surfaceContainerHighest),
+                    .background(if (isDark) Color(0xFF1C1C1E) else colors.surfaceContainerHighest),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -924,7 +956,7 @@ private fun SectionRestoreChip(
     val isDark = colors.onSurface.luminance() > 0.5f
     Surface(
         shape = CircleShape,
-        color = if (isDark) Color.Black.copy(alpha = 0.38f) else colors.surfaceContainer,
+        color = if (isDark) Color(0xFF181818) else colors.surfaceContainer,
         modifier =
             Modifier
                 .clip(CircleShape)
@@ -988,17 +1020,168 @@ private fun FavoriteSiteDialog(
     )
 }
 
+@Composable
+private fun GoogleSearchWidgetBar(
+    isDark: Boolean,
+    canUseVoice: Boolean,
+    onGoogleLogoClicked: () -> Unit,
+    onSearchClicked: () -> Unit,
+    onVoiceSearchClicked: () -> Unit,
+    onLensClicked: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val backgroundColor = if (isDark) Color(0xFF1E1F20) else Color(0xFFFFFFFF)
+    val borderColor = if (isDark) Color(0xFF333537) else Color(0xFFE2E2E6)
+    val iconTint = if (isDark) Color(0xFFE3E3E3) else Color(0xFF1F1F1F)
+    val googleLogoDesc = stringResource(R.string.zeno_widget_google_logo_desc)
+    val searchAreaDesc = stringResource(R.string.zeno_widget_google_search_desc)
+    val voiceDesc = stringResource(R.string.zeno_widget_google_voice_desc)
+    val lensDesc = stringResource(R.string.zeno_widget_google_lens_desc)
+
+    Surface(
+        modifier =
+            modifier
+                .widthIn(max = 560.dp)
+                .fillMaxWidth()
+                .height(56.dp),
+        shape = CircleShape,
+        color = backgroundColor,
+        border = BorderStroke(1.dp, borderColor),
+        shadowElevation = if (isDark) 0.dp else 2.dp,
+    ) {
+        Row(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            // Google multicolour 'G' logo
+            Box(
+                modifier =
+                    Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .semantics {
+                            role = Role.Button
+                            contentDescription = googleLogoDesc
+                        }
+                        .clickable(onClick = onGoogleLogoClicked),
+                contentAlignment = Alignment.Center,
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.ic_google_g),
+                    contentDescription = null,
+                    modifier = Modifier.size(26.dp),
+                )
+            }
+
+            // Central search area opening Zeno's search interface
+            Box(
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .semantics {
+                            role = Role.Button
+                            contentDescription = searchAreaDesc
+                        }
+                        .clickable(onClick = onSearchClicked),
+            )
+
+            // Voice Search microphone icon
+            if (canUseVoice) {
+                Box(
+                    modifier =
+                        Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .semantics {
+                                role = Role.Button
+                                contentDescription = voiceDesc
+                            }
+                            .clickable(onClick = onVoiceSearchClicked),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painter = painterResource(iconsR.drawable.mozac_ic_microphone_24),
+                        contentDescription = null,
+                        tint = iconTint,
+                        modifier = Modifier.size(23.dp),
+                    )
+                }
+                Spacer(Modifier.width(2.dp))
+            }
+
+            // Google Lens camera icon
+            Box(
+                modifier =
+                    Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .semantics {
+                            role = Role.Button
+                            contentDescription = lensDesc
+                        }
+                        .clickable(onClick = onLensClicked),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_logo_google_lens_24),
+                    contentDescription = null,
+                    tint = iconTint,
+                    modifier = Modifier.size(23.dp),
+                )
+            }
+        }
+    }
+}
+
+private fun launchVoiceSearch(context: Context) {
+    val voiceIntent =
+        Intent(context, VoiceSearchActivity::class.java).apply {
+            putExtra(VoiceSearchActivity.SPEECH_PROCESSING, true)
+        }
+    runCatching { context.startActivity(voiceIntent) }
+}
+
+private fun launchGoogleLens(
+    context: Context,
+    onOpenUrl: (String) -> Unit,
+) {
+    val externalLensIntent = Intent(Intent.ACTION_VIEW, Uri.parse("googleapp://lens"))
+    val canLaunchExternal =
+        runCatching { externalLensIntent.resolveActivity(context.packageManager) != null }
+            .getOrDefault(false)
+    if (canLaunchExternal) {
+        val launched = runCatching {
+            context.startActivity(externalLensIntent)
+            true
+        }.getOrDefault(false)
+        if (launched) return
+    }
+
+    if (context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) {
+        val launched = runCatching {
+            context.startActivity(Intent(context, LensSearchActivity::class.java))
+            true
+        }.getOrDefault(false)
+        if (launched) return
+    }
+
+    onOpenUrl(ZenoHomeWidget.GOOGLE_LENS_URL)
+}
+
 private fun handleHomeWidgetClick(
     widget: ZenoHomeWidget,
     view: android.view.View,
     onSearchClicked: () -> Unit,
     onPrivateModeClicked: (BrowsingMode) -> Unit,
-    onOpenUrl: (String) -> Unit,
     onBookmarksClicked: () -> Unit,
 ) {
     val navController = runCatching { view.findNavController() }.getOrNull()
     when (widget) {
-        ZenoHomeWidget.AI_MODE -> onOpenUrl(ZenoHomeWidget.GOOGLE_AI_MODE_URL)
+        ZenoHomeWidget.GOOGLE_SEARCH,
         ZenoHomeWidget.QUICK_SEARCH,
         ZenoHomeWidget.NEW_TAB -> onSearchClicked()
         ZenoHomeWidget.BOOKMARKS -> onBookmarksClicked()

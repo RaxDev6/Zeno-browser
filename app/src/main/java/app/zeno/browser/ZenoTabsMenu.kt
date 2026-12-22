@@ -31,6 +31,9 @@ import org.mozilla.fenix.utils.Settings
  * beside the Tabs counter button.
  */
 object ZenoTabsMenu {
+    /** URL for Google AI Mode. */
+    const val GOOGLE_AI_MODE_URL = "https://www.google.com/search?udm=50"
+
     /** One-shot action consumed by `TabManagementFragment` when opened from the Tabs 3-dots menu. */
     enum class PendingTabTrayAction {
         NewTabGroup,
@@ -48,6 +51,8 @@ object ZenoTabsMenu {
     /** Toolbar events dispatched by the Tabs 3-dots menu items. */
     sealed class Event(override val source: Source) : BrowserToolbarEvent {
         data class NewTabGroup(override val source: Source) : Event(source)
+
+        data class OpenGoogleAiMode(override val source: Source) : Event(source)
 
         data class CloseAllTabs(override val source: Source) : Event(source)
 
@@ -93,6 +98,11 @@ object ZenoTabsMenu {
                 iconRes = iconsR.drawable.mozac_ic_private_mode_fill_24,
                 labelRes = R.string.zeno_new_private_tab,
                 event = newPrivateTabEvent,
+            ),
+            menuButton(
+                iconRes = iconsR.drawable.mozac_ic_search_24,
+                labelRes = R.string.zeno_google_ai_mode,
+                event = Event.OpenGoogleAiMode(source),
             ),
             menuButton(
                 iconRes = iconsR.drawable.mozac_ic_tab_group_24,
@@ -144,12 +154,28 @@ object ZenoTabsMenu {
         val isPrivate = browsingModeManager.mode.isPrivate
         when (action) {
             is Event.NewTabGroup -> openNewTabGroup(navController, settings)
+            is Event.OpenGoogleAiMode -> openGoogleAiMode(navController, isPrivate)
             is Event.CloseAllTabs -> requestCloseAllTabs(isPrivate)
             is Event.SelectTabs -> openSelectTabs(navController, isPrivate)
             is Event.DeleteBrowsingData -> openDeleteBrowsingData(navController)
             is Event.OpenSettings -> openSettings(navController)
         }
         return true
+    }
+
+    /** Opens Google AI Mode in a new tab for the current browsing mode. */
+    fun openGoogleAiMode(
+        navController: NavController,
+        isPrivate: Boolean,
+    ) {
+        val activity = navController.context as? org.mozilla.fenix.HomeActivity
+        if (activity != null) {
+            activity.openToBrowserAndLoad(
+                searchTermOrURL = GOOGLE_AI_MODE_URL,
+                newTab = true,
+                from = org.mozilla.fenix.BrowserDirection.FromGlobal,
+            )
+        }
     }
 
     /** Navigates to the Tab Tray to create a new tab group. */

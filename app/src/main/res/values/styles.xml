@@ -20,7 +20,6 @@
         <item name="android:buttonStyle">@style/ZenoButtonStyle</item>
         <item name="buttonStyle">@style/ZenoButtonStyle</item>
         <item name="android:textViewStyle">@style/ZenoTextViewStyle</item>
-        <item name="textViewStyle">@style/ZenoTextViewStyle</item>
         <item name="preferenceTheme">@style/PreferenceTheme</item>
         <item name="materialTimePickerTheme">@style/Normal.MaterialTimePicker</item>
         <item name="materialCalendarTheme">@style/MaterialCalendar</item>
@@ -326,7 +325,6 @@
         <item name="android:buttonStyle">@style/ZenoButtonStyle</item>
         <item name="buttonStyle">@style/ZenoButtonStyle</item>
         <item name="android:textViewStyle">@style/ZenoTextViewStyle</item>
-        <item name="textViewStyle">@style/ZenoTextViewStyle</item>
         <!-- Android system styling -->
         <item name="materialTimePickerTheme">@style/Private.MaterialTimePicker</item>
         <item name="materialCalendarTheme">@style/MaterialCalendar</item>

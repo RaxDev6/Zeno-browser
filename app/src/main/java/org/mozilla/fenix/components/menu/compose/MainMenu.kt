@@ -406,14 +406,14 @@ fun MainMenu(
                                 )
                             }
                             app.zeno.browser.ZenoMenuItemId.MORE -> {
-                                if (!moreMenuExpanded) {
+                                if (!isMoreMenuExpanded) {
                                     MoreMenuButtonGroup(
                                         isMoreMenuHighlighted = isMoreMenuHighlighted,
                                         onMoreMenuClick = onMoreMenuClick,
                                     )
                                 }
                                 ExpandableMenuItemAnimation(
-                                    isExpanded = moreMenuExpanded,
+                                    isExpanded = isMoreMenuExpanded,
                                     content = moreSettingsSubmenu,
                                 )
                             }

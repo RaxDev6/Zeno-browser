@@ -112,6 +112,7 @@ import androidx.compose.runtime.compositionLocalOf
 import kotlinx.coroutines.flow.StateFlow
 import mozilla.components.concept.engine.mediasession.MediaSession
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -119,6 +120,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ripple
@@ -202,6 +204,7 @@ import app.zeno.browser.TabListDirection
 import app.zeno.browser.SidebarWidth
 import app.zeno.browser.ActiveOverflow
 import app.zeno.browser.TabAudio
+import app.zeno.browser.ZenoTabGroup
 import app.zeno.browser.activeOverflow
 import app.zeno.browser.buttonsRowProgress
 import app.zeno.browser.listEndReserve
@@ -249,9 +252,14 @@ private const val INACTIVE_KEY_PREFIX = "inactive:"
 private const val DESKTOP_HEADER_KEY = "sidebar.desktopHeader"
 private const val DESKTOP_KEY_PREFIX = "desktop:"
 
+/** Tab Groups keys: "+ New group" row and folder-like group header prefix. */
+private const val TAB_GROUP_NEW_KEY = "sidebar.tabGroupNew"
+private const val TAB_GROUP_HEADER_PREFIX = "tabGroup:"
+
 private fun isActiveTabKey(key: String) =
     key != LIST_HEADER_KEY && key != INACTIVE_HEADER_KEY && !key.startsWith(INACTIVE_KEY_PREFIX) &&
-        key != DESKTOP_HEADER_KEY && !key.startsWith(DESKTOP_KEY_PREFIX)
+        key != DESKTOP_HEADER_KEY && !key.startsWith(DESKTOP_KEY_PREFIX) &&
+        key != TAB_GROUP_NEW_KEY && !key.startsWith(TAB_GROUP_HEADER_PREFIX)
 
 /** The Desktop Tabs header: "On desktop (N)", expanding in place. */
 @Composable
@@ -594,6 +602,9 @@ object SidebarTestTag {
     const val SELECT_ALL = "sidebar.selectAll"
     const val SELECT_CLOSE = "sidebar.selectClose"
     const val TAB_CHECKBOX = "sidebar.tabCheckbox"
+    const val SPLIT_TAB = "sidebar.splitTab"
+    const val TAB_GROUP_HEADER = "sidebar.tabGroupHeader"
+    const val TAB_GROUP_NEW = "sidebar.tabGroupNew"
 }
 
 /**
@@ -1319,17 +1330,13 @@ private fun Modifier.pullToReveal(
 @Composable
 private fun PrivateTitle(
     showLabels: Boolean,
-    hasTabs: Boolean = false,
-    onSelectTabs: () -> Unit = {},
-    onCloseAllTabs: () -> Unit = {},
 ) {
     val title = stringResource(R.string.zeno_private_title)
-    var menuOpen by remember { mutableStateOf(false) }
     Row(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .padding(start = 16.dp, end = if (showLabels && hasTabs) 4.dp else 16.dp, top = 12.dp, bottom = 12.dp)
+                .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp)
                 .semantics(mergeDescendants = true) { heading() },
         horizontalArrangement = if (showLabels) Arrangement.Start else Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
@@ -1347,37 +1354,6 @@ private fun PrivateTitle(
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f),
             )
-            if (hasTabs) {
-                Box {
-                    IconButton(
-                        onClick = { menuOpen = true },
-                        modifier = Modifier.size(36.dp),
-                    ) {
-                        Icon(
-                            painter = painterResource(iconsR.drawable.mozac_ic_ellipsis_vertical_24),
-                            contentDescription = stringResource(R.string.zeno_tab_options_menu),
-                            modifier = Modifier.size(18.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.zeno_select_tabs)) },
-                            onClick = {
-                                menuOpen = false
-                                onSelectTabs()
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.zeno_close_all_tabs)) },
-                            onClick = {
-                                menuOpen = false
-                                onCloseAllTabs()
-                            },
-                        )
-                    }
-                }
-            }
         }
     }
 }
@@ -1484,9 +1460,6 @@ private fun SidebarPanel(
         if (state.isPrivate) {
             PrivateTitle(
                 showLabels = showLabels,
-                hasTabs = state.allTabs.isNotEmpty(),
-                onSelectTabs = { enterSelectMode(null) },
-                onCloseAllTabs = { onIntent(SidebarIntent.CloseAllTabs) },
             )
         }
         var draggingTabKey by remember { mutableStateOf<String?>(null) }
@@ -1623,7 +1596,50 @@ private fun SidebarPanel(
             if (state.arranging) ArrangeBar(CollapsedSection.Essentials, stringResource(R.string.zeno_resize_essentials)) else SectionDivider(dividerTint)
         }
         val moveTargets = state.spaces.filterNot { it.isCurrent }
+        var groupDialogForTabId by remember { mutableStateOf<String?>(null) }
+        var showCreateGroupDialog by remember { mutableStateOf(false) }
+        var renamingGroup by remember { mutableStateOf<ZenoTabGroup?>(null) }
+        val tabGroupingEnabled = state.look.tabGrouping && showLabels
         val tabMenuExtras: @Composable (String, () -> Unit) -> Unit = { tabId, dismiss ->
+            // Split Tab: open this tab alongside the active tab in split view.
+            state.allTabs.firstOrNull { it.id == tabId }?.takeUnless { it.isSelected }?.let {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.zeno_split_open_with)) },
+                    onClick = {
+                        dismiss()
+                        onIntent(SidebarIntent.SplitWithTab(tabId))
+                    },
+                )
+            }
+            if (tabGroupingEnabled) {
+                val currentGroup = state.tabGroups.firstOrNull { tabId in it.tabIds }
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.zeno_tab_group_new_with_tab)) },
+                    onClick = {
+                        dismiss()
+                        groupDialogForTabId = tabId
+                        showCreateGroupDialog = true
+                    },
+                )
+                state.tabGroups.filter { it.id != currentGroup?.id }.forEach { group ->
+                    DropdownMenuItem(
+                        text = { Text("${stringResource(R.string.zeno_tab_group_move_to)}: ${group.name}") },
+                        onClick = {
+                            dismiss()
+                            onIntent(SidebarIntent.MoveTabToGroup(tabId, group.id))
+                        },
+                    )
+                }
+                if (currentGroup != null) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.zeno_tab_group_remove)) },
+                        onClick = {
+                            dismiss()
+                            onIntent(SidebarIntent.MoveTabToGroup(tabId, null))
+                        },
+                    )
+                }
+            }
             if (state.desktopSendingOn && !state.isPrivate && state.currentSpace?.isLocal == false &&
                 state.allTabs.firstOrNull { it.id == tabId }?.let { app.zeno.browser.sync.desktopSendableUrl(it.url) } == true
             ) {
@@ -2031,10 +2047,89 @@ private fun SidebarPanel(
                     }
                 }
 
-                itemsIndexed(state.tabs, key = { _, tab -> tab.id }) { index, tab ->
+                val uniqueGroups =
+                    if (tabGroupingEnabled) {
+                        state.tabGroups.distinctBy { it.id }
+                    } else {
+                        emptyList()
+                    }
+                val tabsById = state.tabs.associateBy { it.id }
+                val seenGroupedTabIds = mutableSetOf<String>()
+                val resolvedGroups =
+                    uniqueGroups.map { group ->
+                        val groupTabs =
+                            group.tabIds.mapNotNull { id ->
+                                if (seenGroupedTabIds.add(id)) tabsById[id] else null
+                            }
+                        group to groupTabs
+                    }
+                val ungroupedTabs =
+                    if (tabGroupingEnabled) {
+                        state.tabs.filterNot { it.id in seenGroupedTabIds }
+                    } else {
+                        state.tabs
+                    }
+                if (tabGroupingEnabled) {
+                    item(key = TAB_GROUP_NEW_KEY) {
+                        NewTabGroupRow(
+                            onClick = {
+                                groupDialogForTabId = null
+                                showCreateGroupDialog = true
+                            },
+                            modifier = sidebarItem(),
+                        )
+                    }
+                    resolvedGroups.forEach { (group, groupTabs) ->
+                        item(key = TAB_GROUP_HEADER_PREFIX + group.id) {
+                            TabGroupHeader(
+                                group = group,
+                                tabCount = groupTabs.size,
+                                onToggle = { onIntent(SidebarIntent.ToggleTabGroup(group.id)) },
+                                onRename = { renamingGroup = group },
+                                onDelete = { onIntent(SidebarIntent.DeleteTabGroup(group.id)) },
+                                modifier = sidebarItem(),
+                            )
+                        }
+                        if (group.expanded) {
+                            itemsIndexed(groupTabs, key = { _, tab -> tab.id }) { index, tab ->
+                                val above = groupTabs.getOrNull(index - 1)
+                                val below = groupTabs.getOrNull(index + 1)
+                                GroupedTabRowWrapper {
+                                    SwipeToCloseTabItem(
+                                        tab = tab,
+                                        showLabels = showLabels,
+                                        labelAlpha = titleAlpha,
+                                        isDragging = reorderState.draggingItemKey == tab.id,
+                                        menuOpen = menuTabId == tab.id,
+                                        onMenuRequest = { menuTabId = tab.id },
+                                        onMenuDismiss = { menuTabId = null },
+                                        onClick = {
+                                            if (selectMode && showLabels) {
+                                                toggleTabSelection(tab.id)
+                                            } else if (pendingMenuTabId == null) {
+                                                onIntent(SidebarIntent.SelectTab(tab.id))
+                                            }
+                                        },
+                                        onClose = { onIntent(SidebarIntent.CloseTab(tab.id)) },
+                                        onDuplicate = { onIntent(SidebarIntent.DuplicateTab(tab.id)) },
+                                        pinBlock = state.pinBlock,
+                                        onPin = { onIntent(SidebarIntent.PinTab(tab.id)) },
+                                        onMoveUp = above?.let { { onIntent(SidebarIntent.MoveTab(tab.id, it.id, movedDown = false)) } },
+                                        onMoveDown = below?.let { { onIntent(SidebarIntent.MoveTab(tab.id, it.id, movedDown = true)) } },
+                                        onToggleMute = { onIntent(SidebarIntent.ToggleMute(tab.id)) },
+                                        selectMode = selectMode && showLabels,
+                                        isChecked = tab.id in selectedTabIds,
+                                        onSelectTabs = { enterSelectMode(tab.id) },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                itemsIndexed(ungroupedTabs, key = { _, tab -> tab.id }) { index, tab ->
                     SidebarReorderableItem(state = reorderState, key = tab.id, position = tabsStart + index) {
-                        val above = state.tabs.getOrNull(index - 1)
-                        val below = state.tabs.getOrNull(index + 1)
+                        val above = ungroupedTabs.getOrNull(index - 1)
+                        val below = ungroupedTabs.getOrNull(index + 1)
                         SwipeToCloseTabItem(
                             tab = tab,
                             showLabels = showLabels,
@@ -2064,10 +2159,89 @@ private fun SidebarPanel(
                     }
                 }
                 } else {
-                itemsIndexed(state.tabs, key = { _, tab -> tab.id }) { index, tab ->
+                val uniqueGroups =
+                    if (tabGroupingEnabled) {
+                        state.tabGroups.distinctBy { it.id }
+                    } else {
+                        emptyList()
+                    }
+                val tabsById = state.tabs.associateBy { it.id }
+                val seenGroupedTabIds = mutableSetOf<String>()
+                val resolvedGroups =
+                    uniqueGroups.map { group ->
+                        val groupTabs =
+                            group.tabIds.mapNotNull { id ->
+                                if (seenGroupedTabIds.add(id)) tabsById[id] else null
+                            }
+                        group to groupTabs
+                    }
+                val ungroupedTabs =
+                    if (tabGroupingEnabled) {
+                        state.tabs.filterNot { it.id in seenGroupedTabIds }
+                    } else {
+                        state.tabs
+                    }
+                if (tabGroupingEnabled) {
+                    item(key = TAB_GROUP_NEW_KEY) {
+                        NewTabGroupRow(
+                            onClick = {
+                                groupDialogForTabId = null
+                                showCreateGroupDialog = true
+                            },
+                            modifier = sidebarItem(),
+                        )
+                    }
+                    resolvedGroups.forEach { (group, groupTabs) ->
+                        item(key = TAB_GROUP_HEADER_PREFIX + group.id) {
+                            TabGroupHeader(
+                                group = group,
+                                tabCount = groupTabs.size,
+                                onToggle = { onIntent(SidebarIntent.ToggleTabGroup(group.id)) },
+                                onRename = { renamingGroup = group },
+                                onDelete = { onIntent(SidebarIntent.DeleteTabGroup(group.id)) },
+                                modifier = sidebarItem(),
+                            )
+                        }
+                        if (group.expanded) {
+                            itemsIndexed(groupTabs, key = { _, tab -> tab.id }) { index, tab ->
+                                val above = groupTabs.getOrNull(index - 1)
+                                val below = groupTabs.getOrNull(index + 1)
+                                GroupedTabRowWrapper {
+                                    SwipeToCloseTabItem(
+                                        tab = tab,
+                                        showLabels = showLabels,
+                                        labelAlpha = titleAlpha,
+                                        isDragging = reorderState.draggingItemKey == tab.id,
+                                        menuOpen = menuTabId == tab.id,
+                                        onMenuRequest = { menuTabId = tab.id },
+                                        onMenuDismiss = { menuTabId = null },
+                                        onClick = {
+                                            if (selectMode && showLabels) {
+                                                toggleTabSelection(tab.id)
+                                            } else if (pendingMenuTabId == null) {
+                                                onIntent(SidebarIntent.SelectTab(tab.id))
+                                            }
+                                        },
+                                        onClose = { onIntent(SidebarIntent.CloseTab(tab.id)) },
+                                        onDuplicate = { onIntent(SidebarIntent.DuplicateTab(tab.id)) },
+                                        pinBlock = state.pinBlock,
+                                        onPin = { onIntent(SidebarIntent.PinTab(tab.id)) },
+                                        onMoveUp = above?.let { { onIntent(SidebarIntent.MoveTab(tab.id, it.id, movedDown = false)) } },
+                                        onMoveDown = below?.let { { onIntent(SidebarIntent.MoveTab(tab.id, it.id, movedDown = true)) } },
+                                        onToggleMute = { onIntent(SidebarIntent.ToggleMute(tab.id)) },
+                                        selectMode = selectMode && showLabels,
+                                        isChecked = tab.id in selectedTabIds,
+                                        onSelectTabs = { enterSelectMode(tab.id) },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                itemsIndexed(ungroupedTabs, key = { _, tab -> tab.id }) { index, tab ->
                     SidebarReorderableItem(state = reorderState, key = tab.id, position = tabsStart + index) {
-                        val above = state.tabs.getOrNull(index - 1)
-                        val below = state.tabs.getOrNull(index + 1)
+                        val above = ungroupedTabs.getOrNull(index - 1)
+                        val below = ungroupedTabs.getOrNull(index + 1)
                         SwipeToCloseTabItem(
                             tab = tab,
                             showLabels = showLabels,
@@ -2208,6 +2382,7 @@ private fun SidebarPanel(
                         showLabels = showLabels,
                         nextMode = state.nextMode,
                         chosenLayout = state.chosenLayout,
+                        splitTabActive = state.splitTabActive,
                         onIntent = onIntent,
                     )
                 }
@@ -2311,6 +2486,7 @@ private fun SidebarPanel(
                 showLabels = showLabels,
                 nextMode = state.nextMode,
                 chosenLayout = state.chosenLayout,
+                splitTabActive = state.splitTabActive,
                 onIntent = onIntent,
                 modifier = rowModifier,
             )
@@ -2364,6 +2540,34 @@ private fun SidebarPanel(
         essentialsBlocked = state.pinBlock != null,
         pinBlocked = state.spacePinBlock != null,
     )
+    if (showCreateGroupDialog) {
+        TabGroupNameDialog(
+            title = stringResource(R.string.zeno_tab_group_new),
+            confirmLabel = stringResource(R.string.zeno_tab_group_create),
+            initialName = "",
+            onDismiss = {
+                showCreateGroupDialog = false
+                groupDialogForTabId = null
+            },
+            onConfirm = { name ->
+                onIntent(SidebarIntent.CreateTabGroup(name = name, initialTabId = groupDialogForTabId))
+                showCreateGroupDialog = false
+                groupDialogForTabId = null
+            },
+        )
+    }
+    renamingGroup?.let { group ->
+        TabGroupNameDialog(
+            title = stringResource(R.string.zeno_tab_group_rename),
+            confirmLabel = stringResource(R.string.zeno_tab_group_save),
+            initialName = group.name,
+            onDismiss = { renamingGroup = null },
+            onConfirm = { name ->
+                onIntent(SidebarIntent.RenameTabGroup(groupId = group.id, name = name))
+                renamingGroup = null
+            },
+        )
+    }
     }
     }
 }
@@ -3036,6 +3240,7 @@ private class SidebarControl(
     val label: String,
     val testTag: String,
     val menu: (@Composable () -> Unit)? = null,
+    val highlighted: Boolean = false,
     val onClick: () -> Unit,
 )
 
@@ -3264,9 +3469,7 @@ private fun contentHeight(
 internal val SidebarControlKind.testTag: String
     get() =
         when (this) {
-            SidebarControlKind.LayoutButton -> SidebarTestTag.LAYOUT_BUTTON
-            SidebarControlKind.Extensions -> SidebarTestTag.EXTENSIONS
-            SidebarControlKind.SyncedTabs -> SidebarTestTag.SYNCED_TABS
+            SidebarControlKind.SplitTab -> SidebarTestTag.SPLIT_TAB
             SidebarControlKind.Toggle -> SidebarTestTag.TOGGLE
             SidebarControlKind.TabsMenu -> SidebarTestTag.TABS_MENU
         }
@@ -3489,8 +3692,8 @@ private fun MediaPlayPauseButton(
 }
 
 /**
- * Sidebar Controls, drawn from [controls] in order. One row of icon buttons sharing the full
- * Sidebar's width (long-press for the name); a column of icons when Collapsed.
+ * Sidebar Controls, drawn from [controls] in order. Strictly 3 icon buttons (Split Tab, Toggle,
+ * and 3-dot More menu) sharing the Sidebar's width with balanced spacing; a column when Collapsed.
  */
 @Composable
 private fun SidebarControls(
@@ -3498,10 +3701,11 @@ private fun SidebarControls(
     showLabels: Boolean,
     nextMode: SidebarMode?,
     chosenLayout: AddressBarLayout,
+    splitTabActive: Boolean = false,
     onIntent: (SidebarIntent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // The Toggle and layout button picture the window with the Sidebar on its own side.
+    // The Toggle pictures the window with the Sidebar on its own side.
     val onRight = LocalSidebarSide.current.dir < 0
 
     fun sided(
@@ -3509,32 +3713,16 @@ private fun SidebarControls(
         right: Int,
     ) = if (onRight) right else left
     var tabsMenuExpanded by remember { mutableStateOf(false) }
-    // The Collapsed column never shows the layout button: mid mode change it would flash there.
-    val shown = if (showLabels) controls else controls - SidebarControlKind.LayoutButton
     val buttons =
-        shown.mapNotNull { kind ->
+        controls.mapNotNull { kind ->
             when (kind) {
-                // The layout button: the address moves to Fenix's toolbar (top or bottom, as Fenix is set)
-                // or the Sidebar; in the list only where it can act.
-                SidebarControlKind.LayoutButton ->
+                SidebarControlKind.SplitTab ->
                     SidebarControl(
-                        // Pictures where the address goes.
-                        if (chosenLayout == AddressBarLayout.Sidebar) {
-                            sided(R.drawable.zeno_ic_address_in_toolbar_24, R.drawable.zeno_ic_address_in_toolbar_right_24)
-                        } else {
-                            sided(R.drawable.zeno_ic_address_in_sidebar_24, R.drawable.zeno_ic_address_in_sidebar_right_24)
-                        },
-                        stringResource(if (chosenLayout == AddressBarLayout.Sidebar) R.string.zeno_layout_to_top else R.string.zeno_layout_to_sidebar),
-                        kind.testTag,
-                    ) { onIntent(SidebarIntent.ToggleAddressBarLayout) }
-                SidebarControlKind.Extensions ->
-                    SidebarControl(iconsR.drawable.mozac_ic_extension_24, stringResource(R.string.browser_menu_extensions), kind.testTag) {
-                        onIntent(SidebarIntent.OpenExtensions)
-                    }
-                SidebarControlKind.SyncedTabs ->
-                    SidebarControl(R.drawable.zeno_ic_synced_tabs_24, stringResource(R.string.zeno_synced_tabs), kind.testTag) {
-                        onIntent(SidebarIntent.OpenSyncedTabs)
-                    }
+                        iconRes = R.drawable.zeno_ic_split_tab_24,
+                        label = stringResource(if (splitTabActive) R.string.zeno_split_close else R.string.zeno_split_tab),
+                        testTag = kind.testTag,
+                        highlighted = splitTabActive,
+                    ) { onIntent(SidebarIntent.ToggleSplitTab) }
                 // The Toggle's icon pictures the mode it switches to: a wide Sidebar, a narrow one, or a hidden one.
                 SidebarControlKind.Toggle -> {
                     val target = nextMode ?: return@mapNotNull null
@@ -3570,8 +3758,11 @@ private fun SidebarControls(
             }
         }
     if (showLabels) {
-        // Equal shares of the row: fewer buttons, wider touch targets.
-        Row(modifier = modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)) {
+        // Equal shares of the row for the 3 options with clean spacing and generous touch targets.
+        Row(
+            modifier = modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
             buttons.forEach { ControlButton(it, Modifier.weight(1f)) }
         }
     } else {
@@ -3604,6 +3795,10 @@ private fun TabsOptionsDropdownMenu(
         TabsOptionItem(iconsR.drawable.mozac_ic_private_mode_fill_24, R.string.zeno_new_private_tab) {
             onDismiss()
             onIntent(SidebarIntent.OpenNewTab(private = true))
+        }
+        TabsOptionItem(iconsR.drawable.mozac_ic_search_24, R.string.zeno_google_ai_mode) {
+            onDismiss()
+            onIntent(SidebarIntent.OpenGoogleAiMode)
         }
         TabsOptionItem(iconsR.drawable.mozac_ic_tab_group_24, R.string.add_to_new_tab_group_title) {
             onDismiss()
@@ -3675,8 +3870,8 @@ private fun ControlButton(
                 Icon(
                     painter = painterResource(control.iconRes),
                     contentDescription = null,
-                    modifier = Modifier.size(20.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(21.dp),
+                    tint = if (control.highlighted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
@@ -3785,4 +3980,209 @@ private fun ScrollToNewTab(
             newLast -> scrollTo(true)
         }
     }
+}
+
+/** Compact "+ New group" row shown in the Tab List when Tab Grouping is enabled. */
+@Composable
+private fun NewTabGroupRow(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    val label = stringResource(R.string.zeno_tab_group_new)
+    Row(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .height(36.dp)
+                .padding(horizontal = 8.dp, vertical = 2.dp)
+                .clip(MaterialTheme.shapes.small)
+                .clickable(role = Role.Button, onClick = onClick)
+                .semantics { contentDescription = label }
+                .testTag(SidebarTestTag.TAB_GROUP_NEW)
+                .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            painter = painterResource(iconsR.drawable.mozac_ic_folder_add_24),
+            contentDescription = null,
+            modifier = Modifier.size(16.dp),
+            tint = colors.onSurfaceVariant,
+        )
+        Spacer(Modifier.width(10.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = colors.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/** Expandable folder-like header for a named Tab Group with its tabs displayed underneath. */
+@Composable
+private fun TabGroupHeader(
+    group: ZenoTabGroup,
+    tabCount: Int,
+    onToggle: () -> Unit,
+    onRename: () -> Unit,
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    val expandState = stringResource(if (group.expanded) R.string.zeno_expanded else R.string.zeno_collapsed)
+    val chevronRotation by
+        animateFloatAsState(
+            targetValue = if (group.expanded) 180f else 0f,
+            animationSpec = LocalSidebarMotion.current.fade(ZenoMotion.CHEVRON_ROTATE_MS),
+            label = "tabGroupChevron",
+        )
+    var menuOpen by remember { mutableStateOf(false) }
+
+    Row(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .height(42.dp)
+                .padding(horizontal = 8.dp, vertical = 2.dp)
+                .clip(MaterialTheme.shapes.small)
+                .background(sidebarFill(SidebarFill.High).copy(alpha = 0.45f))
+                .combinedClickable(
+                    role = Role.Button,
+                    onClick = onToggle,
+                    onLongClick = { menuOpen = true },
+                )
+                .semantics {
+                    contentDescription = "${group.name}, $tabCount"
+                    stateDescription = expandState
+                }
+                .testTag(SidebarTestTag.TAB_GROUP_HEADER)
+                .padding(start = 10.dp, end = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            painter = painterResource(iconsR.drawable.mozac_ic_chevron_down_24),
+            contentDescription = null,
+            modifier = Modifier.size(16.dp).graphicsLayer { rotationZ = chevronRotation },
+            tint = colors.onSurfaceVariant,
+        )
+        Spacer(Modifier.width(6.dp))
+        Icon(
+            painter = painterResource(iconsR.drawable.mozac_ic_folder_24),
+            contentDescription = null,
+            modifier = Modifier.size(18.dp),
+            tint = colors.primary,
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = group.name,
+            style = MaterialTheme.typography.labelLarge,
+            color = colors.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            text = tabCount.toString(),
+            style = MaterialTheme.typography.labelSmall,
+            color = colors.onSurfaceVariant,
+            modifier = Modifier.padding(end = 2.dp),
+        )
+        Box {
+            IconButton(
+                onClick = { menuOpen = true },
+                modifier = Modifier.size(32.dp),
+            ) {
+                Icon(
+                    painter = painterResource(iconsR.drawable.mozac_ic_ellipsis_vertical_24),
+                    contentDescription = stringResource(R.string.zeno_tab_options_menu),
+                    modifier = Modifier.size(16.dp),
+                    tint = colors.onSurfaceVariant,
+                )
+            }
+            DropdownMenu(
+                expanded = menuOpen,
+                onDismissRequest = { menuOpen = false },
+            ) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.zeno_tab_group_rename)) },
+                    onClick = {
+                        menuOpen = false
+                        onRename()
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.zeno_tab_group_delete)) },
+                    onClick = {
+                        menuOpen = false
+                        onDelete()
+                    },
+                )
+            }
+        }
+    }
+}
+
+/** Indents a tab row underneath its expanded folder-like group header with a subtle guide line. */
+@Composable
+private fun GroupedTabRowWrapper(
+    content: @Composable () -> Unit,
+) {
+    val lineColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
+    Box(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .drawBehind {
+                    val x = 22.dp.toPx()
+                    drawLine(
+                        color = lineColor,
+                        start = Offset(x, 0f),
+                        end = Offset(x, size.height),
+                        strokeWidth = 1.5.dp.toPx(),
+                    )
+                }
+                .padding(start = 18.dp),
+    ) {
+        content()
+    }
+}
+
+/** Dialog to create or rename a named Tab Group. */
+@Composable
+private fun TabGroupNameDialog(
+    title: String,
+    confirmLabel: String,
+    initialName: String,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit,
+) {
+    var name by remember(initialName) { mutableStateOf(initialName) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                singleLine = true,
+                placeholder = { Text(stringResource(R.string.zeno_tab_group_name_hint)) },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onConfirm(name.trim()) },
+                enabled = name.isNotBlank(),
+            ) {
+                Text(confirmLabel)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(android.R.string.cancel))
+            }
+        },
+    )
 }

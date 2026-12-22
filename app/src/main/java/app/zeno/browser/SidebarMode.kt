@@ -293,6 +293,9 @@ open class SidebarModeStore(
     /** The "Show inactive tabs" Sidebar setting. */
     val showInactiveSection = flag(KEY_SHOW_INACTIVE, true)
 
+    /** Tab Grouping: named, expandable folder-like tab groups in the Sidebar (OFF by default). */
+    val tabGrouping = flag(KEY_TAB_GROUPING, false)
+
     /** Whether the Inactive Tabs Section is expanded (remembered; collapsed by default). */
     val inactiveExpanded = flag(KEY_INACTIVE_EXPANDED, false, inBackup = false)
 
@@ -525,6 +528,7 @@ open class SidebarModeStore(
         const val KEY_MODE = "chosen_mode"
         const val KEY_SWIPE_ZONE = "swipe_zone_enabled"
         const val KEY_SHOW_INACTIVE = "show_inactive_section"
+        const val KEY_TAB_GROUPING = "tab_grouping"
         const val KEY_INACTIVE_EXPANDED = "inactive_expanded"
         const val KEY_FLAP = "flap_enabled"
         const val KEY_APPEARANCE = "sidebar_appearance"

@@ -94,6 +94,24 @@
     <!-- Settings: show or hide the Inactive Tabs Section in the Sidebar. -->
     <string name="zeno_settings_inactive">Show inactive tabs</string>
     <string name="zeno_settings_inactive_summary">Tabs you haven\'t used in a while, at the end of the list</string>
+    <!-- Split Tab -->
+    <string name="zeno_split_tab">Split tab</string>
+    <string name="zeno_split_open_with">Open in split tab</string>
+    <string name="zeno_split_close">Close split tab</string>
+    <string name="zeno_split_switch_tab">Switch split tab</string>
+    <string name="zeno_split_swap_tabs">Swap tabs</string>
+    <!-- Tab Grouping -->
+    <string name="zeno_settings_tab_grouping">Tab grouping</string>
+    <string name="zeno_settings_tab_grouping_summary">Organize tabs into named, expandable folder groups</string>
+    <string name="zeno_tab_group_new">New group</string>
+    <string name="zeno_tab_group_new_with_tab">New group with tab</string>
+    <string name="zeno_tab_group_rename">Rename group</string>
+    <string name="zeno_tab_group_delete">Delete group</string>
+    <string name="zeno_tab_group_move_to">Move to group</string>
+    <string name="zeno_tab_group_remove">Remove from group</string>
+    <string name="zeno_tab_group_name_hint">Group name</string>
+    <string name="zeno_tab_group_create">Create</string>
+    <string name="zeno_tab_group_save">Save</string>
     <string name="zeno_mute_tab">Mute tab</string>
     <string name="zeno_unmute_tab">Unmute tab</string>
     <string name="zeno_playing_audio">Playing audio</string>
@@ -484,6 +502,7 @@
     <!-- Tabs 3-dots menu on the right side of the web address bar, and Sidebar multi-select/close-all. -->
     <string name="zeno_tab_options_menu">Tab options</string>
     <string name="zeno_new_private_tab">New Private tab</string>
+    <string name="zeno_google_ai_mode">Google AI Mode</string>
     <string name="zeno_select_tabs">Select tabs</string>
     <string name="zeno_close_all_tabs">Close all tabs</string>
     <string name="zeno_selected_count">%d selected</string>
@@ -651,7 +670,11 @@
     <string name="zeno_home_widgets_title">Homepage widgets</string>
     <string name="zeno_home_widgets_summary_none">No widgets selected</string>
     <string name="zeno_home_widgets_limit_toast">You can select up to 3 widgets</string>
-    <string name="zeno_widget_ai_mode">AI Mode</string>
+    <string name="zeno_widget_google_search">Google Search</string>
+    <string name="zeno_widget_google_logo_desc">Open Google</string>
+    <string name="zeno_widget_google_search_desc">Search with Google</string>
+    <string name="zeno_widget_google_voice_desc">Voice search</string>
+    <string name="zeno_widget_google_lens_desc">Google Lens</string>
     <string name="zeno_widget_quick_search">Search</string>
     <string name="zeno_widget_bookmarks">Bookmarks</string>
     <string name="zeno_widget_history">History</string>

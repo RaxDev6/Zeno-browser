@@ -18,10 +18,10 @@ enum class ZenoHomeWidget(
     @param:StringRes val titleRes: Int,
     @param:DrawableRes val iconRes: Int,
 ) {
-    AI_MODE(
-        id = "ai_mode",
-        titleRes = R.string.zeno_widget_ai_mode,
-        iconRes = iconsR.drawable.mozac_ic_sparkle_24,
+    GOOGLE_SEARCH(
+        id = "google_search",
+        titleRes = R.string.zeno_widget_google_search,
+        iconRes = R.drawable.ic_google_g,
     ),
     QUICK_SEARCH(
         id = "quick_search",
@@ -72,12 +72,21 @@ enum class ZenoHomeWidget(
 
     companion object {
         const val MAX_SELECTED_WIDGETS = 3
-        const val DEFAULT_WIDGET_IDS = "ai_mode"
+        const val DEFAULT_WIDGET_IDS = "google_search"
+        const val GOOGLE_HOMEPAGE_URL = "https://www.google.com"
+        const val GOOGLE_LENS_URL = "https://lens.google.com/"
         const val GOOGLE_AI_MODE_URL = "https://www.google.com/search?udm=50"
 
         fun fromIds(raw: String): List<ZenoHomeWidget> =
             raw.split(',')
-                .mapNotNull { token -> entries.firstOrNull { it.id == token.trim() } }
+                .mapNotNull { token ->
+                    val id = token.trim()
+                    if (id == "ai_mode") {
+                        GOOGLE_SEARCH
+                    } else {
+                        entries.firstOrNull { it.id == id }
+                    }
+                }
                 .distinct()
                 .take(MAX_SELECTED_WIDGETS)
 

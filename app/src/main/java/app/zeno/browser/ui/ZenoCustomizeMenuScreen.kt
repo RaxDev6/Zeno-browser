@@ -408,7 +408,7 @@ private fun ZenoMenuItemId.labelRes(): Int =
         ZenoMenuItemId.LIBRARY -> R.string.zeno_customize_menu_library
         ZenoMenuItemId.ZENO_CONTROLS -> R.string.zeno_customize_menu_zeno_controls
         ZenoMenuItemId.MEDIA -> R.string.zeno_media_settings_title
-        ZenoMenuItemId.ACCOUNT -> R.string.preferences_sync
+        ZenoMenuItemId.ACCOUNT -> R.string.zeno_zen_sync
         ZenoMenuItemId.SETTINGS -> R.string.browser_menu_settings
     }
 

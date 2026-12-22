@@ -436,14 +436,33 @@ object ZenoBrowserThemes {
         dark: Boolean,
     ): ColorScheme {
         if (themeKey == DEFAULT_THEME_KEY) {
-            return base.copy(
-                primary = ZenoCreamAccent,
-                onPrimary = ZenoOnCreamAccent,
-                primaryContainer = if (dark) ZenoCreamContainerDark else ZenoCreamContainerLight,
-                onPrimaryContainer = if (dark) ZenoOnCreamContainerDark else ZenoOnCreamContainerLight,
-                inversePrimary = ZenoCreamAccent,
-                surfaceTint = ZenoCreamAccent,
-            )
+            return if (dark) {
+                base.copy(
+                    primary = ZenoDarkBlueAccent,
+                    onPrimary = ZenoOnDarkBlueAccent,
+                    primaryContainer = ZenoDarkBlueContainer,
+                    onPrimaryContainer = ZenoOnDarkBlueContainer,
+                    inversePrimary = ZenoDarkBlueAccent,
+                    surfaceTint = ZenoDarkBlueAccent,
+                    background = Color(0xFF000000),
+                    surface = Color(0xFF0A0A0A),
+                    surfaceContainerLowest = Color(0xFF000000),
+                    surfaceContainerLow = Color(0xFF0A0A0A),
+                    surfaceContainer = Color(0xFF121212),
+                    surfaceContainerHigh = Color(0xFF181818),
+                    surfaceContainerHighest = Color(0xFF202020),
+                    outlineVariant = Color(0xFF262628),
+                )
+            } else {
+                base.copy(
+                    primary = ZenoCreamAccent,
+                    onPrimary = ZenoOnCreamAccent,
+                    primaryContainer = ZenoCreamContainerLight,
+                    onPrimaryContainer = ZenoOnCreamContainerLight,
+                    inversePrimary = ZenoCreamAccent,
+                    surfaceTint = ZenoCreamAccent,
+                )
+            }
         }
         val palette = of(themeKey).let { if (dark) it.dark else it.light } ?: return base
         return base.copy(

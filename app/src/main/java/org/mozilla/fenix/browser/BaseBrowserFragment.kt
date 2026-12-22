@@ -326,6 +326,7 @@ abstract class BaseBrowserFragment :
     private val sitePermissionWifiIntegration = ViewBoundFeatureWrapper<SitePermissionsWifiIntegration>()
     private val secureWindowFeature = ViewBoundFeatureWrapper<SecureWindowFeature>()
     private var fullScreenMediaSessionFeature = ViewBoundFeatureWrapper<MediaSessionFullscreenFeature>()
+    private var zenoSplitTabOverlay: app.zeno.browser.SplitTabOverlay? = null
     private val searchFeature = ViewBoundFeatureWrapper<SearchFeature>()
     private val webAuthnFeature = ViewBoundFeatureWrapper<WebAuthnFeature>()
     private val screenOrientationFeature = ViewBoundFeatureWrapper<ScreenOrientationFeature>()
@@ -1470,6 +1471,15 @@ abstract class BaseBrowserFragment :
                 listOfNotNull(runCatching { browserToolbar.layout }.getOrNull(), _bottomToolbarContainerView?.toolbarContainerView)
             },
         )
+        if (customTabSessionId == null) {
+            zenoSplitTabOverlay =
+                app.zeno.browser.ZenoSplitTab.attach(
+                    activity = activity,
+                    lifecycleOwner = viewLifecycleOwner,
+                    browserLayout = binding.browserLayout,
+                    primaryPane = binding.swipeRefresh,
+                )
+        }
         // ZENO-HOOK-END
 
         closeFindInPageBarOnNavigation(store)
@@ -2533,6 +2543,8 @@ abstract class BaseBrowserFragment :
             rootContainer = _binding?.browserLayout,
             touchHost = _binding?.gestureLayout,
         )
+        zenoSplitTabOverlay?.release()
+        zenoSplitTabOverlay = null
         super.onDestroyView()
 
         // Diagnostic breadcrumb for "Display already aquired" crash:

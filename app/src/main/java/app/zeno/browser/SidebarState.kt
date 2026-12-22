@@ -117,6 +117,12 @@ data class SidebarUiState(
     val folders: List<SidebarFolder> = emptyList(),
     /** The tab playing media and the media row's controls, or null when nothing plays. */
     val media: SidebarMedia? = null,
+    /** Whether Split Tab is currently active (two tabs viewed simultaneously). */
+    val splitTabActive: Boolean = false,
+    /** The secondary tab ID currently shown in Split Tab, if any. */
+    val splitSecondaryTabId: String? = null,
+    /** User-created named, expandable folder-like tab groups (shown when Tab Grouping is enabled). */
+    val tabGroups: List<ZenoTabGroup> = emptyList(),
 ) {
     /**
      * The Sidebar Controls, in order. The row and the Collapsed column draw from this; the column
@@ -288,15 +294,17 @@ data class SidebarLook(
     val customOpacity: Float = 0.15f,
     /** Corner radius in dp (0..28) when [appearance] is [SidebarAppearance.Custom]. */
     val customCornerRadiusDp: Float = 16f,
+    /** Tab Grouping: named, expandable folder-like tab groups (OFF by default). */
+    val tabGrouping: Boolean = false,
 )
 
 /** The Sidebar Controls, in the order the row (or Collapsed Mode's column) shows them. */
-enum class SidebarControlKind { LayoutButton, Extensions, SyncedTabs, Toggle, TabsMenu }
+enum class SidebarControlKind { SplitTab, Toggle, TabsMenu }
 
 /**
- * The Sidebar Controls shown: the layout button where the address can move, Extensions, Synced Tabs
- * (when In the sidebar), the Toggle where the tier has another mode to switch to ([nextMode]),
- * and the Tabs 3-dots options menu.
+ * The Sidebar Controls shown: Split Tab (replacing the removed Layout and Extensions buttons),
+ * the Toggle where the tier has another mode to switch to ([nextMode]), and the Tabs 3-dots
+ * options menu. Strictly 3 controls in the toolbar.
  */
 fun sidebarControls(
     nextMode: SidebarMode?,
@@ -304,9 +312,7 @@ fun sidebarControls(
     places: ControlPlaces = ControlPlaces(),
 ): List<SidebarControlKind> =
     buildList {
-        if (layoutMovable && places.layoutButton == ControlPlace.InSidebar) add(SidebarControlKind.LayoutButton)
-        add(SidebarControlKind.Extensions)
-        if (places.syncedTabs == ControlPlace.InSidebar) add(SidebarControlKind.SyncedTabs)
+        add(SidebarControlKind.SplitTab)
         if (nextMode != null && places.toggle == ControlPlace.InSidebar) add(SidebarControlKind.Toggle)
         add(SidebarControlKind.TabsMenu)
     }
@@ -917,6 +923,27 @@ sealed interface SidebarIntent {
     /** Extensions: opens Fenix's extensions management page. */
     data object OpenExtensions : SidebarIntent
 
+    /** Toggle Split Tab mode (two tabs viewed simultaneously). */
+    data object ToggleSplitTab : SidebarIntent
+
+    /** Opens [tabId] in the secondary pane of Split Tab view. */
+    data class SplitWithTab(val tabId: String) : SidebarIntent
+
+    /** Creates a new named Tab Group, optionally starting with [initialTabId]. */
+    data class CreateTabGroup(val name: String, val initialTabId: String? = null) : SidebarIntent
+
+    /** Renames an existing Tab Group. */
+    data class RenameTabGroup(val groupId: String, val name: String) : SidebarIntent
+
+    /** Deletes a Tab Group (keeping its tabs open). */
+    data class DeleteTabGroup(val groupId: String) : SidebarIntent
+
+    /** Expands or collapses a Tab Group. */
+    data class ToggleTabGroup(val groupId: String) : SidebarIntent
+
+    /** Moves [tabId] into [groupId], or ungroups it when [groupId] is null. */
+    data class MoveTabToGroup(val tabId: String, val groupId: String?) : SidebarIntent
+
     /** New tab / New Private tab from the Sidebar's 3-dots menu. */
     data class OpenNewTab(val private: Boolean) : SidebarIntent
 
@@ -1070,6 +1097,9 @@ sealed interface SidebarIntent {
     /** "Close all tabs": closes all tabs in the current browsing mode (with confirmation and Undo). */
     data object CloseAllTabs : SidebarIntent
 
+    /** "Google AI Mode": opens Google AI Mode in a new tab. */
+    data object OpenGoogleAiMode : SidebarIntent
+
     /** Closes the tabs chosen in Sidebar multi-select mode (with Undo). */
     data class CloseSelectedTabs(val tabIds: List<String>) : SidebarIntent
 
@@ -1208,6 +1238,13 @@ class SidebarIntentHandler(
     private val triggerAddressShortcut: (AddressBarShortcut) -> Unit = {},
     private val sendToDesktop: (spaceId: String, url: String, title: String) -> Unit = { _, _, _ -> },
     private val removeDesktopSend: (id: String) -> Unit = {},
+    private val toggleSplitTab: () -> Unit = {},
+    private val splitWithTab: (tabId: String) -> Unit = {},
+    private val createTabGroup: (name: String, initialTabId: String?) -> Unit = { _, _ -> },
+    private val renameTabGroup: (groupId: String, name: String) -> Unit = { _, _ -> },
+    private val deleteTabGroup: (groupId: String) -> Unit = {},
+    private val toggleTabGroup: (groupId: String) -> Unit = {},
+    private val moveTabToGroup: (tabId: String, groupId: String?) -> Unit = { _, _ -> },
 ) {
     /** Handles [intent] for a Sidebar currently showing [state]. */
     fun handle(intent: SidebarIntent, state: SidebarUiState) {
@@ -1330,6 +1367,23 @@ class SidebarIntentHandler(
                 navigation.openExtensions()
                 dismissIfRevealed(state)
             }
+            SidebarIntent.ToggleSplitTab -> {
+                toggleSplitTab()
+                dismissIfRevealed(state)
+            }
+            is SidebarIntent.SplitWithTab -> {
+                splitWithTab(intent.tabId)
+                dismissIfRevealed(state)
+            }
+            is SidebarIntent.CreateTabGroup -> {
+                if (intent.name.isNotBlank()) createTabGroup(intent.name.trim(), intent.initialTabId)
+            }
+            is SidebarIntent.RenameTabGroup -> {
+                if (intent.name.isNotBlank()) renameTabGroup(intent.groupId, intent.name.trim())
+            }
+            is SidebarIntent.DeleteTabGroup -> deleteTabGroup(intent.groupId)
+            is SidebarIntent.ToggleTabGroup -> toggleTabGroup(intent.groupId)
+            is SidebarIntent.MoveTabToGroup -> moveTabToGroup(intent.tabId, intent.groupId)
             SidebarIntent.OpenNewTabGroup -> {
                 navigation.openNewTabGroup()
                 dismissIfRevealed(state)
@@ -1416,6 +1470,7 @@ class SidebarIntentHandler(
             is SidebarIntent.UnloadSpace -> unloadSpace(intent.spaceId)
             is SidebarIntent.CloseUnpinnedTabs -> closeUnpinnedTabs(intent.spaceId)
             SidebarIntent.CloseAllTabs -> closeAllTabs(state.isPrivate)
+            SidebarIntent.OpenGoogleAiMode -> openUrl(ZenoTabsMenu.GOOGLE_AI_MODE_URL)
             is SidebarIntent.CloseSelectedTabs -> {
                 val ids = intent.tabIds.distinct()
                 if (ids.isEmpty()) return

@@ -64,6 +64,7 @@ object SidebarPreferences {
     const val PHONE_SIDEBAR_KEY = "zeno_phone_sidebar"
     const val SWIPE_ZONE_KEY = "zeno_sidebar_swipe_zone"
     const val INACTIVE_KEY = "zeno_sidebar_inactive"
+    const val TAB_GROUPING_KEY = "zeno_tab_grouping"
     const val FLAP_KEY = "zeno_sidebar_flap"
     const val NEW_TAB_KEY = "zeno_sidebar_new_tab"
     const val LAYOUT_KEY = "zeno_sidebar_layout"
@@ -184,6 +185,7 @@ object SidebarPreferences {
                 direction.onChosen = { position.show(store.newTabPosition.value) }
                 bindNewTab(context, list, store)
                 switchFor(context, list, INACTIVE_KEY, store.showInactiveSection, R.string.zeno_settings_inactive, R.string.zeno_settings_inactive_summary)
+                switchFor(context, list, TAB_GROUPING_KEY, store.tabGrouping, R.string.zeno_settings_tab_grouping, R.string.zeno_settings_tab_grouping_summary)
                 val closing = group("zeno_group_closing", R.string.zeno_group_closing)
                 bindCloseButtons(context, closing, store)
                 switchFor(context, closing, SWIPE_TO_CLOSE_KEY, store.swipeToClose, R.string.zeno_settings_swipe_close, R.string.zeno_settings_swipe_close_summary)

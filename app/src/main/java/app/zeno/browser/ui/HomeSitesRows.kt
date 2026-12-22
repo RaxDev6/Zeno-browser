@@ -266,7 +266,7 @@ fun HomeSitesRows(
                     Modifier
                         .align(Alignment.CenterHorizontally)
                         .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.7f))
+                        .background(if (isSystemInDarkTheme()) Color(0xFF181818) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.7f))
                         .clickable { HomeSitesStore.setBothRowsVisible(context) }
                         .padding(horizontal = 14.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -367,8 +367,8 @@ private fun HomeSitesSectionCard(
     onHideWidget: () -> Unit,
 ) {
     val dark = isSystemInDarkTheme()
-    val cardFill = if (dark) Color.Black.copy(alpha = 0.34f) else Color.Black.copy(alpha = 0.045f)
-    val cardBorder = if (dark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.07f)
+    val cardFill = if (dark) Color(0xFF0E0E0E) else Color.Black.copy(alpha = 0.045f)
+    val cardBorder = if (dark) Color(0xFF242426) else Color.Black.copy(alpha = 0.07f)
 
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
@@ -560,7 +560,7 @@ private fun AddSiteTile(
     onClick: () -> Unit,
 ) {
     val dark = isSystemInDarkTheme()
-    val circleBg = if (dark) Color.Black.copy(alpha = 0.34f) else Color.Black.copy(alpha = 0.07f)
+    val circleBg = if (dark) Color(0xFF1C1C1E) else Color.Black.copy(alpha = 0.07f)
 
     Column(
         modifier =
