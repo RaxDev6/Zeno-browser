@@ -42,7 +42,11 @@ class SearchExtrasFenix(
         waiting?.cancel()
         waiting =
             activity.lifecycleScope.launch {
-                val scanned = appStore.flow().map { it.qrScannerState.lastScanData }.first { !it.isNullOrEmpty() }!!
+                val scanned =
+                    appStore.flow()
+                        .map { it.qrScannerState.lastScanData }
+                        .first { !it.isNullOrEmpty() }
+                        ?: return@launch
                 appStore.dispatch(AppAction.QrScannerAction.QrScannerInputConsumed)
                 onResult(scanned)
             }
@@ -53,7 +57,11 @@ class SearchExtrasFenix(
         waiting?.cancel()
         waiting =
             activity.lifecycleScope.launch {
-                val said = appStore.flow().map { it.voiceSearchState.voiceInputResult }.first { !it.isNullOrEmpty() }!!
+                val said =
+                    appStore.flow()
+                        .map { it.voiceSearchState.voiceInputResult }
+                        .first { !it.isNullOrEmpty() }
+                        ?: return@launch
                 appStore.dispatch(VoiceSearchAction.VoiceInputRequestCleared)
                 onResult(said)
             }

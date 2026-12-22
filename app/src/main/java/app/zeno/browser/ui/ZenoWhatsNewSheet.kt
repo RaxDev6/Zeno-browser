@@ -335,7 +335,7 @@ internal fun ZenoWhatsNewContent(
                 Spacer(Modifier.height(8.dp))
                 when {
                     changelog == null -> Unit
-                    changelog?.isSuccess == true -> ChangelogBlocks(changelog!!.getOrThrow())
+                    changelog?.isSuccess == true -> changelog?.getOrNull()?.let { ChangelogBlocks(it) }
                     else ->
                         Text(
                             text = stringResource(R.string.zeno_updates_notes_missing),

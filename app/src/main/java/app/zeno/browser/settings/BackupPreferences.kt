@@ -83,8 +83,9 @@ internal object BackupPreferences {
                                 PreferencesEssentialsRepository.get(app).essentials.value,
                                 PreferencesSidebarModeStore.get(app),
                             )
-                        app.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(text.toByteArray()) }
-                    }.isSuccess
+                        val stream = app.contentResolver.openOutputStream(uri, "wt")
+                        stream?.use { it.write(text.toByteArray()) } != null
+                    }.getOrDefault(false)
                 }
             toast(app, if (written) R.string.zeno_backup_exported else R.string.zeno_backup_export_failed)
         }
@@ -113,7 +114,7 @@ internal object BackupPreferences {
             // Reading, parsing and putting the favicons back in their store all happen off the main thread.
             val result =
                 withContext(Dispatchers.IO) {
-                    val text = runCatching { app.contentResolver.openInputStream(uri)!!.use { it.readBytes().decodeToString() } }.getOrNull()
+                    val text = runCatching { app.contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() } }.getOrNull()
                     ZenBlobs.useFiles(app)
                     text?.let {
                         ZenoBackup.import(it, Spaces.get(app), Essentials(PreferencesEssentialsRepository.get(app), Essentials.processLinks), PreferencesSidebarModeStore.get(app))
