@@ -47,6 +47,7 @@ if (gradle.ext.mozconfig.substs.MOZ_APPSERVICES_IN_TREE && gradle.ext.mozconfig.
 
 include ':app'
 include ':app:longfox'
+include ':shell'
 include ':mozilla-detekt-rules'
 include ':benchmark'
 

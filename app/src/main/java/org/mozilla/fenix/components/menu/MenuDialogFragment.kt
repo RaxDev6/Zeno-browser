@@ -669,8 +669,12 @@ class MenuDialogFragment : BottomSheetDialogFragment() {
                                         isPinned = isPinned,
                                         isPrivate = isPrivate,
                                         isInstallable = webAppUseCases.isInstallable(),
-                                        isAddToHomeScreenSupported =
-                                            selectedTab != null && webAppUseCases.isPinningSupported(),
+                                        isAddToHomeScreenSupported = webAppUseCases.isPinningSupported(),
+                                        isAddToHomeScreenEnabled =
+                                            selectedTab != null &&
+                                                !app.zeno.browser.webapp.WebAppRegistry.isDisabledPageUrl(
+                                                    selectedTab.content.url,
+                                                ),
                                         hasExternalApp = appLinksRedirect?.hasExternalApp() ?: false,
                                         externalAppName = appLinksRedirect?.appName ?: "",
                                         isOpenInAppMenuHighlighted = isOpenInAppMenuHighlighted,
@@ -696,7 +700,11 @@ class MenuDialogFragment : BottomSheetDialogFragment() {
                                             }
                                         },
                                         onAddToHomeScreenMenuClick = {
-                                            menuStore.dispatch(MenuAction.Navigate.AddToHomeScreen)
+                                            val fm = activity?.supportFragmentManager
+                                            dismiss()
+                                            if (fm != null) {
+                                                app.zeno.browser.webapp.InstallWebAppBottomSheet.show(fm)
+                                            }
                                         },
                                         onSaveToCollectionMenuClick = {
                                             menuStore.dispatch(

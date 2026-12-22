@@ -235,6 +235,7 @@ android {
             assets.srcDirs += [
                 "${rootProject.projectDir}/docs/changelog",
                 "${rootProject.projectDir}/docs/readme/changelog",
+                "$buildDir/generated/shellAssets",
             ]
         }
         androidTest {
@@ -509,6 +510,7 @@ nimbus {
 }
 
 dependencies {
+    implementation 'com.android.tools.build:apksig:8.9.1'
     implementation project('longfox')
     implementation project(':components:browser-engine-gecko')
     implementation project(':components:compose-awesomebar')
@@ -855,6 +857,18 @@ def getSupportedLocales() {
     foundLocales.append("}")
     def foundLocalesString = foundLocales.toString().replaceAll(',}', '}')
     return foundLocalesString
+}
+
+// ZENO-HOOK: package the lightweight :shell template APK into assets for on-device shell generation.
+def copyShellTemplateApk = tasks.register("copyShellTemplateApk", Copy) {
+    dependsOn(":shell:assembleRelease")
+    from(project(":shell").layout.buildDirectory.file("outputs/apk/release/shell-release-unsigned.apk"))
+    into(layout.buildDirectory.dir("generated/shellAssets"))
+    rename { "zeno-shell-template.apk" }
+}
+
+tasks.matching { it.name.startsWith("merge") && it.name.endsWith("Assets") }.configureEach {
+    dependsOn(copyShellTemplateApk)
 }
 
 mozilla {

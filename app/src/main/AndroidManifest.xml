@@ -516,6 +516,28 @@
             android:windowSoftInputMode="adjustResize|stateAlwaysHidden" />
 
         <activity
+            android:name="app.zeno.browser.webapp.WebAppActivity"
+            android:configChanges="keyboard|keyboardHidden|mcc|mnc|orientation|screenSize|layoutDirection|smallestScreenSize|screenLayout"
+            android:exported="true"
+            android:hardwareAccelerated="true"
+            android:resizeableActivity="true"
+            android:supportsPictureInPicture="true"
+            android:windowSoftInputMode="adjustResize" />
+
+        <receiver
+            android:name="app.zeno.browser.webapp.ShellInstallReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name="app.zeno.browser.webapp.ShellUninstallReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.PACKAGE_FULLY_REMOVED" />
+                <data android:scheme="package" />
+            </intent-filter>
+        </receiver>
+
+        <activity
             android:name=".IntentReceiverActivity"
             android:theme="@style/Theme.Transparent"
             android:relinquishTaskIdentity="true"

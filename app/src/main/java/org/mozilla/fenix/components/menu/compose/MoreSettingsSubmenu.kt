@@ -32,6 +32,7 @@ internal fun MoreSettingsSubmenu(
     isPinned: Boolean,
     isInstallable: Boolean,
     isAddToHomeScreenSupported: Boolean,
+    isAddToHomeScreenEnabled: Boolean = true,
     hasExternalApp: Boolean,
     externalAppName: String,
     isReaderViewActive: Boolean,
@@ -81,6 +82,7 @@ internal fun MoreSettingsSubmenu(
         )
         AddToHomeScreenMenuItem(
             isAddToHomeScreenSupported = isAddToHomeScreenSupported,
+            isAddToHomeScreenEnabled = isAddToHomeScreenEnabled,
             isInstallable = isInstallable,
             onAddToHomeScreenMenuClick = onAddToHomeScreenMenuClick,
         )
@@ -154,6 +156,7 @@ private fun ShortcutsSection(
 @Composable
 private fun AddToHomeScreenMenuItem(
     isAddToHomeScreenSupported: Boolean,
+    isAddToHomeScreenEnabled: Boolean,
     isInstallable: Boolean,
     onAddToHomeScreenMenuClick: () -> Unit,
 ) {
@@ -166,6 +169,7 @@ private fun AddToHomeScreenMenuItem(
                     stringResource(id = R.string.browser_menu_add_to_homescreen)
                 },
             beforeIconPainter = painterResource(id = iconsR.drawable.mozac_ic_add_to_homescreen_24),
+            state = if (isAddToHomeScreenEnabled) MenuItemState.ENABLED else MenuItemState.DISABLED,
             onClick = onAddToHomeScreenMenuClick,
         )
     }
