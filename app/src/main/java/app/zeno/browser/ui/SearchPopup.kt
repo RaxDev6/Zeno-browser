@@ -518,13 +518,14 @@ private fun AnchoredOrCentred(
         return
     }
     Layout(content = content, modifier = Modifier.fillMaxSize()) { measurables, constraints ->
+        if (measurables.isEmpty()) return@Layout layout(0, 0) {}
         val toolbar = placement.toolbar
         val width = maxOf(toolbar.width.roundToInt(), ANCHORED_MIN_WIDTH.roundToPx()).coerceAtMost(constraints.maxWidth)
         val maxHeight =
             if (placement.toolbarAtTop) {
                 (constraints.maxHeight - toolbar.top.roundToInt()).coerceAtLeast(0)
             } else {
-                minOf(toolbar.bottom.roundToInt(), constraints.maxHeight)
+                minOf(toolbar.bottom.roundToInt(), constraints.maxHeight).coerceAtLeast(0)
             }
         val card = measurables.first().measure(Constraints(minWidth = width, maxWidth = width, maxHeight = maxHeight))
         layout(constraints.maxWidth, constraints.maxHeight) {

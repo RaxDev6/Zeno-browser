@@ -30,6 +30,8 @@ class WebAppActivity : AppCompatActivity() {
     companion object {
         private const val TAG = "ZenoWebAppActivity"
         private const val STATE_CURRENT_URL = "state_current_url"
+        private const val MAX_PROCESS_LOSS_RETRIES = 2
+        private const val RETRY_WINDOW_MS = 10_000L
     }
 
     private var geckoView: GeckoView? = null
@@ -37,6 +39,7 @@ class WebAppActivity : AppCompatActivity() {
     private var canGoBack = false
     private var currentUrl: String? = null
     private var initialUrl: String? = null
+    private val processLossTimestamps = ArrayDeque<Long>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -66,8 +69,6 @@ class WebAppActivity : AppCompatActivity() {
             }
         }
 
-        applyFullscreen()
-
         val view = GeckoView(this).apply {
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -76,6 +77,7 @@ class WebAppActivity : AppCompatActivity() {
         }
         setContentView(view)
         geckoView = view
+        applyFullscreen()
 
         val session = createSession()
         geckoSession = session
@@ -149,13 +151,28 @@ class WebAppActivity : AppCompatActivity() {
 
     private fun reloadAfterProcessLoss(crashedSession: GeckoSession) {
         if (isFinishing || isDestroyed) return
+        val now = System.currentTimeMillis()
+        while (processLossTimestamps.isNotEmpty() && now - processLossTimestamps.first() > RETRY_WINDOW_MS) {
+            processLossTimestamps.removeFirst()
+        }
+        if (processLossTimestamps.size >= MAX_PROCESS_LOSS_RETRIES) {
+            Log.e(TAG, "GeckoView content process lost repeatedly; aborting automatic reload")
+            return
+        }
+        processLossTimestamps.addLast(now)
+
         val urlToLoad = currentUrl ?: initialUrl ?: return
         try {
-            if (!crashedSession.isOpen) {
-                crashedSession.open(components.core.geckoRuntime)
-                geckoView?.setSession(crashedSession)
+            geckoView?.releaseSession()
+            if (crashedSession !== geckoSession) {
+                runCatching { crashedSession.close() }
             }
-            crashedSession.loadUri(urlToLoad)
+            geckoSession?.let { runCatching { it.close() } }
+            val freshSession = createSession()
+            geckoSession = freshSession
+            freshSession.open(components.core.geckoRuntime)
+            geckoView?.setSession(freshSession)
+            freshSession.loadUri(urlToLoad)
         } catch (e: Exception) {
             Log.e(TAG, "Failed to reload GeckoSession after process loss", e)
         }

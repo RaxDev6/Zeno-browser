@@ -4,6 +4,7 @@
 
 package app.zeno.browser.settings
 
+import android.app.Activity
 import android.content.Context
 import android.net.Uri
 import android.widget.Toast
@@ -94,6 +95,7 @@ internal object BackupPreferences {
         context: Context,
         uri: Uri,
     ) {
+        if (context is Activity && (context.isFinishing || context.isDestroyed)) return
         AlertDialog.Builder(context)
             .setTitle(R.string.zeno_backup_import_title)
             .setMessage(R.string.zeno_backup_import_message)

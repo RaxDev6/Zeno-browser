@@ -4,6 +4,7 @@
 
 package app.zeno.browser.sync
 
+import android.app.Activity
 import android.content.Context
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
@@ -378,10 +379,12 @@ object ZenSyncPreferences {
                     screen.addPreference(this)
                 }
         link.setOnPreferenceClickListener {
-            fragment.findNavController().navigate(
-                R.id.action_global_zenoSettingsFragment,
-                android.os.Bundle().apply { putString(app.zeno.browser.settings.ZenoSettings.ARG_CATEGORY, app.zeno.browser.settings.SettingsCategory.ZenSync.name) },
-            )
+            runCatching {
+                fragment.findNavController().navigate(
+                    R.id.action_global_zenoSettingsFragment,
+                    android.os.Bundle().apply { putString(app.zeno.browser.settings.ZenoSettings.ARG_CATEGORY, app.zeno.browser.settings.SettingsCategory.ZenSync.name) },
+                )
+            }
             true
         }
     }
@@ -417,6 +420,11 @@ object FirstSyncDialog {
         summary: MergeSummary,
     ): Boolean =
         kotlinx.coroutines.suspendCancellableCoroutine { continuation ->
+            val activity = context as? Activity
+            if (activity != null && (activity.isFinishing || activity.isDestroyed)) {
+                continuation.resumeWith(Result.success(false))
+                return@suspendCancellableCoroutine
+            }
             val body =
                 buildString {
                     append(context.getString(R.string.zeno_zen_merge_adds, summary.spaces, summary.pinnedTabs, summary.essentials))
@@ -427,19 +435,26 @@ object FirstSyncDialog {
                     }
                 }
             var answered = false
-            androidx.appcompat.app.AlertDialog.Builder(context)
-                .setTitle(R.string.zeno_zen_merge_title)
-                .setMessage(body)
-                .setPositiveButton(R.string.zeno_zen_merge_confirm) { _, _ ->
-                    answered = true
-                    continuation.resumeWith(Result.success(true))
-                }
-                .setNegativeButton(R.string.zeno_cancel) { _, _ ->
-                    answered = true
-                    continuation.resumeWith(Result.success(false))
-                }
-                .setOnDismissListener { if (!answered) continuation.resumeWith(Result.success(false)) }
-                .show()
+            val dialog =
+                androidx.appcompat.app.AlertDialog.Builder(context)
+                    .setTitle(R.string.zeno_zen_merge_title)
+                    .setMessage(body)
+                    .setPositiveButton(R.string.zeno_zen_merge_confirm) { _, _ ->
+                        answered = true
+                        if (continuation.isActive) continuation.resumeWith(Result.success(true))
+                    }
+                    .setNegativeButton(R.string.zeno_cancel) { _, _ ->
+                        answered = true
+                        if (continuation.isActive) continuation.resumeWith(Result.success(false))
+                    }
+                    .setOnDismissListener {
+                        if (!answered && continuation.isActive) continuation.resumeWith(Result.success(false))
+                    }
+                    .create()
+            continuation.invokeOnCancellation { runCatching { dialog.dismiss() } }
+            runCatching { dialog.show() }.onFailure {
+                if (continuation.isActive) continuation.resumeWith(Result.success(false))
+            }
         }
 }
 

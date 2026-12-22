@@ -82,7 +82,9 @@ object GoogleNewsRepository {
 
     fun getSelectedInterests(context: Context): List<GoogleNewsInterest> {
         val language = getSelectedLanguage(context)
-        return getSelectedTopicIds(context).map { GoogleNewsInterest.fromToken(it, language) }
+        return getSelectedTopicIds(context)
+            .map { GoogleNewsInterest.fromToken(it, language) }
+            .distinctBy { it.id }
     }
 
     fun getSelectedLanguage(context: Context): NewsLanguage =
@@ -344,7 +346,14 @@ object GoogleNewsRepository {
         context: Context,
         topicIds: List<String>,
     ) {
-        val clean = topicIds.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        val seenLower = mutableSetOf<String>()
+        val clean =
+            topicIds.mapNotNull { raw ->
+                val trimmed = raw.trim()
+                if (trimmed.isEmpty()) return@mapNotNull null
+                val canonical = GoogleNewsTopic.fromIdOrLabel(trimmed)?.id ?: trimmed
+                canonical.takeIf { seenLower.add(it.lowercase()) }
+            }
         val array = JSONArray()
         clean.forEach { array.put(it) }
         context.components.settings.zenoGoogleNewsTopicsJson = array.toString()
@@ -367,10 +376,14 @@ object GoogleNewsRepository {
     internal fun parseTopics(raw: String): List<String> =
         runCatching {
             val array = JSONArray(raw)
+            val seenLower = mutableSetOf<String>()
             buildList {
                 for (i in 0 until array.length()) {
                     val value = array.optString(i).trim()
-                    if (value.isNotEmpty() && !contains(value)) add(value)
+                    if (value.isNotEmpty()) {
+                        val canonical = GoogleNewsTopic.fromIdOrLabel(value)?.id ?: value
+                        if (seenLower.add(canonical.lowercase())) add(canonical)
+                    }
                 }
             }
         }.getOrDefault(emptyList())

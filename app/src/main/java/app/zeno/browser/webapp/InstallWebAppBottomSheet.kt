@@ -47,6 +47,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -63,6 +64,7 @@ import kotlinx.coroutines.withContext
 import mozilla.components.browser.state.selector.selectedTab
 import mozilla.components.browser.state.state.TabSessionState
 import mozilla.components.concept.engine.manifest.WebAppManifest
+import org.mozilla.fenix.ext.components
 import org.mozilla.fenix.ext.requireComponents
 import org.mozilla.fenix.theme.FirefoxTheme
 import java.net.URL
@@ -91,8 +93,13 @@ class InstallWebAppBottomSheet : BottomSheetDialogFragment() {
         private const val STATE_CURRENT_URL = "state_current_url"
 
         fun show(fragmentManager: FragmentManager) {
+            if (fragmentManager.isDestroyed || fragmentManager.isStateSaved) return
             if (fragmentManager.findFragmentByTag(TAG) != null) return
-            InstallWebAppBottomSheet().show(fragmentManager, TAG)
+            runCatching {
+                InstallWebAppBottomSheet().show(fragmentManager, TAG)
+            }.onFailure {
+                Log.w(TAG, "Failed to show InstallWebAppBottomSheet", it)
+            }
         }
     }
 
@@ -122,6 +129,7 @@ class InstallWebAppBottomSheet : BottomSheetDialogFragment() {
         savedInstanceState: Bundle?,
     ): View {
         return ComposeView(requireContext()).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
             setContent {
                 FirefoxTheme {
                     InstallWebAppSheetContent(
@@ -134,11 +142,12 @@ class InstallWebAppBottomSheet : BottomSheetDialogFragment() {
                         onNameChange = { appName = it },
                         onInstallOrUpdate = { startBuildAndInstall() },
                         onOpenInstalled = {
+                            val ctx = context ?: return@InstallWebAppSheetContent
                             val record = installedRecord ?: return@InstallWebAppSheetContent
-                            if (WebAppRegistry.launchInstalledApp(requireContext(), record)) {
+                            if (WebAppRegistry.launchInstalledApp(ctx, record)) {
                                 dismissAllowingStateLoss()
                             } else {
-                                installedRecord = WebAppRegistry.findByUrl(requireContext(), currentUrl)
+                                installedRecord = WebAppRegistry.findByUrl(ctx, currentUrl)
                                 sheetState = InstallSheetState.Error("App could not be opened. Try reinstalling.")
                             }
                         },
@@ -305,7 +314,10 @@ class InstallWebAppBottomSheet : BottomSheetDialogFragment() {
             ) {
                 sampleSize *= 2
             }
-            val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+            val decodeOpts = BitmapFactory.Options().apply {
+                inSampleSize = sampleSize
+                inPreferredConfig = Bitmap.Config.ARGB_8888
+            }
             BitmapFactory.decodeByteArray(bytes, 0, bytes.size, decodeOpts)
         } catch (e: OutOfMemoryError) {
             Log.e(TAG, "Out of memory decoding manifest icon: ${best.src}", e)
@@ -395,7 +407,7 @@ class InstallWebAppBottomSheet : BottomSheetDialogFragment() {
     private fun runExistingAddShortcut() {
         val customName = appName.trim().takeIf { it.isNotBlank() }
         val activity = activity ?: return
-        val webAppUseCases = requireComponents.useCases.webAppUseCases
+        val webAppUseCases = activity.components.useCases.webAppUseCases
         val legacyInstallable = isLegacyPwaInstallable
         activity.lifecycleScope.launch {
             if (legacyInstallable) {
@@ -469,7 +481,7 @@ private fun InstallWebAppSheetContent(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                if (previewIcon != null) {
+                if (previewIcon != null && !previewIcon.isRecycled) {
                     Image(
                         bitmap = previewIcon.asImageBitmap(),
                         contentDescription = null,

@@ -93,10 +93,11 @@ object ShellApkBuilder {
     }
 
     private fun repackageTemplate(context: Context, request: BuildRequest, outFile: File) {
+        val safeAppName = request.appName.replace('\u0000', ' ').trim().take(255).ifBlank { "Web App" }
         val stringReplacements = mapOf(
             TEMPLATE_PACKAGE_DEBUG to request.packageName,
             TEMPLATE_PACKAGE_RELEASE to request.packageName,
-            TEMPLATE_LABEL to request.appName,
+            TEMPLATE_LABEL to safeAppName,
             TEMPLATE_TARGET_DEBUG to request.targetZenoPackage,
             TEMPLATE_TARGET_RELEASE to request.targetZenoPackage,
         )
@@ -223,6 +224,7 @@ private object AxmlPatcher {
         stringReplacements: Map<String, String>,
         newVersionCode: Int,
     ): ByteArray {
+        if (data.size < 36) return data
         val buf = ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN)
         val fileType = buf.getInt(0)
         if (fileType != CHUNK_AXML_FILE) {
@@ -232,7 +234,7 @@ private object AxmlPatcher {
         val spOffset = 8
         val spType = buf.getInt(spOffset)
         val spChunkSize = buf.getInt(spOffset + 4)
-        if (spType != CHUNK_STRING_POOL) {
+        if (spType != CHUNK_STRING_POOL || spChunkSize < 28 || spOffset + spChunkSize > data.size) {
             return data
         }
 
@@ -243,19 +245,31 @@ private object AxmlPatcher {
         val stylesStart = buf.getInt(spOffset + 24)
         val isUtf8 = (flags and FLAG_UTF8) != 0
 
+        if (stringCount < 0 || styleCount < 0) return data
+        val offsetsEnd = spOffset + 28L + (stringCount.toLong() + styleCount.toLong()) * 4L
+        if (offsetsEnd > spOffset + spChunkSize) return data
+        if (stringsStart < 28 || spOffset + stringsStart > spOffset + spChunkSize) return data
+
         val stringsDataBase = spOffset + stringsStart
+        val spEnd = spOffset + spChunkSize
         val originalStrings = ArrayList<String>(stringCount)
         for (i in 0 until stringCount) {
             val strRelOffset = buf.getInt(spOffset + 28 + i * 4)
+            if (strRelOffset < 0) return data
             val pos = stringsDataBase + strRelOffset
-            originalStrings.add(if (isUtf8) readUtf8(data, pos) else readUtf16(data, pos))
+            if (pos < stringsDataBase || pos >= spEnd) return data
+            val parsed = (if (isUtf8) readUtf8(data, pos, spEnd) else readUtf16(data, pos, spEnd))
+                ?: return data
+            originalStrings.add(parsed)
         }
 
         val patchedStrings = originalStrings.map { original ->
-            stringReplacements[original] ?: original
+            val replacement = stringReplacements[original] ?: original
+            replacement.replace('\u0000', ' ')
         }
 
         val stylesBytes = if (styleCount > 0 && stylesStart > 0) {
+            if (stylesStart > spChunkSize) return data
             data.copyOfRange(spOffset + stylesStart, spOffset + spChunkSize)
         } else {
             ByteArray(0)
@@ -265,6 +279,7 @@ private object AxmlPatcher {
 
         // Tail contains resource ID map + XML tree chunks.
         val tailOffset = spOffset + spChunkSize
+        if (tailOffset < 0 || tailOffset > data.size) return data
         val tail = data.copyOfRange(tailOffset, data.size)
         patchVersionCodeInTail(tail, newVersionCode)
 
@@ -338,15 +353,28 @@ private object AxmlPatcher {
             if (size <= 0 || offset + size > tail.size) break
 
             if (type == CHUNK_RESOURCE_IDS) {
+                if (size < 8) {
+                    offset += size
+                    continue
+                }
                 val count = (size - 8) / 4
                 resIds = IntArray(count) { i -> buf.getInt(offset + 8 + i * 4) }
             } else if (type == CHUNK_START_ELEMENT && resIds != null) {
+                if (size < 30 || offset + 30 > tail.size) {
+                    offset += size
+                    continue
+                }
                 val attrStart = buf.getShort(offset + 24).toInt() and 0xFFFF
                 val attrSize = buf.getShort(offset + 26).toInt() and 0xFFFF
                 val attrCount = buf.getShort(offset + 28).toInt() and 0xFFFF
+                if (attrSize <= 0) {
+                    offset += size
+                    continue
+                }
+                val chunkEnd = offset + size
                 var attrOffset = offset + 16 + attrStart
                 for (i in 0 until attrCount) {
-                    if (attrOffset + 20 > tail.size) break
+                    if (attrOffset < offset + 16 || attrOffset + 20 > chunkEnd) break
                     val nameIdx = buf.getInt(attrOffset + 4)
                     val valueType = buf.get(attrOffset + 15).toInt() and 0xFF
                     if (nameIdx in resIds.indices &&
@@ -363,47 +391,67 @@ private object AxmlPatcher {
         }
     }
 
-    private fun readUtf8(data: ByteArray, start: Int): String {
+    private fun readUtf8(data: ByteArray, start: Int, limit: Int): String? {
         var pos = start
+        if (pos < 0 || pos >= limit) return null
         // char length (1 or 2 bytes)
-        var u16Len = data[pos++].toInt() and 0xFF
+        val u16Len = data[pos++].toInt() and 0xFF
         if ((u16Len and 0x80) != 0) {
+            if (pos >= limit) return null
             pos++
         }
+        if (pos >= limit) return null
         // byte length (1 or 2 bytes)
         var byteLen = data[pos++].toInt() and 0xFF
         if ((byteLen and 0x80) != 0) {
+            if (pos >= limit) return null
             byteLen = ((byteLen and 0x7F) shl 8) or (data[pos++].toInt() and 0xFF)
         }
+        if (byteLen < 0 || pos + byteLen > limit) return null
         return String(data, pos, byteLen, Charsets.UTF_8)
     }
 
     private fun writeUtf8(out: ByteArrayOutputStream, value: String) {
-        val utf8 = value.toByteArray(Charsets.UTF_8)
-        writeUtf8Len(out, value.length)
+        val safeValue = value.take(0x7FFF)
+        var utf8 = safeValue.toByteArray(Charsets.UTF_8)
+        if (utf8.size > 0x7FFF) {
+            var trimmedLen = safeValue.length
+            while (trimmedLen > 0 && utf8.size > 0x7FFF) {
+                trimmedLen = (trimmedLen * 3) / 4
+                utf8 = safeValue.take(trimmedLen).toByteArray(Charsets.UTF_8)
+            }
+            writeUtf8Len(out, trimmedLen)
+        } else {
+            writeUtf8Len(out, safeValue.length)
+        }
         writeUtf8Len(out, utf8.size)
         out.write(utf8)
         out.write(0)
     }
 
     private fun writeUtf8Len(out: ByteArrayOutputStream, len: Int) {
-        if (len >= 0x80) {
-            out.write(((len shr 8) and 0x7F) or 0x80)
-            out.write(len and 0xFF)
+        val clamped = len.coerceIn(0, 0x7FFF)
+        if (clamped >= 0x80) {
+            out.write(((clamped shr 8) and 0x7F) or 0x80)
+            out.write(clamped and 0xFF)
         } else {
-            out.write(len)
+            out.write(clamped)
         }
     }
 
-    private fun readUtf16(data: ByteArray, start: Int): String {
+    private fun readUtf16(data: ByteArray, start: Int, limit: Int): String? {
         var pos = start
+        if (pos < 0 || pos + 2 > limit) return null
         var len = ((data[pos + 1].toInt() and 0xFF) shl 8) or (data[pos].toInt() and 0xFF)
         pos += 2
         if ((len and 0x8000) != 0) {
+            if (pos + 2 > limit) return null
             val low = ((data[pos + 1].toInt() and 0xFF) shl 8) or (data[pos].toInt() and 0xFF)
             pos += 2
             len = ((len and 0x7FFF) shl 16) or low
         }
+        val byteLen = len.toLong() * 2L
+        if (len < 0 || pos + byteLen > limit) return null
         return String(data, pos, len * 2, Charsets.UTF_16LE)
     }
 

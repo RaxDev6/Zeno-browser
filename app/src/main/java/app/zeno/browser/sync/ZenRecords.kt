@@ -266,7 +266,7 @@ object ZenWire {
     }
 
     private fun rgbString(text: String): String? {
-        val parts = Regex("[0-9.]+").findAll(text).map { it.value.toDouble() }.toList()
+        val parts = Regex("[0-9.]+").findAll(text).mapNotNull { it.value.toDoubleOrNull() }.filter { it.isFinite() }.toList()
         return if (parts.size >= 3) hexOf(parts[0], parts[1], parts[2]) else null
     }
 
@@ -282,7 +282,7 @@ object ZenWire {
         b: Double,
     ): String = "#%02x%02x%02x".format(byte(r), byte(g), byte(b))
 
-    private fun byte(v: Double): Int = v.coerceIn(0.0, 255.0).roundToInt()
+    private fun byte(v: Double): Int = if (!v.isFinite()) 0 else v.coerceIn(0.0, 255.0).roundToInt()
 
     /** A boolean flag sent as a JSON boolean, "true"/"false"/"1"/"0", or 1/0; anything else is null. */
     fun flag(value: Any?): Boolean? =

@@ -615,20 +615,21 @@ class ZenSync(
 
         fun get(context: Context): ZenSync =
             instance ?: synchronized(this) {
-                ZenBlobs.useFiles(context)
+                val app = context.applicationContext
+                ZenBlobs.useFiles(app)
                 instance ?: ZenSync(
-                    account = FenixZenAccount { context.components.backgroundServices.accountManager },
+                    account = FenixZenAccount { app.components.backgroundServices.accountManager },
                     transport = UrlConnectionTransport(),
-                    spaces = Spaces.get(context),
-                    essentials = Essentials(PreferencesEssentialsRepository.get(context), Essentials.processLinks),
-                    base = PreferencesSyncBaseRepository.get(context),
-                    settings = PreferencesZenSyncSettingsStore.get(context),
-                    fromTabletName = context.getString(org.mozilla.fenix.R.string.zeno_zen_from_tablet),
-                    desktop = PreferencesDesktopViewStore.get(context),
-                    icons = app.zeno.browser.IconStore.get(context),
-                    sends = PreferencesDesktopSendQueue.get(context),
+                    spaces = Spaces.get(app),
+                    essentials = Essentials(PreferencesEssentialsRepository.get(app), Essentials.processLinks),
+                    base = PreferencesSyncBaseRepository.get(app),
+                    settings = PreferencesZenSyncSettingsStore.get(app),
+                    fromTabletName = app.getString(org.mozilla.fenix.R.string.zeno_zen_from_tablet),
+                    desktop = PreferencesDesktopViewStore.get(app),
+                    icons = app.zeno.browser.IconStore.get(app),
+                    sends = PreferencesDesktopSendQueue.get(app),
                     followAddress = { tabId, old, new ->
-                        val components = context.components
+                        val components = app.components
                         // Tab work belongs on the main thread; the sync runs in the background.
                         android.os.Handler(android.os.Looper.getMainLooper()).post {
                             app.zeno.browser.PinnedAddressFollow.follow(components.core.store.state, tabId, old, new) { url, id ->

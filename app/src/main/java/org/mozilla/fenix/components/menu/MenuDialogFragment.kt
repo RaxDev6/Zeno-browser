@@ -433,6 +433,7 @@ class MenuDialogFragment : BottomSheetDialogFragment() {
                 var contentState: Route by remember { mutableStateOf(initRoute) }
 
                 var shouldShowMenuBanner by remember { mutableStateOf(settings.shouldShowMenuBanner) }
+                var isGoogleAiModeEnabled by remember { mutableStateOf(settings.isGoogleAiModeEnabled) }
 
                 val extensionsMenuItemDescription =
                     getExtensionsMenuItemDescription(
@@ -560,6 +561,12 @@ class MenuDialogFragment : BottomSheetDialogFragment() {
                                 showIPProtection = components.ipProtection.store.state.isEligible,
                                 showPasswords = settings.isAutofillSupported,
                                 ipProtectionMenuState = ipProtectionMenuState,
+                                isGoogleAiModeEnabled = isGoogleAiModeEnabled,
+                                onToggleGoogleAiModeClick = {
+                                    val next = !isGoogleAiModeEnabled
+                                    isGoogleAiModeEnabled = next
+                                    settings.isGoogleAiModeEnabled = next
+                                },
                                 onMozillaAccountButtonClick = {
                                     menuStore.dispatch(
                                         MenuAction.Navigate.MozillaAccount(
@@ -643,9 +650,15 @@ class MenuDialogFragment : BottomSheetDialogFragment() {
                                     menuStore.dispatch(MenuAction.Navigate.Stop)
                                 },
                                 // ZENO-HOOK: Zeno's menu entries close the menu.
-                                onZenoEntryChosen = { dismiss() },
+                                onZenoEntryChosen = { dismissAllowingStateLoss() },
                                 onZenoMediaSettingsClick = {
-                                    findNavController().navigate(R.id.zenoMediaSettingsFragment)
+                                    if (!isAdded) return@MainMenu
+                                    runCatching {
+                                        val navController = findNavController()
+                                        if (navController.currentDestination?.id != R.id.zenoMediaSettingsFragment) {
+                                            navController.navigate(R.id.zenoMediaSettingsFragment)
+                                        }
+                                    }
                                 },
                                 onCustomizeMenuClick = {
                                     contentState = Route.CustomizeMenu
@@ -701,8 +714,8 @@ class MenuDialogFragment : BottomSheetDialogFragment() {
                                         },
                                         onAddToHomeScreenMenuClick = {
                                             val fm = activity?.supportFragmentManager
-                                            dismiss()
-                                            if (fm != null) {
+                                            dismissAllowingStateLoss()
+                                            if (fm != null && !fm.isDestroyed && !fm.isStateSaved) {
                                                 app.zeno.browser.webapp.InstallWebAppBottomSheet.show(fm)
                                             }
                                         },

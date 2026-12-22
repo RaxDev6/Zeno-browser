@@ -607,7 +607,7 @@ private fun SidebarRoot(
                         // stay on it instead of the homepage (ticket 49).
                         val selected = components.core.store.state.selectedTabId
                         val onEssential = selected != null && Essentials.processLinks.value.containsValue(selected)
-                        if (!onEssential) navController(activity)?.navigate(NavGraphDirections.actionGlobalHome())
+                        if (!onEssential) runCatching { navController(activity)?.navigate(NavGraphDirections.actionGlobalHome()) }
                     }
                 },
                 setChosenMode = modeStore.chosenMode::set,
@@ -725,7 +725,7 @@ private fun SidebarRoot(
                         goForward = { components.useCases.sessionUseCases.goForward() },
                         reload = { components.useCases.sessionUseCases.reload() },
                         stop = { components.useCases.sessionUseCases.stopLoading() },
-                        showHistory = { navController(activity)?.navigate(NavGraphDirections.actionGlobalTabHistoryDialogFragment(activeSessionId = null)) },
+                        showHistory = { runCatching { navController(activity)?.navigate(NavGraphDirections.actionGlobalTabHistoryDialogFragment(activeSessionId = null)) } },
                         openMenu = { onHome -> SidebarPageActions.openMenu(activity, onHome) },
                         openSitePanel = { SidebarPageActions.openSitePanel(activity) },
                         openSyncedTabs = { SidebarPageActions.openSyncedTabs(activity) },
@@ -736,7 +736,7 @@ private fun SidebarRoot(
                         openSettings = { navController(activity)?.let { ZenoTabsMenu.openSettings(it) } },
                         openBlank = { private ->
                             components.useCases.tabsUseCases.addTab(url = "about:blank", selectTab = true, private = private)
-                            navController(activity)?.let { if (it.currentDestination?.id != R.id.browserFragment) it.navigate(R.id.browserFragment) }
+                            navController(activity)?.let { if (it.currentDestination?.id != R.id.browserFragment) runCatching { it.navigate(R.id.browserFragment) } }
                         },
                         openSearch = { newTab -> searchRequest = searchRequestFor(activity, newTab, fromHome = currentScreen == SidebarScreen.Home) },
                     ),
@@ -799,7 +799,7 @@ private fun SidebarRoot(
                     if (wasLastTab && navController(activity)?.currentDestination?.id == R.id.browserFragment) {
                         val selected = components.core.store.state.selectedTabId
                         val onEssential = selected != null && Essentials.processLinks.value.containsValue(selected)
-                        if (!onEssential) navController(activity)?.navigate(NavGraphDirections.actionGlobalHome())
+                        if (!onEssential) runCatching { navController(activity)?.navigate(NavGraphDirections.actionGlobalHome()) }
                     }
                 },
                 closeUnpinnedTabs = { spaceId -> closeUnpinnedTabs(activity, snackbarParent, spaces, essentials, spaceId) },
@@ -977,7 +977,7 @@ private fun SidebarRoot(
                         },
                         onSearchSettings = {
                             searchRequest = null
-                            sidebarNavController(activity)?.navigate(org.mozilla.fenix.NavGraphDirections.actionGlobalSearchEngineFragment())
+                            runCatching { sidebarNavController(activity)?.navigate(org.mozilla.fenix.NavGraphDirections.actionGlobalSearchEngineFragment()) }
                         },
                     )
                 }
@@ -1059,7 +1059,7 @@ private fun closeAllTabsInMode(
     val count = store.state.tabs.count { it.content.private == private }
     if (count == 0) {
         if (sidebarNavController(activity)?.currentDestination?.id == R.id.browserFragment) {
-            sidebarNavController(activity)?.navigate(NavGraphDirections.actionGlobalHome())
+            runCatching { sidebarNavController(activity)?.navigate(NavGraphDirections.actionGlobalHome()) }
         }
         return
     }
@@ -1077,7 +1077,7 @@ private fun closeAllTabsInMode(
         operation = {},
     )
     if (sidebarNavController(activity)?.currentDestination?.id == R.id.browserFragment) {
-        sidebarNavController(activity)?.navigate(NavGraphDirections.actionGlobalHome())
+        runCatching { sidebarNavController(activity)?.navigate(NavGraphDirections.actionGlobalHome()) }
     }
 }
 
@@ -1189,7 +1189,7 @@ private fun openNewTab(
                 toolbarHidden = SidebarGate.toolbarHidden.value,
                 private = private,
             )
-        navController(activity)?.navigate(NavGraphDirections.actionGlobalHome(focusOnAddressBar = focus))
+        runCatching { navController(activity)?.navigate(NavGraphDirections.actionGlobalHome(focusOnAddressBar = focus)) }
     }
 }
 

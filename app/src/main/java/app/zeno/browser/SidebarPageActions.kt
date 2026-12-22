@@ -36,21 +36,23 @@ object SidebarPageActions {
         activity: HomeActivity,
         onHome: Boolean,
     ) {
-        sidebarNavController(activity)?.navigate(
-            NavGraphDirections.actionGlobalMenuDialogFragment(accesspoint = if (onHome) MenuAccessPoint.Home else MenuAccessPoint.Browser),
-        )
+        runCatching {
+            sidebarNavController(activity)?.navigate(
+                NavGraphDirections.actionGlobalMenuDialogFragment(accesspoint = if (onHome) MenuAccessPoint.Home else MenuAccessPoint.Browser),
+            )
+        }
     }
 
     /** Fenix's synced-tabs page: the Tab Tray on the tabs open on the user's other devices. */
     fun openSyncedTabs(activity: Activity) {
         val home = activity as? HomeActivity ?: return
-        sidebarNavController(home)?.navigate(NavGraphDirections.actionGlobalTabManagementFragment(page = Page.SyncedTabs))
+        runCatching { sidebarNavController(home)?.navigate(NavGraphDirections.actionGlobalTabManagementFragment(page = Page.SyncedTabs)) }
     }
 
     /** Fenix's extensions manager page. */
     fun openExtensions(activity: Activity) {
         val home = activity as? HomeActivity ?: return
-        sidebarNavController(home)?.navigate(NavGraphDirections.actionGlobalAddonsManagementFragment())
+        runCatching { sidebarNavController(home)?.navigate(NavGraphDirections.actionGlobalAddonsManagementFragment()) }
     }
 
     /**
@@ -73,13 +75,15 @@ object SidebarPageActions {
             isCustomTab = false,
             navigateToShareFragment = {
                 val data = arrayOf(ShareData(title = request.title, url = request.url, private = request.private))
-                sidebarNavController(home)?.navigate(
-                    NavGraphDirections.actionGlobalShareFragment(
-                        sessionId = request.tabId,
-                        data = data,
-                        showPage = true,
-                    ),
-                )
+                runCatching {
+                    sidebarNavController(home)?.navigate(
+                        NavGraphDirections.actionGlobalShareFragment(
+                            sessionId = request.tabId,
+                            data = data,
+                            showPage = true,
+                        ),
+                    )
+                }
             },
         )
     }
@@ -159,19 +163,21 @@ object SidebarPageActions {
                 }
             components.useCases.trackingProtectionUseCases.containsException(tab.id) { hasException ->
                 activity.lifecycleScope.launch {
-                    sidebarNavController(activity)?.navigate(
-                        NavGraphDirections.actionGlobalTrustPanelFragment(
-                            sessionId = tab.id,
-                            url = tab.content.url,
-                            title = tab.content.title,
-                            isLocalPdf = tab.content.url.isContentUrl(),
-                            isSecured = tab.content.securityInfo.isSecure,
-                            sitePermissions = permissions,
-                            certificate = tab.content.securityInfo.certificate,
-                            permissionHighlights = tab.content.permissionHighlights,
-                            isTrackingProtectionEnabled = tab.trackingProtection.enabled && !hasException,
-                        ),
-                    )
+                    runCatching {
+                        sidebarNavController(activity)?.navigate(
+                            NavGraphDirections.actionGlobalTrustPanelFragment(
+                                sessionId = tab.id,
+                                url = tab.content.url,
+                                title = tab.content.title,
+                                isLocalPdf = tab.content.url.isContentUrl(),
+                                isSecured = tab.content.securityInfo.isSecure,
+                                sitePermissions = permissions,
+                                certificate = tab.content.securityInfo.certificate,
+                                permissionHighlights = tab.content.permissionHighlights,
+                                isTrackingProtectionEnabled = tab.trackingProtection.enabled && !hasException,
+                            ),
+                        )
+                    }
                 }
             }
         }

@@ -7,6 +7,7 @@ package app.zeno.browser.theme
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.compose.material3.Typography
+import app.zeno.browser.allowDiskReads
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -113,7 +114,9 @@ object ZenoBrowserFonts {
         if (!loaded) {
             synchronized(this) {
                 if (!loaded) {
-                    val saved = prefs(context).getString(KEY_SELECTED_FONT, DEFAULT_FONT_KEY) ?: DEFAULT_FONT_KEY
+                    val saved = allowDiskReads {
+                        prefs(context).getString(KEY_SELECTED_FONT, DEFAULT_FONT_KEY) ?: DEFAULT_FONT_KEY
+                    }
                     _selectedFontKey.value = if (all.any { it.key == saved }) saved else DEFAULT_FONT_KEY
                     loaded = true
                 }

@@ -57,8 +57,14 @@ private fun Context.themeColor(@AttrRes attr: Int): Int {
  */
 class ZenoSettingsFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFragment {
     // Backup's file pickers; registered with the fragment, used from the Backup screen.
-    private val exportFile = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri -> uri?.let { BackupPreferences.export(requireContext(), it) } }
-    private val importFile = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let { BackupPreferences.confirmImport(requireContext(), it) } }
+    private val exportFile = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        val ctx = context ?: return@registerForActivityResult
+        uri?.let { BackupPreferences.export(ctx, it) }
+    }
+    private val importFile = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val ctx = context ?: return@registerForActivityResult
+        uri?.let { BackupPreferences.confirmImport(ctx, it) }
+    }
 
     private val category: SettingsCategory?
         get() =
@@ -124,13 +130,15 @@ object ZenoSettings {
             screen = screen,
             tier = SidebarTier.from(context),
             open = { category ->
-                when (category) {
-                    SettingsCategory.Media ->
-                        fragment.findNavController().navigate(R.id.zenoMediaSettingsFragment)
-                    SettingsCategory.IncognitoSecurity ->
-                        fragment.findNavController().navigate(R.id.privateBrowsingFragment)
-                    else ->
-                        fragment.findNavController().navigate(R.id.action_global_zenoSettingsFragment, Bundle().apply { putString(ARG_CATEGORY, category.name) })
+                runCatching {
+                    when (category) {
+                        SettingsCategory.Media ->
+                            fragment.findNavController().navigate(R.id.zenoMediaSettingsFragment)
+                        SettingsCategory.IncognitoSecurity ->
+                            fragment.findNavController().navigate(R.id.privateBrowsingFragment)
+                        else ->
+                            fragment.findNavController().navigate(R.id.action_global_zenoSettingsFragment, Bundle().apply { putString(ARG_CATEGORY, category.name) })
+                    }
                 }
             },
             onReplay = { ZenoTour.show(fragment.parentFragmentManager) },
@@ -230,7 +238,7 @@ object ZenoSettings {
     fun installEntry(fragment: PreferenceFragmentCompat) {
         val context = fragment.requireContext()
         val general = fragment.findPreference<Preference>(context.getString(R.string.pref_key_search_settings))?.parent ?: return
-        entry(context, general) { fragment.findNavController().navigate(R.id.action_global_zenoSettingsFragment) }
+        entry(context, general) { runCatching { fragment.findNavController().navigate(R.id.action_global_zenoSettingsFragment) } }
     }
 
     /** The key Fenix's search stores for [entry]: its category, then the row's own key (or none). */

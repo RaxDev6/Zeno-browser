@@ -4,6 +4,7 @@
 
 package org.mozilla.fenix.components.menu
 
+import androidx.fragment.app.FragmentManager
 import androidx.navigation.NavController
 import androidx.navigation.NavDirections
 import androidx.navigation.NavOptions
@@ -17,6 +18,9 @@ interface MenuHost {
 
     /** Close the menu and opens the screen [directions] lead to. */
     fun navigate(directions: NavDirections)
+
+    /** Close the menu and open the Install as app / Add shortcut bottom sheet. */
+    fun showInstallWebAppSheet() = dismiss()
 }
 
 /**
@@ -24,7 +28,10 @@ interface MenuHost {
  *
  * @param navController [NavController] for closing the menu or navigating away from it.
  */
-internal class DefaultMenuHost(private val navController: NavController) : MenuHost {
+internal class DefaultMenuHost(
+    private val navController: NavController,
+    private val fragmentManagerProvider: () -> FragmentManager? = { null },
+) : MenuHost {
     override fun dismiss() {
         navController.popBackStack(R.id.menuFragment, true)
     }
@@ -35,5 +42,13 @@ internal class DefaultMenuHost(private val navController: NavController) : MenuH
             directions = directions,
             navOptions = NavOptions.Builder().setPopUpTo(R.id.menuFragment, true).build(),
         )
+    }
+
+    override fun showInstallWebAppSheet() {
+        val fm = fragmentManagerProvider()
+        dismiss()
+        if (fm != null && !fm.isDestroyed && !fm.isStateSaved) {
+            app.zeno.browser.webapp.InstallWebAppBottomSheet.show(fm)
+        }
     }
 }

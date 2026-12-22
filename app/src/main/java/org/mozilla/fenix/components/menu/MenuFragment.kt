@@ -85,6 +85,7 @@ class MenuFragment : BottomSheetDialogFragment() {
             }
             .apply {
                 setOnShowListener {
+                    if (!isAdded) return@setOnShowListener
                     val bottomSheet = findViewById<View?>(materialR.id.design_bottom_sheet)
 
                     bottomSheet?.let {
@@ -110,10 +111,12 @@ class MenuFragment : BottomSheetDialogFragment() {
                     }
 
                     bottomSheetBehavior = bottomSheet?.let {
+                        val width = calculateMenuSheetWidth()
+                        val height = calculateMenuSheetHeight()
                         BottomSheetBehavior.from(it).apply {
-                            maxWidth = calculateMenuSheetWidth()
+                            maxWidth = width
                             peekHeight = resources.displayMetrics.heightPixels
-                            maxHeight = calculateMenuSheetHeight()
+                            maxHeight = height
                             skipCollapsed = true
                             state = BottomSheetBehavior.STATE_EXPANDED
                             hideFriction = HIDING_FRICTION
@@ -148,7 +151,7 @@ class MenuFragment : BottomSheetDialogFragment() {
                 modifier =
                     Modifier.padding(vertical = FirefoxTheme.layout.space.static200)
                         .width(FirefoxTheme.layout.space.static400),
-                onRequestDismiss = ::dismiss,
+                onRequestDismiss = ::dismissAllowingStateLoss,
                 menuHandleState =
                     MenuHandleState(
                         contentDescription =
@@ -167,8 +170,9 @@ class MenuFragment : BottomSheetDialogFragment() {
     }
 
     private fun calculateMenuSheetWidth(): Int {
-        val isLandscape = requireContext().isLandscape()
-        val screenWidthPx = requireContext().resources.configuration.screenWidthDp.dpToPx(resources.displayMetrics)
+        val ctx = context ?: return 0
+        val isLandscape = ctx.isLandscape()
+        val screenWidthPx = ctx.resources.configuration.screenWidthDp.dpToPx(ctx.resources.displayMetrics)
         val totalHorizontalPadding = 2 * pixelSizeFor(R.dimen.browser_menu_padding)
         val minScreenWidth = pixelSizeFor(R.dimen.browser_menu_max_width) + totalHorizontalPadding
 
@@ -183,14 +187,15 @@ class MenuFragment : BottomSheetDialogFragment() {
     }
 
     private fun calculateMenuSheetHeight(): Int {
+        val ctx = context ?: return 0
         val bottomSheet = dialog?.findViewById<View?>(materialR.id.design_bottom_sheet)
         val topBarHeight = bottomSheet?.getWindowInsets()?.top() ?: 0
 
         val orientationMaxHeight =
-            if (requireContext().isLandscape()) {
-                resources.displayMetrics.heightPixels
+            if (ctx.isLandscape()) {
+                ctx.resources.displayMetrics.heightPixels
             } else {
-                resources.displayMetrics.heightPixels - EXPANDED_OFFSET.dpToPx(resources.displayMetrics)
+                ctx.resources.displayMetrics.heightPixels - EXPANDED_OFFSET.dpToPx(ctx.resources.displayMetrics)
             }
 
         return orientationMaxHeight - topBarHeight
@@ -243,7 +248,10 @@ class MenuFragment : BottomSheetDialogFragment() {
                         eventRouter =
                             MenuItemEventRouter(
                                 registry = menuItemsRegistry,
-                                host = DefaultMenuHost(findNavController()),
+                                host = DefaultMenuHost(
+                                    navController = findNavController(),
+                                    fragmentManagerProvider = { if (isAdded) activity?.supportFragmentManager else null },
+                                ),
                             ),
                         scope = viewLifecycleOwner.lifecycle.coroutineScope,
                     ),

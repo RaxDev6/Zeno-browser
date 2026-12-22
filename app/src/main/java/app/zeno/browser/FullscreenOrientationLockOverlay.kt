@@ -481,6 +481,7 @@ object FullscreenOrientationLockOverlay {
                     ).apply { topMargin = (12 * density).toInt() },
                 )
             }
+        if (activity.isFinishing || activity.isDestroyed) return
         AlertDialog.Builder(activity)
             .setTitle(R.string.zeno_playback_speed_custom_title)
             .setView(content)

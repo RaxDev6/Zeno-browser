@@ -145,7 +145,7 @@ class ZenoWhatsNewSheet : BottomSheetDialogFragment() {
             setContent {
                 FirefoxTheme {
                     ZenoWhatsNewContent(
-                        onDismiss = { dismiss() },
+                        onDismiss = { dismissAllowingStateLoss() },
                         onOpenUrl = ::openUrl,
                         onHeaderHeight = ::updatePeek,
                         scrollReset = scrollReset,

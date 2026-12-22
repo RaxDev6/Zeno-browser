@@ -5,6 +5,7 @@
 package app.zeno.browser
 
 import android.content.Context
+import app.zeno.browser.theme.ZenoBrowserFonts
 import app.zeno.browser.theme.ZenoBrowserThemes
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -38,6 +39,8 @@ object ZenoStartup {
             ZenoHomeSitesStore.ensureLoaded(app)
             ZenoTour.preload(app)
             ZenoBrowserThemes.ensureLoaded(app)
+            ZenoBrowserFonts.ensureLoaded(app)
+            ZenoMenuCustomization.ensureLoaded(app)
             stores(app)
         }
     }

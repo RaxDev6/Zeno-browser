@@ -820,8 +820,8 @@ fun GoogleNewsFeedHeader(
                     )
                 }
                 items(
-                    items = selectedInterests,
-                    key = { it.id },
+                    items = selectedInterests.distinctBy { it.id },
+                    key = { "interest_${it.id}" },
                 ) { interest ->
                     FeedFilterChip(
                         label = "${interest.emoji} ${interest.label}",
@@ -1271,7 +1271,7 @@ fun ZenoNewsScreen(
     val interests =
         remember(selectedTopicIds, language) {
             if (selectedTopicIds.isNotEmpty()) {
-                selectedTopicIds.map { GoogleNewsInterest.fromToken(it, language) }
+                selectedTopicIds.map { GoogleNewsInterest.fromToken(it, language) }.distinctBy { it.id }
             } else {
                 GoogleNewsTopic.entries.take(8).map {
                     GoogleNewsInterest(it.id, it.emoji, it.labelFor(language), it.feedUrlFor(language), false)

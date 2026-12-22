@@ -168,7 +168,7 @@ fun ZenMinimalHomepage(
     }
     var selectedNewsTopicIds by remember { mutableStateOf(GoogleNewsRepository.getSelectedTopicIds(context)) }
     val selectedNewsInterests = remember(selectedNewsTopicIds) {
-        selectedNewsTopicIds.map { GoogleNewsInterest.fromToken(it) }
+        selectedNewsTopicIds.map { GoogleNewsInterest.fromToken(it) }.distinctBy { it.id }
     }
     var activeNewsFilterId by remember { mutableStateOf<String?>(null) }
     var newsFeedState by remember { mutableStateOf<GoogleNewsFeedState>(GoogleNewsFeedState.Idle) }
@@ -1211,11 +1211,11 @@ private fun handleHomeWidgetClick(
         ZenoHomeWidget.QUICK_SEARCH,
         ZenoHomeWidget.NEW_TAB -> onSearchClicked()
         ZenoHomeWidget.BOOKMARKS -> onBookmarksClicked()
-        ZenoHomeWidget.HISTORY -> navController?.navigate(R.id.action_global_historyFragment)
-        ZenoHomeWidget.DOWNLOADS -> navController?.navigate(R.id.action_global_downloadsFragment)
-        ZenoHomeWidget.TABS -> navController?.navigate(R.id.action_global_tabManagementFragment)
+        ZenoHomeWidget.HISTORY -> runCatching { navController?.navigate(R.id.action_global_historyFragment) }
+        ZenoHomeWidget.DOWNLOADS -> runCatching { navController?.navigate(R.id.action_global_downloadsFragment) }
+        ZenoHomeWidget.TABS -> runCatching { navController?.navigate(R.id.action_global_tabManagementFragment) }
         ZenoHomeWidget.PRIVATE_MODE -> onPrivateModeClicked(BrowsingMode.Private)
-        ZenoHomeWidget.PASSWORDS -> navController?.navigate(R.id.action_global_savedLoginsAuthFragment)
-        ZenoHomeWidget.SETTINGS -> navController?.navigate(R.id.action_global_settingsFragment)
+        ZenoHomeWidget.PASSWORDS -> runCatching { navController?.navigate(R.id.action_global_savedLoginsAuthFragment) }
+        ZenoHomeWidget.SETTINGS -> runCatching { navController?.navigate(R.id.action_global_settingsFragment) }
     }
 }

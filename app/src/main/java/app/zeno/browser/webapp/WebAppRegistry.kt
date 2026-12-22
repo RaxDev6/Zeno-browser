@@ -11,6 +11,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.util.Log
+import app.zeno.browser.allowDiskReads
 import org.json.JSONArray
 import org.json.JSONObject
 import org.mozilla.fenix.BuildConfig
@@ -95,8 +96,10 @@ object WebAppRegistry {
 
     @Synchronized
     fun getAll(context: Context): List<ShellWebAppRecord> {
-        val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val raw = prefs.getString(KEY_RECORDS, null) ?: return emptyList()
+        val raw = allowDiskReads {
+            val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            prefs.getString(KEY_RECORDS, null)
+        } ?: return emptyList()
         return runCatching {
             val arr = JSONArray(raw)
             buildList(arr.length()) {

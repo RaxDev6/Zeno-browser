@@ -69,24 +69,27 @@ object ZenoMenuCustomization {
         if (!loaded) {
             synchronized(this) {
                 if (!loaded) {
-                    val sp = prefs(context)
-                    val savedOrder =
-                        sp.getString(KEY_ORDER, null)
-                            ?.split(',')
-                            ?.mapNotNull { ZenoMenuItemId.fromKey(it.trim()) }
-                            ?.distinct()
-                            .orEmpty()
-                    val mergedOrder =
-                        buildList {
-                            addAll(savedOrder)
-                            DEFAULT_ORDER.forEach { if (it !in this) add(it) }
-                        }
-                    val savedHidden =
-                        sp.getStringSet(KEY_HIDDEN, emptySet())
-                            .orEmpty()
-                            .mapNotNull { ZenoMenuItemId.fromKey(it) }
-                            .filter { it.hideable }
-                            .toSet()
+                    val (mergedOrder, savedHidden) = allowDiskReads {
+                        val sp = prefs(context)
+                        val savedOrder =
+                            sp.getString(KEY_ORDER, null)
+                                ?.split(',')
+                                ?.mapNotNull { ZenoMenuItemId.fromKey(it.trim()) }
+                                ?.distinct()
+                                .orEmpty()
+                        val order =
+                            buildList {
+                                addAll(savedOrder)
+                                DEFAULT_ORDER.forEach { if (it !in this) add(it) }
+                            }
+                        val hidden =
+                            sp.getStringSet(KEY_HIDDEN, emptySet())
+                                .orEmpty()
+                                .mapNotNull { ZenoMenuItemId.fromKey(it) }
+                                .filter { it.hideable }
+                                .toSet()
+                        order to hidden
+                    }
 
                     _state.value =
                         ZenoMenuCustomizationState(

@@ -434,15 +434,20 @@ class SplitTabOverlay(
                 }
             }
         if (renderedTabId != tab.id || renderedSession !== session) {
+            runCatching { view.release() }
             renderedTabId = tab.id
             renderedSession = session
-            view.render(session)
+            runCatching { view.render(session) }
+                .onFailure {
+                    renderedTabId = null
+                    renderedSession = null
+                }
         }
     }
 
     private fun updateSecondaryHeader(title: String, icon: android.graphics.Bitmap?) {
         secondaryTitleView?.text = title.ifBlank { activity.getString(R.string.zeno_split_tab) }
-        if (icon != null) {
+        if (icon != null && !icon.isRecycled) {
             secondaryFaviconView?.setImageBitmap(icon)
             secondaryFaviconView?.visibility = View.VISIBLE
         } else {
@@ -501,7 +506,12 @@ class SplitTabOverlay(
         // Detach the secondary EngineView before swapping so both views never hold the same EngineSession.
         clearSecondaryBinding()
         tabsUseCases.selectTab(secondaryId)
-        ZenoSplitTab.setSecondaryTab(primaryId)
+        // Defer setting the old primary tab as secondary until after the primary EngineView has switched.
+        browserLayout.post {
+            if (!activity.isFinishing && !activity.isDestroyed && ZenoSplitTab.state.value.isActive) {
+                ZenoSplitTab.setSecondaryTab(primaryId)
+            }
+        }
     }
 
     private fun teardownSplitViews() {

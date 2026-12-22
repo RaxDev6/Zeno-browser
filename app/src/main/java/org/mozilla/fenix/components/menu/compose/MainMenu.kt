@@ -185,6 +185,8 @@ fun MainMenu(
     onZenoEntryChosen: () -> Unit = {},
     onZenoMediaSettingsClick: () -> Unit = {},
     onCustomizeMenuClick: () -> Unit = {},
+    isGoogleAiModeEnabled: Boolean = false,
+    onToggleGoogleAiModeClick: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val inInspection = LocalInspectionMode.current
@@ -426,6 +428,30 @@ fun MainMenu(
                             }
                             app.zeno.browser.ZenoMenuItemId.SETTINGS -> {
                                 if (accessPoint == MenuAccessPoint.Home) {
+                                    // ZENO-HOOK: Google AI Mode toggle in the homepage 3-dot menu.
+                                    val aiModeBadgeText =
+                                        stringResource(
+                                            id =
+                                                if (isGoogleAiModeEnabled) {
+                                                    R.string.browser_feature_desktop_site_on
+                                                } else {
+                                                    R.string.browser_feature_desktop_site_off
+                                                },
+                                        )
+                                    val aiModeState =
+                                        if (isGoogleAiModeEnabled) MenuItemState.ACTIVE else MenuItemState.ENABLED
+                                    MenuItem(
+                                        label = stringResource(id = R.string.zeno_google_ai_mode),
+                                        stateDescription = aiModeBadgeText,
+                                        beforeIconPainter = painterResource(id = R.drawable.zeno_ic_google_ai_24),
+                                        state = aiModeState,
+                                        onClick = onToggleGoogleAiModeClick,
+                                    ) {
+                                        Badge(
+                                            badgeText = aiModeBadgeText,
+                                            state = aiModeState,
+                                        )
+                                    }
                                     MenuItem(
                                         label = stringResource(id = R.string.browser_menu_customize_homepage),
                                         beforeIconPainter = painterResource(id = iconsR.drawable.mozac_ic_home_24),

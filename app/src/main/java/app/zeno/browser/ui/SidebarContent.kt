@@ -3796,10 +3796,6 @@ private fun TabsOptionsDropdownMenu(
             onDismiss()
             onIntent(SidebarIntent.OpenNewTab(private = true))
         }
-        TabsOptionItem(iconsR.drawable.mozac_ic_search_24, R.string.zeno_google_ai_mode) {
-            onDismiss()
-            onIntent(SidebarIntent.OpenGoogleAiMode)
-        }
         TabsOptionItem(iconsR.drawable.mozac_ic_tab_group_24, R.string.add_to_new_tab_group_title) {
             onDismiss()
             onIntent(SidebarIntent.OpenNewTabGroup)

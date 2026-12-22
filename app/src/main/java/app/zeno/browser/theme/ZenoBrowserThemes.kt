@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
+import app.zeno.browser.allowDiskReads
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -405,7 +406,9 @@ object ZenoBrowserThemes {
         if (!loaded) {
             synchronized(this) {
                 if (!loaded) {
-                    val saved = prefs(context).getString(KEY_SELECTED_THEME, DEFAULT_THEME_KEY) ?: DEFAULT_THEME_KEY
+                    val saved = allowDiskReads {
+                        prefs(context).getString(KEY_SELECTED_THEME, DEFAULT_THEME_KEY) ?: DEFAULT_THEME_KEY
+                    }
                     _selectedThemeKey.value = if (all.any { it.key == saved }) saved else DEFAULT_THEME_KEY
                     loaded = true
                 }

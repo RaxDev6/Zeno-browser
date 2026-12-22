@@ -37,53 +37,72 @@ object AdaptiveIconGenerator {
         appName: String,
         preferredBackgroundColor: Int? = null,
     ): Layers {
-        val safeSource = sourceIcon?.takeIf { !it.isRecycled && it.width > 0 && it.height > 0 }
-        val bgColor = preferredBackgroundColor
-            ?.let { makeOpaque(it) }
-            ?: sampleCornerColor(safeSource)
-            ?: DEFAULT_BG_COLOR
+        val rawSource = sourceIcon?.takeIf { !it.isRecycled && it.width > 0 && it.height > 0 }
+        // Copy HARDWARE bitmaps (and snapshot external bitmaps) into software ARGB_8888 so
+        // getPixel() and software Canvas.drawBitmap() never throw, and to avoid recycled races.
+        val tempCopy: Bitmap? =
+            if (rawSource != null) {
+                runCatching {
+                    if (rawSource.config == Bitmap.Config.HARDWARE || rawSource.config == null) {
+                        rawSource.copy(Bitmap.Config.ARGB_8888, false)
+                    } else {
+                        rawSource.copy(rawSource.config ?: Bitmap.Config.ARGB_8888, false)
+                    }
+                }.getOrNull()
+            } else {
+                null
+            }
+        val safeSource = tempCopy?.takeIf { !it.isRecycled && it.width > 0 && it.height > 0 }
+        try {
+            val bgColor = preferredBackgroundColor
+                ?.let { makeOpaque(it) }
+                ?: sampleCornerColor(safeSource)
+                ?: DEFAULT_BG_COLOR
 
-        val bgBitmap = Bitmap.createBitmap(CANVAS_SIZE, CANVAS_SIZE, Bitmap.Config.ARGB_8888)
-        Canvas(bgBitmap).drawColor(bgColor)
+            val bgBitmap = Bitmap.createBitmap(CANVAS_SIZE, CANVAS_SIZE, Bitmap.Config.ARGB_8888)
+            Canvas(bgBitmap).drawColor(bgColor)
 
-        val fgBitmap = Bitmap.createBitmap(CANVAS_SIZE, CANVAS_SIZE, Bitmap.Config.ARGB_8888)
-        val fgCanvas = Canvas(fgBitmap)
-        fgCanvas.drawColor(Color.TRANSPARENT)
+            val fgBitmap = Bitmap.createBitmap(CANVAS_SIZE, CANVAS_SIZE, Bitmap.Config.ARGB_8888)
+            val fgCanvas = Canvas(fgBitmap)
+            fgCanvas.drawColor(Color.TRANSPARENT)
 
-        val maxSide = (CANVAS_SIZE * SAFE_CONTENT_FRACTION).toInt()
-        if (safeSource != null) {
-            val scale = minOf(
-                maxSide.toFloat() / safeSource.width.toFloat(),
-                maxSide.toFloat() / safeSource.height.toFloat(),
+            val maxSide = (CANVAS_SIZE * SAFE_CONTENT_FRACTION).toInt()
+            if (safeSource != null) {
+                val scale = minOf(
+                    maxSide.toFloat() / safeSource.width.toFloat(),
+                    maxSide.toFloat() / safeSource.height.toFloat(),
+                )
+                val drawW = (safeSource.width * scale).toInt().coerceAtLeast(1)
+                val drawH = (safeSource.height * scale).toInt().coerceAtLeast(1)
+                val left = (CANVAS_SIZE - drawW) / 2f
+                val top = (CANVAS_SIZE - drawH) / 2f
+                val dest = RectF(left, top, left + drawW, top + drawH)
+                val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+                fgCanvas.drawBitmap(safeSource, null, dest, paint)
+            } else {
+                drawMonogram(fgCanvas, appName, bgColor)
+            }
+
+            val preview = Bitmap.createBitmap(CANVAS_SIZE, CANVAS_SIZE, Bitmap.Config.ARGB_8888)
+            Canvas(preview).apply {
+                drawBitmap(bgBitmap, 0f, 0f, null)
+                drawBitmap(fgBitmap, 0f, 0f, null)
+            }
+
+            val fgBytes = toPng(fgBitmap)
+            val bgBytes = toPng(bgBitmap)
+            fgBitmap.recycle()
+            bgBitmap.recycle()
+
+            return Layers(
+                foregroundPng = fgBytes,
+                backgroundPng = bgBytes,
+                previewBitmap = preview,
+                backgroundColor = bgColor,
             )
-            val drawW = (safeSource.width * scale).toInt().coerceAtLeast(1)
-            val drawH = (safeSource.height * scale).toInt().coerceAtLeast(1)
-            val left = (CANVAS_SIZE - drawW) / 2f
-            val top = (CANVAS_SIZE - drawH) / 2f
-            val dest = RectF(left, top, left + drawW, top + drawH)
-            val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-            fgCanvas.drawBitmap(safeSource, null, dest, paint)
-        } else {
-            drawMonogram(fgCanvas, appName, bgColor)
+        } finally {
+            tempCopy?.let { if (!it.isRecycled) it.recycle() }
         }
-
-        val preview = Bitmap.createBitmap(CANVAS_SIZE, CANVAS_SIZE, Bitmap.Config.ARGB_8888)
-        Canvas(preview).apply {
-            drawBitmap(bgBitmap, 0f, 0f, null)
-            drawBitmap(fgBitmap, 0f, 0f, null)
-        }
-
-        val fgBytes = toPng(fgBitmap)
-        val bgBytes = toPng(bgBitmap)
-        fgBitmap.recycle()
-        bgBitmap.recycle()
-
-        return Layers(
-            foregroundPng = fgBytes,
-            backgroundPng = bgBytes,
-            previewBitmap = preview,
-            backgroundColor = bgColor,
-        )
     }
 
     private fun drawMonogram(canvas: Canvas, appName: String, bgColor: Int) {
@@ -107,6 +126,7 @@ object AdaptiveIconGenerator {
 
     private fun sampleCornerColor(bitmap: Bitmap?): Int? {
         if (bitmap == null || bitmap.isRecycled || bitmap.width < 2 || bitmap.height < 2) return null
+        if (bitmap.config == Bitmap.Config.HARDWARE) return null
         val samples = listOf(
             bitmap.getPixel(0, 0),
             bitmap.getPixel(bitmap.width - 1, 0),

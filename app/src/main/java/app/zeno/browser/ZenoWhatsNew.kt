@@ -61,8 +61,9 @@ object ZenoWhatsNew {
 
     /** Reopens the current version's notes, from Settings. */
     fun show(fragmentManager: FragmentManager) {
+        if (fragmentManager.isDestroyed || fragmentManager.isStateSaved) return
         if (fragmentManager.findFragmentByTag(TAG) != null) return
-        ZenoWhatsNewSheet().show(fragmentManager, TAG)
+        runCatching { ZenoWhatsNewSheet().show(fragmentManager, TAG) }
     }
 
     fun markSeen(context: Context) {

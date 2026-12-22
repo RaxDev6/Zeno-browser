@@ -16,6 +16,7 @@ import mozilla.components.compose.menu.data.MenuItem
 import mozilla.components.compose.menu.data.StandardMenuItem
 import mozilla.components.compose.menu.store.MenuEvent
 import mozilla.components.compose.menu.ui.MenuItemIconRes
+import mozilla.components.compose.menu.ui.MenuItemState
 import mozilla.components.feature.pwa.WebAppUseCases
 import mozilla.components.ui.icons.R as iconsR
 import org.mozilla.fenix.R
@@ -50,20 +51,29 @@ class AddToHomeScreenMenuItemProvider(
 
     override val itemFlow: StateFlow<MenuItem?> =
         browserStore.stateFlow
-            .map { state -> addToHomeScreenItem(hasPageShown = target.browserSessionFrom(state) != null) }
+            .map { state ->
+                val session = target.browserSessionFrom(state)
+                addToHomeScreenItem(
+                    hasPageShown = session != null,
+                    isEnabled = session != null && !app.zeno.browser.webapp.WebAppRegistry.isDisabledPageUrl(session.content.url),
+                )
+            }
             .stateIn(
                 scope = scope,
                 started = SharingStarted.Eagerly,
-                initialValue =
-                    addToHomeScreenItem(hasPageShown = target.browserSessionFrom(browserStore.state) != null),
+                initialValue = run {
+                    val session = target.browserSessionFrom(browserStore.state)
+                    addToHomeScreenItem(
+                        hasPageShown = session != null,
+                        isEnabled = session != null && !app.zeno.browser.webapp.WebAppRegistry.isDisabledPageUrl(session.content.url),
+                    )
+                },
             )
 
     /**
      * The item to show, or `null` if there is no page to add or the device cannot show shortcuts.
-     *
-     * A page offering a web app manifest is installed as a PWA rather than added as a simple shortcut.
      */
-    private fun addToHomeScreenItem(hasPageShown: Boolean): MenuItem? {
+    private fun addToHomeScreenItem(hasPageShown: Boolean, isEnabled: Boolean): MenuItem? {
         if (!hasPageShown || !isPinningSupported) return null
 
         return StandardMenuItem(
@@ -76,27 +86,20 @@ class AddToHomeScreenMenuItemProvider(
                 ),
             icon = MenuItemIconRes(iconsR.drawable.mozac_ic_add_to_homescreen_24),
             onClickEvent = MenuAction.Navigate.AddToHomeScreen,
+            state = if (isEnabled) MenuItemState.DEFAULT else MenuItemState.DISABLED,
         )
     }
 
     override fun handles(event: MenuEvent) = event == MenuAction.Navigate.AddToHomeScreen
 
     /**
-     * A page offering a web app manifest is installed as a PWA right away. Any other is added as a simple shortcut, for
-     * which the user is first asked to confirm the name it will have on the home screen.
+     * Opens the Install as app / Add shortcut bottom sheet for the current page.
      */
     override fun onEvent(event: MenuEvent, menu: MenuHost) {
-        if (target.browserSessionFrom(browserStore.state) == null) return
+        val session = target.browserSessionFrom(browserStore.state) ?: return
+        if (app.zeno.browser.webapp.WebAppRegistry.isDisabledPageUrl(session.content.url)) return
 
         settings.installPwaOpened = true
-
-        when (webAppUseCases.isInstallable()) {
-            true ->
-                scope.launch {
-                    webAppUseCases.addToHomescreen()
-                    menu.dismiss()
-                }
-            false -> menu.navigate(MenuFragmentDirections.actionMenuFragmentToCreateShortcutFragment())
-        }
+        menu.showInstallWebAppSheet()
     }
 }
