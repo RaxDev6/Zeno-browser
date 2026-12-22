@@ -29,6 +29,8 @@ enum class ZenoMenuItemId(
     ZENO_CONTROLS("zeno_controls"),
     MEDIA("media"),
     ACCOUNT("account"),
+    GOOGLE_AI_MODE("google_ai_mode"),
+    CUSTOMIZE_HOMEPAGE("customize_homepage"),
     SETTINGS("settings", hideable = false),
     ;
 
@@ -37,9 +39,27 @@ enum class ZenoMenuItemId(
     }
 }
 
-/** Snapshot of the user's persisted 3-dot menu order and hidden items. */
+/**
+ * Identifiers for individual tiles inside the Library row of Zeno's 3-dot menu.
+ */
+enum class ZenoLibraryItemId(
+    val key: String,
+) {
+    HISTORY("history"),
+    BOOKMARKS("bookmarks"),
+    DOWNLOADS("downloads"),
+    PASSWORDS("passwords"),
+    ;
+
+    companion object {
+        fun fromKey(key: String): ZenoLibraryItemId? = entries.find { it.key == key }
+    }
+}
+
+/** Snapshot of the user's persisted 3-dot menu order, library tile order, and hidden items. */
 data class ZenoMenuCustomizationState(
     val order: List<ZenoMenuItemId> = ZenoMenuCustomization.DEFAULT_ORDER,
+    val libraryOrder: List<ZenoLibraryItemId> = ZenoMenuCustomization.DEFAULT_LIBRARY_ORDER,
     val hidden: Set<ZenoMenuItemId> = emptySet(),
 ) {
     fun isVisible(id: ZenoMenuItemId): Boolean = !id.hideable || id !in hidden
@@ -52,9 +72,11 @@ data class ZenoMenuCustomizationState(
 object ZenoMenuCustomization {
     private const val PREFS_NAME = "zeno_menu_customization"
     private const val KEY_ORDER = "menu_item_order"
+    private const val KEY_LIBRARY_ORDER = "menu_library_order"
     private const val KEY_HIDDEN = "menu_hidden_items"
 
     val DEFAULT_ORDER: List<ZenoMenuItemId> = ZenoMenuItemId.entries.toList()
+    val DEFAULT_LIBRARY_ORDER: List<ZenoLibraryItemId> = ZenoLibraryItemId.entries.toList()
 
     private val _state = MutableStateFlow(ZenoMenuCustomizationState())
     val state: StateFlow<ZenoMenuCustomizationState> = _state.asStateFlow()
@@ -69,7 +91,7 @@ object ZenoMenuCustomization {
         if (!loaded) {
             synchronized(this) {
                 if (!loaded) {
-                    val (mergedOrder, savedHidden) = allowDiskReads {
+                    val loadedState = allowDiskReads {
                         val sp = prefs(context)
                         val savedOrder =
                             sp.getString(KEY_ORDER, null)
@@ -78,9 +100,31 @@ object ZenoMenuCustomization {
                                 ?.distinct()
                                 .orEmpty()
                         val order =
+                            savedOrder.toMutableList().apply {
+                                DEFAULT_ORDER.forEach { missing ->
+                                    if (missing !in this) {
+                                        val settingsIdx = indexOf(ZenoMenuItemId.SETTINGS)
+                                        if (
+                                            (missing == ZenoMenuItemId.GOOGLE_AI_MODE || missing == ZenoMenuItemId.CUSTOMIZE_HOMEPAGE) &&
+                                            settingsIdx != -1
+                                        ) {
+                                            add(settingsIdx, missing)
+                                        } else {
+                                            add(missing)
+                                        }
+                                    }
+                                }
+                            }
+                        val savedLibraryOrder =
+                            sp.getString(KEY_LIBRARY_ORDER, null)
+                                ?.split(',')
+                                ?.mapNotNull { ZenoLibraryItemId.fromKey(it.trim()) }
+                                ?.distinct()
+                                .orEmpty()
+                        val libraryOrder =
                             buildList {
-                                addAll(savedOrder)
-                                DEFAULT_ORDER.forEach { if (it !in this) add(it) }
+                                addAll(savedLibraryOrder)
+                                DEFAULT_LIBRARY_ORDER.forEach { if (it !in this) add(it) }
                             }
                         val hidden =
                             sp.getStringSet(KEY_HIDDEN, emptySet())
@@ -88,14 +132,14 @@ object ZenoMenuCustomization {
                                 .mapNotNull { ZenoMenuItemId.fromKey(it) }
                                 .filter { it.hideable }
                                 .toSet()
-                        order to hidden
+                        ZenoMenuCustomizationState(
+                            order = order,
+                            libraryOrder = libraryOrder,
+                            hidden = hidden,
+                        )
                     }
 
-                    _state.value =
-                        ZenoMenuCustomizationState(
-                            order = mergedOrder,
-                            hidden = savedHidden,
-                        )
+                    _state.value = loadedState
                     loaded = true
                 }
             }
@@ -114,6 +158,48 @@ object ZenoMenuCustomization {
         val item = list.removeAt(fromIndex)
         list.add(toIndex, item)
         val updated = current.copy(order = list)
+        _state.value = updated
+        persist(context, updated)
+    }
+
+    /**
+     * Moves [dragged] to the position currently occupied by [target] in the persisted order.
+     * Safe to use when only a subset of items is displayed (e.g. Home vs Browser menu).
+     */
+    fun moveItemToTarget(
+        context: Context,
+        dragged: ZenoMenuItemId,
+        target: ZenoMenuItemId,
+    ) {
+        if (dragged == target) return
+        ensureLoaded(context)
+        val current = _state.value
+        val list = current.order.toMutableList()
+        val fromIndex = list.indexOf(dragged)
+        val toIndex = list.indexOf(target)
+        if (fromIndex == -1 || toIndex == -1 || fromIndex == toIndex) return
+        val item = list.removeAt(fromIndex)
+        list.add(toIndex, item)
+        val updated = current.copy(order = list)
+        _state.value = updated
+        persist(context, updated)
+    }
+
+    fun swapLibraryItems(
+        context: Context,
+        first: ZenoLibraryItemId,
+        second: ZenoLibraryItemId,
+    ) {
+        if (first == second) return
+        ensureLoaded(context)
+        val current = _state.value
+        val list = current.libraryOrder.toMutableList()
+        val firstIndex = list.indexOf(first)
+        val secondIndex = list.indexOf(second)
+        if (firstIndex == -1 || secondIndex == -1 || firstIndex == secondIndex) return
+        val item = list.removeAt(firstIndex)
+        list.add(secondIndex, item)
+        val updated = current.copy(libraryOrder = list)
         _state.value = updated
         persist(context, updated)
     }
@@ -142,6 +228,7 @@ object ZenoMenuCustomization {
         val updated =
             ZenoMenuCustomizationState(
                 order = DEFAULT_ORDER,
+                libraryOrder = DEFAULT_LIBRARY_ORDER,
                 hidden = emptySet(),
             )
         _state.value = updated
@@ -149,6 +236,7 @@ object ZenoMenuCustomization {
         prefs(context)
             .edit()
             .remove(KEY_ORDER)
+            .remove(KEY_LIBRARY_ORDER)
             .remove(KEY_HIDDEN)
             .apply()
     }
@@ -160,6 +248,7 @@ object ZenoMenuCustomization {
         prefs(context)
             .edit()
             .putString(KEY_ORDER, state.order.joinToString(",") { it.key })
+            .putString(KEY_LIBRARY_ORDER, state.libraryOrder.joinToString(",") { it.key })
             .putStringSet(KEY_HIDDEN, state.hidden.map { it.key }.toSet())
             .apply()
     }

@@ -466,10 +466,6 @@ open class FenixApplication : Application(), Provider, ThemeProvider {
 
         components.analytics.metricsStorage.tryRegisterAsUsageRecorder(this)
 
-        CoroutineScope(IO).launch {
-            components.useCases.wallpaperUseCases.fetchCurrentWallpaperUseCase.invoke()
-        }
-
         components.tabDataCoordinator.initialize()
     }
 
@@ -672,6 +668,9 @@ open class FenixApplication : Application(), Provider, ThemeProvider {
 
     private fun queueDownloadWallpapers(queue: RunWhenReadyQueue) =
         runOnVisualCompleteness(queue) {
+            applicationScope.launch(ioDispatcher) {
+                components.useCases.wallpaperUseCases.fetchCurrentWallpaperUseCase.invoke()
+            }
             downloadWallpapers()
         }
 

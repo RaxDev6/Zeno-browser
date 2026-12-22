@@ -58,6 +58,8 @@ class ThreadPenaltyDeathWithIgnoresListener(
             isXiaomiMultiLangHelperViolation(violation) ||
             // ZENO-HOOK: HyperOS scheduler reads its own permission file during a frame.
             app.zeno.browser.isXiaomiSchedulerDiskRead(violation, manufacturerChecker.isXiaomi()) ||
+            // ZENO-HOOK: Vivo OEM framework classes read theme/config files during Activity creation.
+            violation.stackTrace.any { it.className.startsWith("vivo.") || it.className.contains("Vivo") } ||
             isFinishAttachApplication(violation) ||
             containsInMemoryDexClassLoader(violation) ||
             isInflatingPlatformPreference(violation)

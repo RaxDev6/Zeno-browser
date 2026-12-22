@@ -844,10 +844,17 @@
     }
   });
 
+  let observerActive = false;
   function startObserver() {
-    if (document.documentElement) {
-      observer.observe(document.documentElement, { childList: true, subtree: true });
-    }
+    if (observerActive || !document.documentElement) return;
+    observer.observe(document.documentElement, { childList: true, subtree: true });
+    observerActive = true;
+  }
+
+  function stopObserver() {
+    if (!observerActive) return;
+    observer.disconnect();
+    observerActive = false;
   }
 
   function setSpeed(nextSpeed, userInitiated) {
@@ -867,6 +874,16 @@
 
     targetSpeed = clamped;
     userLockActive = isCustomSpeed(targetSpeed);
+
+    // Lazily install the page-world prototype interceptor and DOM observer only when
+    // a custom playback speed is active, avoiding unnecessary tampering with page
+    // prototypes (e.g. Document.prototype.createElement / attachShadow) at 1.0x.
+    if (userLockActive) {
+      installPageWorldInterceptor();
+      startObserver();
+    } else {
+      stopObserver();
+    }
 
     const videos = getAllVideos();
     for (const v of videos) {
@@ -920,9 +937,6 @@
     };
   }
 
-  // Install the page-world interceptor as early as possible (document_start).
-  installPageWorldInterceptor();
-
   window.__zenoMediaControlsSetSpeed = setSpeed;
 
   browser.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
@@ -940,20 +954,22 @@
         userLockActive = isCustomSpeed(targetSpeed);
         if (userLockActive) {
           setSpeed(targetSpeed, false);
-        } else {
-          applyAll(1.0);
         }
       }
     }
   }).catch(() => {});
 
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", () => {
+  function initForCurrentSpeed() {
+    if (userLockActive && isCustomSpeed(targetSpeed)) {
+      installPageWorldInterceptor();
       applyAll();
       startObserver();
-    }, { once: true });
+    }
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initForCurrentSpeed, { once: true });
   } else {
-    applyAll();
-    startObserver();
+    initForCurrentSpeed();
   }
 })();

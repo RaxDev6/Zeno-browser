@@ -4,12 +4,19 @@
 
 package org.mozilla.fenix.components.menu.compose
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
@@ -23,16 +30,31 @@ import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -45,10 +67,13 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
+import kotlin.math.abs
 import mozilla.components.compose.base.theme.PreviewThemeProvider
 import mozilla.components.compose.base.theme.Theme
 import mozilla.components.compose.base.theme.ThemedValue
@@ -185,10 +210,13 @@ fun MainMenu(
     onZenoEntryChosen: () -> Unit = {},
     onZenoMediaSettingsClick: () -> Unit = {},
     onCustomizeMenuClick: () -> Unit = {},
-    isGoogleAiModeEnabled: Boolean = false,
-    onToggleGoogleAiModeClick: () -> Unit = {},
+    isCustomizing: Boolean = false,
+    onExitCustomizeMenu: () -> Unit = {},
+    onOpenGoogleAiModeClick: () -> Unit = {},
 ) {
     val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
+    val density = LocalDensity.current
     val inInspection = LocalInspectionMode.current
     if (!inInspection) {
         LaunchedEffect(context) {
@@ -201,6 +229,17 @@ fun MainMenu(
         } else {
             app.zeno.browser.ZenoMenuCustomization.state.collectAsState().value
         }
+
+    var draggedItemId by remember { mutableStateOf<app.zeno.browser.ZenoMenuItemId?>(null) }
+    var dragOffsetY by remember { mutableFloatStateOf(0f) }
+    val itemHeights = remember { mutableStateMapOf<app.zeno.browser.ZenoMenuItemId, Int>() }
+
+    LaunchedEffect(isCustomizing) {
+        if (!isCustomizing) {
+            draggedItemId = null
+            dragOffsetY = 0f
+        }
+    }
     MenuFrame(
         contentModifier =
             Modifier.padding(
@@ -292,50 +331,173 @@ fun MainMenu(
             }
         }
 
-        val visibleOrder = customization.order.filter { customization.isVisible(it) }
-
-        if (accessPoint == MenuAccessPoint.Home && customization.isVisible(app.zeno.browser.ZenoMenuItemId.EXTENSIONS)) {
-            MenuGroup {
-                ExtensionsMenuItem(
-                    inCustomTab = false,
-                    isExtensionsProcessDisabled = isExtensionsProcessDisabled,
-                    isExtensionsExpanded = isExtensionsExpanded,
-                    isAllWebExtensionsDisabled = isAllWebExtensionsDisabled,
-                    webExtensionMenuCount = webExtensionMenuCount,
-                    extensionsMenuItemDescription = extensionsMenuItemDescription,
-                    onExtensionsMenuClick = onExtensionsMenuClick,
-                    extensionSubmenu = extensionSubmenu,
-                )
+        val isItemAvailableOnAccessPoint: (app.zeno.browser.ZenoMenuItemId) -> Boolean = { id ->
+            when (id) {
+                app.zeno.browser.ZenoMenuItemId.BOOKMARK,
+                app.zeno.browser.ZenoMenuItemId.FIND_IN_PAGE,
+                app.zeno.browser.ZenoMenuItemId.DESKTOP_SITE,
+                app.zeno.browser.ZenoMenuItemId.MORE,
+                -> accessPoint == MenuAccessPoint.Browser
+                app.zeno.browser.ZenoMenuItemId.GOOGLE_AI_MODE,
+                app.zeno.browser.ZenoMenuItemId.CUSTOMIZE_HOMEPAGE,
+                -> accessPoint == MenuAccessPoint.Home
+                app.zeno.browser.ZenoMenuItemId.EXTENSIONS,
+                app.zeno.browser.ZenoMenuItemId.LIBRARY,
+                app.zeno.browser.ZenoMenuItemId.ZENO_CONTROLS,
+                app.zeno.browser.ZenoMenuItemId.MEDIA,
+                app.zeno.browser.ZenoMenuItemId.ACCOUNT,
+                app.zeno.browser.ZenoMenuItemId.SETTINGS,
+                -> true
             }
         }
 
-        // Render customizable items in the user's persisted order, grouping consecutive card rows cleanly.
         val isGroupedRow: (app.zeno.browser.ZenoMenuItemId) -> Boolean = { id ->
             when (id) {
                 app.zeno.browser.ZenoMenuItemId.BOOKMARK,
                 app.zeno.browser.ZenoMenuItemId.FIND_IN_PAGE,
                 app.zeno.browser.ZenoMenuItemId.DESKTOP_SITE,
-                app.zeno.browser.ZenoMenuItemId.EXTENSIONS,
                 app.zeno.browser.ZenoMenuItemId.MORE,
                 -> accessPoint == MenuAccessPoint.Browser
+                app.zeno.browser.ZenoMenuItemId.EXTENSIONS -> accessPoint == MenuAccessPoint.Browser
                 app.zeno.browser.ZenoMenuItemId.ACCOUNT,
+                app.zeno.browser.ZenoMenuItemId.GOOGLE_AI_MODE,
+                app.zeno.browser.ZenoMenuItemId.CUSTOMIZE_HOMEPAGE,
                 app.zeno.browser.ZenoMenuItemId.SETTINGS,
                 -> true
-                else -> false
+                app.zeno.browser.ZenoMenuItemId.LIBRARY,
+                app.zeno.browser.ZenoMenuItemId.ZENO_CONTROLS,
+                app.zeno.browser.ZenoMenuItemId.MEDIA,
+                -> false
             }
         }
 
-        var idx = 0
-        while (idx < visibleOrder.size) {
-            val id = visibleOrder[idx]
-            if (isGroupedRow(id)) {
-                val batch = mutableListOf<app.zeno.browser.ZenoMenuItemId>()
-                while (idx < visibleOrder.size && isGroupedRow(visibleOrder[idx])) {
-                    batch.add(visibleOrder[idx])
-                    idx++
+        val visibleOrder =
+            customization.order.filter { id ->
+                customization.isVisible(id) && isItemAvailableOnAccessPoint(id)
+            }
+        val latestVisibleOrder by rememberUpdatedState(visibleOrder)
+        val groupGapPx = with(density) { 2.dp.toPx() }
+        val sectionGapPx = with(density) { 12.dp.toPx() }
+
+        val largeShape = MaterialTheme.shapes.extraLarge
+        val smallShape = MaterialTheme.shapes.extraSmall
+        val topGroupShape =
+            largeShape.copy(
+                bottomStart = smallShape.bottomStart,
+                bottomEnd = smallShape.bottomEnd,
+            )
+        val bottomGroupShape =
+            largeShape.copy(
+                topStart = smallShape.topStart,
+                topEnd = smallShape.topEnd,
+            )
+
+        val handleSectionDragStart: (app.zeno.browser.ZenoMenuItemId) -> Unit = { id ->
+            draggedItemId = id
+            dragOffsetY = 0f
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        }
+        val handleSectionDragEnd: () -> Unit = {
+            draggedItemId = null
+            dragOffsetY = 0f
+        }
+        val handleSectionDrag: (app.zeno.browser.ZenoMenuItemId, Float) -> Unit = { id, deltaY ->
+            dragOffsetY += deltaY
+            val currentList = latestVisibleOrder
+            val currentIndex = currentList.indexOf(id)
+            if (currentIndex != -1) {
+                val currentHeight = (itemHeights[id] ?: 120).toFloat()
+                if (dragOffsetY > 0f && currentIndex < currentList.lastIndex) {
+                    val neighborId = currentList[currentIndex + 1]
+                    val neighborHeight = (itemHeights[neighborId] ?: currentHeight.toInt()).toFloat()
+                    val gapPx = if (isGroupedRow(id) && isGroupedRow(neighborId)) groupGapPx else sectionGapPx
+                    val threshold = (neighborHeight * 0.5f + gapPx * 0.5f).coerceAtLeast(currentHeight * 0.35f)
+                    if (dragOffsetY > threshold) {
+                        app.zeno.browser.ZenoMenuCustomization.moveItemToTarget(context, id, neighborId)
+                        dragOffsetY -= (neighborHeight + gapPx)
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    }
+                } else if (dragOffsetY < 0f && currentIndex > 0) {
+                    val neighborId = currentList[currentIndex - 1]
+                    val neighborHeight = (itemHeights[neighborId] ?: currentHeight.toInt()).toFloat()
+                    val gapPx = if (isGroupedRow(id) && isGroupedRow(neighborId)) groupGapPx else sectionGapPx
+                    val threshold = (neighborHeight * 0.5f + gapPx * 0.5f).coerceAtLeast(currentHeight * 0.35f)
+                    if (dragOffsetY < -threshold) {
+                        app.zeno.browser.ZenoMenuCustomization.moveItemToTarget(context, id, neighborId)
+                        dragOffsetY += (neighborHeight + gapPx)
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    }
                 }
-                MenuGroup {
-                    batch.forEach { rowId ->
+            }
+        }
+
+        // Single flat Column so moving any item (even across group boundaries) never cancels its drag gesture.
+        Column(modifier = Modifier.fillMaxWidth()) {
+            visibleOrder.forEachIndexed { idx, rowId ->
+                key(rowId) {
+                    val grouped = isGroupedRow(rowId)
+                    val prevGrouped = idx > 0 && isGroupedRow(visibleOrder[idx - 1])
+                    val nextGrouped = idx < visibleOrder.lastIndex && isGroupedRow(visibleOrder[idx + 1])
+
+                    val itemShape: Shape =
+                        when {
+                            !grouped -> largeShape
+                            !prevGrouped && !nextGrouped -> largeShape
+                            !prevGrouped && nextGrouped -> topGroupShape
+                            prevGrouped && !nextGrouped -> bottomGroupShape
+                            else -> smallShape
+                        }
+
+                    val topSpace =
+                        when {
+                            idx == 0 -> 0.dp
+                            grouped && prevGrouped -> 2.dp
+                            else -> 12.dp
+                        }
+
+                    val isDragging = draggedItemId == rowId
+                    val dragScale by
+                        animateFloatAsState(
+                            targetValue = if (isDragging) 1.025f else 1f,
+                            animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                            label = "menuDragScale",
+                        )
+                    val dragElevation by
+                        animateDpAsState(
+                            targetValue = if (isDragging) 8.dp else 0.dp,
+                            label = "menuDragElevation",
+                        )
+
+                    Box(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(top = topSpace)
+                                .zIndex(if (isDragging) 10f else 0f)
+                                .onSizeChanged { size ->
+                                    itemHeights[rowId] = size.height
+                                }
+                                .graphicsLayer {
+                                    translationY = if (isDragging) dragOffsetY else 0f
+                                    scaleX = dragScale
+                                    scaleY = dragScale
+                                    shadowElevation = dragElevation.toPx()
+                                    shape = itemShape
+                                    clip = true
+                                    alpha = if (isDragging) 0.96f else 1f
+                                }
+                                .then(
+                                    if (isDragging) {
+                                        Modifier.border(
+                                            width = 1.dp,
+                                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.28f),
+                                            shape = itemShape,
+                                        )
+                                    } else {
+                                        Modifier
+                                    },
+                                ),
+                    ) {
                         when (rowId) {
                             app.zeno.browser.ZenoMenuItemId.BOOKMARK -> {
                                 if (isBookmarked) {
@@ -419,6 +581,40 @@ fun MainMenu(
                                     content = moreSettingsSubmenu,
                                 )
                             }
+                            app.zeno.browser.ZenoMenuItemId.LIBRARY -> {
+                                LibraryMenuGroup(
+                                    libraryOrder = customization.libraryOrder,
+                                    isCustomizing = isCustomizing,
+                                    isDownloadHighlighted = isDownloadHighlighted,
+                                    showPasswords = showPasswords,
+                                    onBookmarksMenuClick = onBookmarksMenuClick,
+                                    onHistoryMenuClick = onHistoryMenuClick,
+                                    onDownloadsMenuClick = onDownloadsMenuClick,
+                                    onPasswordsMenuClick = onPasswordsMenuClick,
+                                    onSwapLibraryItems = { first, second ->
+                                        app.zeno.browser.ZenoMenuCustomization.swapLibraryItems(
+                                            context = context,
+                                            first = first,
+                                            second = second,
+                                        )
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    },
+                                    onTileDragStart = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    },
+                                    onSectionDragStart = { handleSectionDragStart(rowId) },
+                                    onSectionDrag = { dy -> handleSectionDrag(rowId, dy) },
+                                    onSectionDragEnd = handleSectionDragEnd,
+                                )
+                            }
+                            app.zeno.browser.ZenoMenuItemId.ZENO_CONTROLS -> {
+                                // ZENO-HOOK: Zeno's Optional Controls in the menu.
+                                app.zeno.browser.ui.ZenoMenuGroup(onChosen = onZenoEntryChosen)
+                            }
+                            app.zeno.browser.ZenoMenuItemId.MEDIA -> {
+                                // ZENO-HOOK: Dedicated Media settings card opening ZenoMediaSettingsFragment directly.
+                                app.zeno.browser.ui.ZenoMediaSettingsCard(onClick = onZenoMediaSettingsClick)
+                            }
                             app.zeno.browser.ZenoMenuItemId.ACCOUNT -> {
                                 MozillaAccountMenuItem(
                                     account = account,
@@ -426,82 +622,102 @@ fun MainMenu(
                                     onClick = onMozillaAccountButtonClick,
                                 )
                             }
+                            app.zeno.browser.ZenoMenuItemId.GOOGLE_AI_MODE -> {
+                                // ZENO-HOOK: Opens Google AI Mode directly from the homepage 3-dot menu.
+                                MenuItem(
+                                    label = stringResource(id = R.string.zeno_google_ai_mode),
+                                    beforeIconPainter = painterResource(id = R.drawable.zeno_ic_google_ai_24),
+                                    onClick = onOpenGoogleAiModeClick,
+                                )
+                            }
+                            app.zeno.browser.ZenoMenuItemId.CUSTOMIZE_HOMEPAGE -> {
+                                MenuItem(
+                                    label = stringResource(id = R.string.browser_menu_customize_homepage),
+                                    beforeIconPainter = painterResource(id = iconsR.drawable.mozac_ic_home_24),
+                                    onClick = onCustomizeHomepageButtonClick,
+                                )
+                            }
                             app.zeno.browser.ZenoMenuItemId.SETTINGS -> {
-                                if (accessPoint == MenuAccessPoint.Home) {
-                                    // ZENO-HOOK: Google AI Mode toggle in the homepage 3-dot menu.
-                                    val aiModeBadgeText =
-                                        stringResource(
-                                            id =
-                                                if (isGoogleAiModeEnabled) {
-                                                    R.string.browser_feature_desktop_site_on
-                                                } else {
-                                                    R.string.browser_feature_desktop_site_off
-                                                },
-                                        )
-                                    val aiModeState =
-                                        if (isGoogleAiModeEnabled) MenuItemState.ACTIVE else MenuItemState.ENABLED
-                                    MenuItem(
-                                        label = stringResource(id = R.string.zeno_google_ai_mode),
-                                        stateDescription = aiModeBadgeText,
-                                        beforeIconPainter = painterResource(id = R.drawable.zeno_ic_google_ai_24),
-                                        state = aiModeState,
-                                        onClick = onToggleGoogleAiModeClick,
-                                    ) {
-                                        Badge(
-                                            badgeText = aiModeBadgeText,
-                                            state = aiModeState,
-                                        )
-                                    }
-                                    MenuItem(
-                                        label = stringResource(id = R.string.browser_menu_customize_homepage),
-                                        beforeIconPainter = painterResource(id = iconsR.drawable.mozac_ic_home_24),
-                                        onClick = onCustomizeHomepageButtonClick,
-                                    )
-                                }
                                 MenuItem(
                                     label = stringResource(id = R.string.browser_menu_settings),
                                     beforeIconPainter = painterResource(id = iconsR.drawable.mozac_ic_settings_24),
                                     onClick = onSettingsButtonClick,
                                 )
                             }
-                            else -> Unit
+                        }
+
+                        // In customize mode, intercept touch gestures over non-Library cards for long-press drag reordering
+                        // while leaving the rendered card UI pixel-identical to the real menu.
+                        if (isCustomizing && rowId != app.zeno.browser.ZenoMenuItemId.LIBRARY) {
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .matchParentSize()
+                                        .pointerInput(rowId) {
+                                            detectDragGesturesAfterLongPress(
+                                                onDragStart = { handleSectionDragStart(rowId) },
+                                                onDragCancel = handleSectionDragEnd,
+                                                onDragEnd = handleSectionDragEnd,
+                                                onDrag = { change, dragAmount ->
+                                                    change.consume()
+                                                    handleSectionDrag(rowId, dragAmount.y)
+                                                },
+                                            )
+                                        },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // ZENO-HOOK: Always keep "Customize menu" reachable so users can reorder or restore defaults.
+        if (!inInspection) {
+            if (isCustomizing) {
+                MenuGroup {
+                    Row(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .background(MaterialTheme.colorScheme.surfaceBright)
+                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        TextButton(
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                app.zeno.browser.ZenoMenuCustomization.restoreDefaults(context)
+                            },
+                        ) {
+                            Icon(
+                                painter = painterResource(id = iconsR.drawable.mozac_ic_arrow_clockwise_24),
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(end = 6.dp),
+                            )
+                            Text(
+                                text = stringResource(id = R.string.zeno_settings_address_shortcuts_reset),
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                        TextButton(onClick = onExitCustomizeMenu) {
+                            Text(
+                                text = stringResource(id = R.string.zeno_arrange_done),
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.primary,
+                            )
                         }
                     }
                 }
             } else {
-                when (id) {
-                    app.zeno.browser.ZenoMenuItemId.LIBRARY -> {
-                        LibraryMenuGroup(
-                            isDownloadHighlighted = isDownloadHighlighted,
-                            showPasswords = showPasswords,
-                            onBookmarksMenuClick = onBookmarksMenuClick,
-                            onHistoryMenuClick = onHistoryMenuClick,
-                            onDownloadsMenuClick = onDownloadsMenuClick,
-                            onPasswordsMenuClick = onPasswordsMenuClick,
-                        )
-                    }
-                    app.zeno.browser.ZenoMenuItemId.ZENO_CONTROLS -> {
-                        // ZENO-HOOK: Zeno's Optional Controls in the menu.
-                        app.zeno.browser.ui.ZenoMenuGroup(onChosen = onZenoEntryChosen)
-                    }
-                    app.zeno.browser.ZenoMenuItemId.MEDIA -> {
-                        // ZENO-HOOK: Dedicated Media settings card opening ZenoMediaSettingsFragment directly.
-                        app.zeno.browser.ui.ZenoMediaSettingsCard(onClick = onZenoMediaSettingsClick)
-                    }
-                    else -> Unit
+                MenuGroup {
+                    MenuItem(
+                        label = stringResource(id = R.string.zeno_customize_menu_title),
+                        beforeIconPainter = painterResource(id = iconsR.drawable.mozac_ic_edit_24),
+                        onClick = onCustomizeMenuClick,
+                    )
                 }
-                idx++
-            }
-        }
-
-        // ZENO-HOOK: Always keep "Customize menu" reachable so users can reorder, unhide, or restore defaults.
-        if (!inInspection) {
-            MenuGroup {
-                MenuItem(
-                    label = stringResource(id = R.string.zeno_customize_menu_title),
-                    beforeIconPainter = painterResource(id = iconsR.drawable.mozac_ic_edit_24),
-                    onClick = onCustomizeMenuClick,
-                )
             }
         }
 
@@ -671,16 +887,25 @@ private fun MoreMenuButtonGroup(
 }
 
 @Composable
-@Suppress("LongMethod")
+@Suppress("LongMethod", "LongParameterList")
 private fun LibraryMenuGroup(
+    libraryOrder: List<app.zeno.browser.ZenoLibraryItemId> = app.zeno.browser.ZenoMenuCustomization.DEFAULT_LIBRARY_ORDER,
+    isCustomizing: Boolean = false,
     showPasswords: Boolean,
     isDownloadHighlighted: Boolean = false,
     onBookmarksMenuClick: () -> Unit,
     onHistoryMenuClick: () -> Unit,
     onDownloadsMenuClick: () -> Unit,
     onPasswordsMenuClick: () -> Unit,
+    onSwapLibraryItems: (app.zeno.browser.ZenoLibraryItemId, app.zeno.browser.ZenoLibraryItemId) -> Unit = { _, _ -> },
+    onTileDragStart: () -> Unit = {},
+    onSectionDragStart: () -> Unit = {},
+    onSectionDrag: (Float) -> Unit = {},
+    onSectionDragEnd: () -> Unit = {},
 ) {
     val spacerWidth = 2.dp
+    val density = LocalDensity.current
+    val spacerWidthPx = with(density) { spacerWidth.toPx() }
 
     val leftShape =
         MaterialTheme.shapes.extraLarge.copy(
@@ -694,60 +919,209 @@ private fun LibraryMenuGroup(
             bottomStart = MaterialTheme.shapes.extraSmall.bottomStart,
         )
 
+    val displayedTiles =
+        libraryOrder.filter { it != app.zeno.browser.ZenoLibraryItemId.PASSWORDS || showPasswords }
+    val latestDisplayedTiles by rememberUpdatedState(displayedTiles)
+
+    var draggedTileId by remember { mutableStateOf<app.zeno.browser.ZenoLibraryItemId?>(null) }
+    var tileDragOffsetX by remember { mutableFloatStateOf(0f) }
+    val tileWidths = remember { mutableStateMapOf<app.zeno.browser.ZenoLibraryItemId, Int>() }
+    var dragAxis by remember { mutableStateOf<Int?>(null) } // 0 = horizontal (tile), 1 = vertical (section)
+    var axisAccumX by remember { mutableFloatStateOf(0f) }
+    var axisAccumY by remember { mutableFloatStateOf(0f) }
+
+    LaunchedEffect(isCustomizing) {
+        if (!isCustomizing) {
+            draggedTileId = null
+            tileDragOffsetX = 0f
+            dragAxis = null
+            axisAccumX = 0f
+            axisAccumY = 0f
+        }
+    }
+
     Row(
         Modifier.fillMaxWidth().height(IntrinsicSize.Min).semantics {
             this.collectionInfo =
                 CollectionInfo(
                     rowCount = 1,
-                    columnCount = if (showPasswords) 4 else 3,
+                    columnCount = displayedTiles.size,
                 )
         },
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        LibraryMenuItem(
-            modifier = Modifier.weight(1f).fillMaxHeight(),
-            iconRes = iconsR.drawable.mozac_ic_history_24,
-            labelRes = R.string.library_history,
-            shape = leftShape,
-            index = 0,
-            onClick = onHistoryMenuClick,
-        )
+        displayedTiles.forEachIndexed { index, tileId ->
+            if (index > 0) {
+                Spacer(Modifier.width(spacerWidth))
+            }
+            key(tileId) {
+                val shape =
+                    when {
+                        displayedTiles.size <= 1 -> MaterialTheme.shapes.extraLarge
+                        index == 0 -> leftShape
+                        index == displayedTiles.lastIndex -> rightShape
+                        else -> middleShape
+                    }
+                val isTileDragging = draggedTileId == tileId
+                val tileScale by
+                    animateFloatAsState(
+                        targetValue = if (isTileDragging) 1.04f else 1f,
+                        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                        label = "libraryTileScale",
+                    )
+                val tileElevation by
+                    animateDpAsState(
+                        targetValue = if (isTileDragging) 6.dp else 0.dp,
+                        label = "libraryTileElevation",
+                    )
 
-        Spacer(Modifier.width(spacerWidth))
+                val iconRes: Int
+                val labelRes: Int
+                val highlighted: Boolean
+                val clickAction: () -> Unit
+                when (tileId) {
+                    app.zeno.browser.ZenoLibraryItemId.HISTORY -> {
+                        iconRes = iconsR.drawable.mozac_ic_history_24
+                        labelRes = R.string.library_history
+                        highlighted = false
+                        clickAction = onHistoryMenuClick
+                    }
+                    app.zeno.browser.ZenoLibraryItemId.BOOKMARKS -> {
+                        iconRes = iconsR.drawable.mozac_ic_bookmark_tray_fill_24
+                        labelRes = R.string.library_bookmarks
+                        highlighted = false
+                        clickAction = onBookmarksMenuClick
+                    }
+                    app.zeno.browser.ZenoLibraryItemId.DOWNLOADS -> {
+                        iconRes = iconsR.drawable.mozac_ic_download_24
+                        labelRes = R.string.library_downloads
+                        highlighted = isDownloadHighlighted
+                        clickAction = onDownloadsMenuClick
+                    }
+                    app.zeno.browser.ZenoLibraryItemId.PASSWORDS -> {
+                        iconRes = iconsR.drawable.mozac_ic_login_24
+                        labelRes = R.string.browser_menu_passwords
+                        highlighted = false
+                        clickAction = onPasswordsMenuClick
+                    }
+                }
 
-        LibraryMenuItem(
-            modifier = Modifier.weight(1f).fillMaxHeight(),
-            iconRes = iconsR.drawable.mozac_ic_bookmark_tray_fill_24,
-            labelRes = R.string.library_bookmarks,
-            shape = middleShape,
-            index = 1,
-            onClick = onBookmarksMenuClick,
-        )
+                Box(
+                    modifier =
+                        Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .zIndex(if (isTileDragging) 5f else 0f)
+                            .onSizeChanged { size -> tileWidths[tileId] = size.width }
+                            .graphicsLayer {
+                                translationX = if (isTileDragging) tileDragOffsetX else 0f
+                                scaleX = tileScale
+                                scaleY = tileScale
+                                shadowElevation = tileElevation.toPx()
+                                this.shape = shape
+                                clip = true
+                                alpha = if (isTileDragging) 0.96f else 1f
+                            }
+                            .then(
+                                if (isTileDragging) {
+                                    Modifier.border(
+                                        width = 1.dp,
+                                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.28f),
+                                        shape = shape,
+                                    )
+                                } else {
+                                    Modifier
+                                },
+                            ),
+                ) {
+                    LibraryMenuItem(
+                        modifier = Modifier.fillMaxWidth().fillMaxHeight(),
+                        isHighlighted = highlighted,
+                        iconRes = iconRes,
+                        labelRes = labelRes,
+                        shape = shape,
+                        index = index,
+                        onClick = clickAction,
+                    )
 
-        Spacer(Modifier.width(spacerWidth))
-
-        LibraryMenuItem(
-            modifier = Modifier.weight(1f).fillMaxHeight(),
-            isHighlighted = isDownloadHighlighted,
-            iconRes = iconsR.drawable.mozac_ic_download_24,
-            labelRes = R.string.library_downloads,
-            shape = if (showPasswords) middleShape else rightShape,
-            index = 2,
-            onClick = onDownloadsMenuClick,
-        )
-
-        if (showPasswords) {
-            Spacer(Modifier.width(spacerWidth))
-
-            LibraryMenuItem(
-                modifier = Modifier.weight(1f).fillMaxHeight(),
-                iconRes = iconsR.drawable.mozac_ic_login_24,
-                labelRes = R.string.browser_menu_passwords,
-                shape = rightShape,
-                index = 3,
-                onClick = onPasswordsMenuClick,
-            )
+                    if (isCustomizing) {
+                        Box(
+                            modifier =
+                                Modifier
+                                    .matchParentSize()
+                                    .pointerInput(tileId) {
+                                        val axisSlopPx = 8.dp.toPx()
+                                        detectDragGesturesAfterLongPress(
+                                            onDragStart = {
+                                                dragAxis = null
+                                                axisAccumX = 0f
+                                                axisAccumY = 0f
+                                                tileDragOffsetX = 0f
+                                                onTileDragStart()
+                                            },
+                                            onDragCancel = {
+                                                if (dragAxis == 1) onSectionDragEnd()
+                                                draggedTileId = null
+                                                tileDragOffsetX = 0f
+                                                dragAxis = null
+                                            },
+                                            onDragEnd = {
+                                                if (dragAxis == 1) onSectionDragEnd()
+                                                draggedTileId = null
+                                                tileDragOffsetX = 0f
+                                                dragAxis = null
+                                            },
+                                            onDrag = { change, dragAmount ->
+                                                change.consume()
+                                                if (dragAxis == null) {
+                                                    axisAccumX += dragAmount.x
+                                                    axisAccumY += dragAmount.y
+                                                    if (abs(axisAccumX) > axisSlopPx || abs(axisAccumY) > axisSlopPx) {
+                                                        if (abs(axisAccumX) >= abs(axisAccumY)) {
+                                                            dragAxis = 0
+                                                            draggedTileId = tileId
+                                                            tileDragOffsetX = axisAccumX
+                                                        } else {
+                                                            dragAxis = 1
+                                                            onSectionDragStart()
+                                                            onSectionDrag(axisAccumY)
+                                                        }
+                                                    }
+                                                } else if (dragAxis == 1) {
+                                                    onSectionDrag(dragAmount.y)
+                                                } else {
+                                                    tileDragOffsetX += dragAmount.x
+                                                    val currentList = latestDisplayedTiles
+                                                    val currentIndex = currentList.indexOf(tileId)
+                                                    if (currentIndex != -1) {
+                                                        val currentWidth = (tileWidths[tileId] ?: 100).toFloat()
+                                                        if (tileDragOffsetX > 0f && currentIndex < currentList.lastIndex) {
+                                                            val neighborId = currentList[currentIndex + 1]
+                                                            val neighborWidth =
+                                                                (tileWidths[neighborId] ?: currentWidth.toInt()).toFloat()
+                                                            if (tileDragOffsetX > neighborWidth * 0.5f) {
+                                                                onSwapLibraryItems(tileId, neighborId)
+                                                                tileDragOffsetX -= (neighborWidth + spacerWidthPx)
+                                                            }
+                                                        } else if (tileDragOffsetX < 0f && currentIndex > 0) {
+                                                            val neighborId = currentList[currentIndex - 1]
+                                                            val neighborWidth =
+                                                                (tileWidths[neighborId] ?: currentWidth.toInt()).toFloat()
+                                                            if (tileDragOffsetX < -neighborWidth * 0.5f) {
+                                                                onSwapLibraryItems(tileId, neighborId)
+                                                                tileDragOffsetX += (neighborWidth + spacerWidthPx)
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            },
+                                        )
+                                    },
+                        )
+                    }
+                }
+            }
         }
     }
 }

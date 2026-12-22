@@ -51,7 +51,7 @@ class TrackingProtectionPolicyFactory(
                         cookiePurging = true,
                         allowListBaselineTrackingProtection = getAllowBaselineTrackingProtection(),
                         allowListConvenienceTrackingProtection = getAllowConvenienceTrackingProtection(),
-                        fingerprintingProtection = true,
+                        fingerprintingProtection = false,
                         fingerprintingProtectionPrivateBrowsing = true,
                     )
             }

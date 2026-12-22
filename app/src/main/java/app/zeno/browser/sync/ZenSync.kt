@@ -5,6 +5,8 @@
 package app.zeno.browser.sync
 
 import android.content.Context
+import app.zeno.browser.IconStore
+import app.zeno.browser.PinnedAddressFollow
 import org.mozilla.fenix.ext.components
 import app.zeno.browser.Essentials
 import app.zeno.browser.PinnedTab
@@ -626,13 +628,13 @@ class ZenSync(
                     settings = PreferencesZenSyncSettingsStore.get(app),
                     fromTabletName = app.getString(org.mozilla.fenix.R.string.zeno_zen_from_tablet),
                     desktop = PreferencesDesktopViewStore.get(app),
-                    icons = app.zeno.browser.IconStore.get(app),
+                    icons = IconStore.get(app),
                     sends = PreferencesDesktopSendQueue.get(app),
                     followAddress = { tabId, old, new ->
                         val components = app.components
                         // Tab work belongs on the main thread; the sync runs in the background.
                         android.os.Handler(android.os.Looper.getMainLooper()).post {
-                            app.zeno.browser.PinnedAddressFollow.follow(components.core.store.state, tabId, old, new) { url, id ->
+                            PinnedAddressFollow.follow(components.core.store.state, tabId, old, new) { url, id ->
                                 components.useCases.sessionUseCases.loadUrl(url, id)
                             }
                         }

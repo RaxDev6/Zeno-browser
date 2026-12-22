@@ -38,7 +38,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -1561,31 +1560,22 @@ private fun AdBlockActionButtons(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Button(
-            onClick = onContinue,
-            enabled = !isBusy,
-            shape = RoundedCornerShape(14.dp),
-            contentPadding = PaddingValues(0.dp),
-            colors =
-                ButtonDefaults.buttonColors(
-                    containerColor = Color.Transparent,
-                    contentColor = continueContentColor,
-                    disabledContainerColor = Color.Transparent,
-                    disabledContentColor = continueContentColor.copy(alpha = 0.7f),
-                ),
-            elevation =
-                ButtonDefaults.buttonElevation(
-                    defaultElevation = 4.dp,
-                    pressedElevation = 2.dp,
-                ),
+        val continueShape = RoundedCornerShape(14.dp)
+        Box(
+            contentAlignment = Alignment.Center,
             modifier =
                 Modifier
                     .fillMaxWidth()
                     .height(52.dp)
-                    .clip(RoundedCornerShape(14.dp))
+                    .clip(continueShape)
                     .background(
                         brush = continueBrush,
                         alpha = if (isBusy) 0.65f else 1f,
+                    )
+                    .clickable(
+                        enabled = !isBusy,
+                        role = Role.Button,
+                        onClick = onContinue,
                     ),
         ) {
             if (installState == AdBlockInstallState.Installing) {

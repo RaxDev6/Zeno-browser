@@ -433,7 +433,6 @@ class MenuDialogFragment : BottomSheetDialogFragment() {
                 var contentState: Route by remember { mutableStateOf(initRoute) }
 
                 var shouldShowMenuBanner by remember { mutableStateOf(settings.shouldShowMenuBanner) }
-                var isGoogleAiModeEnabled by remember { mutableStateOf(settings.isGoogleAiModeEnabled) }
 
                 val extensionsMenuItemDescription =
                     getExtensionsMenuItemDescription(
@@ -450,8 +449,12 @@ class MenuDialogFragment : BottomSheetDialogFragment() {
                         }
                     }
 
+                var isCustomizingMenu by remember { mutableStateOf(false) }
+
                 BackHandler {
-                    if (contentState == Route.CustomizeMenu) {
+                    if (isCustomizingMenu) {
+                        isCustomizingMenu = false
+                    } else if (contentState == Route.CustomizeMenu) {
                         contentState = Route.MainMenu
                     } else {
                         this@MenuDialogFragment.dismissAllowingStateLoss()
@@ -561,11 +564,15 @@ class MenuDialogFragment : BottomSheetDialogFragment() {
                                 showIPProtection = components.ipProtection.store.state.isEligible,
                                 showPasswords = settings.isAutofillSupported,
                                 ipProtectionMenuState = ipProtectionMenuState,
-                                isGoogleAiModeEnabled = isGoogleAiModeEnabled,
-                                onToggleGoogleAiModeClick = {
-                                    val next = !isGoogleAiModeEnabled
-                                    isGoogleAiModeEnabled = next
-                                    settings.isGoogleAiModeEnabled = next
+                                onOpenGoogleAiModeClick = {
+                                    if (!isAdded) return@MainMenu
+                                    runCatching {
+                                        app.zeno.browser.ZenoTabsMenu.openGoogleAiMode(
+                                            navController = findNavController(),
+                                            isPrivate = isPrivate,
+                                        )
+                                    }
+                                    dismissAllowingStateLoss()
                                 },
                                 onMozillaAccountButtonClick = {
                                     menuStore.dispatch(
@@ -661,7 +668,11 @@ class MenuDialogFragment : BottomSheetDialogFragment() {
                                     }
                                 },
                                 onCustomizeMenuClick = {
-                                    contentState = Route.CustomizeMenu
+                                    isCustomizingMenu = true
+                                },
+                                isCustomizing = isCustomizingMenu,
+                                onExitCustomizeMenu = {
+                                    isCustomizingMenu = false
                                 },
                                 onShareButtonClick = {
                                     selectedTab?.let {

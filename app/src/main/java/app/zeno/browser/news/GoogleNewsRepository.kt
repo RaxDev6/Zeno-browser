@@ -14,7 +14,6 @@ import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URL
-import java.net.URLEncoder
 import java.security.MessageDigest
 import java.text.SimpleDateFormat
 import java.util.Base64
@@ -632,7 +631,8 @@ object GoogleNewsRepository {
                 }
             }
 
-            // 2. Try extracting og:image / twitter:image / JSON-LD from the original article page
+            // 2. Try extracting og:image / twitter:image / JSON-LD from the original publisher page
+            // without scraping news.google.com HTML pages.
             val articleUrl = article.link.trim()
             if (articleUrl.isNotEmpty()) {
                 val pageImageUrl = fetchOgImageUrl(articleUrl)
@@ -644,18 +644,6 @@ object GoogleNewsRepository {
                     }
                     markUrlFailed(pageImageUrl, now)
                 }
-            }
-
-            // 3. Fallback: use Google News to find a suitable article image
-            val fallbackCandidates = fetchGoogleNewsFallbackImages(article)
-            for (candidate in fallbackCandidates) {
-                if (isTemporarilyFailedUrl(candidate, now)) continue
-                val bmp = loadThumbnail(candidate, context, targetSize, referer = "https://news.google.com/")
-                if (bmp != null) {
-                    persistResolvedImageUrl(cacheKey, candidate, cacheFile)
-                    return@withContext bmp
-                }
-                markUrlFailed(candidate, now)
             }
 
             failedImageLookupCache[cacheKey] = NegativeCacheEntry(now)
@@ -710,7 +698,7 @@ object GoogleNewsRepository {
                 }
             }
 
-            val discovered = fetchOgImageUrl(articleUrl) ?: fetchGoogleNewsFallbackImages(article).firstOrNull()
+            val discovered = fetchOgImageUrl(articleUrl)
             if (discovered != null) {
                 persistResolvedImageUrl(articleUrl, discovered, cacheFile)
             }
@@ -789,12 +777,14 @@ object GoogleNewsRepository {
         }
 
     private fun fetchOgImageUrl(startUrl: String): String? {
-        // For Google News wrapper URLs, first try to decode or discover the original publisher article URL
+        // For Google News wrapper URLs, decode the embedded publisher URL locally and never
+        // scrape news.google.com HTML directly (repeated automated hits trigger Google /sorry/).
         val targetUrls = buildList {
             if (startUrl.contains("news.google.com/", ignoreCase = true)) {
                 decodeGoogleNewsArticleUrl(startUrl)?.let { add(it) }
+            } else {
+                add(startUrl)
             }
-            add(startUrl)
         }
 
         for (candidateUrl in targetUrls) {
@@ -810,22 +800,14 @@ object GoogleNewsRepository {
                     val contentType = conn.contentType.orEmpty().lowercase(Locale.US)
                     if (contentType.isNotEmpty() && !contentType.contains("html") && !contentType.contains("xml")) {
                         null
+                    } else if (finalUrl.contains("news.google.com/", ignoreCase = true)) {
+                        null
                     } else {
                         val html =
                             conn.inputStream.use { stream ->
                                 readUpToBytes(stream, MAX_HTML_PEEK_BYTES).toString(Charsets.UTF_8)
                             }
                         extractMetaImage(html, finalUrl)
-                            ?: if (finalUrl.contains("news.google.com/", ignoreCase = true)) {
-                                val publisherUrl = extractPublisherUrlFromGoogleNewsHtml(html)
-                                if (publisherUrl != null && !publisherUrl.contains("news.google.com/", ignoreCase = true)) {
-                                    fetchDirectPageMetaImage(publisherUrl)
-                                } else {
-                                    extractGoogleNewsThumbnailFromHtml(html)
-                                }
-                            } else {
-                                null
-                            }
                     }
                 } catch (_: Exception) {
                     null
@@ -835,31 +817,6 @@ object GoogleNewsRepository {
             if (found != null) return found
         }
         return null
-    }
-
-    private fun fetchDirectPageMetaImage(url: String): String? {
-        val result =
-            openWithRedirects(
-                startUrl = url,
-                accept = "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8",
-                timeoutMs = IMAGE_TIMEOUT_MS,
-            ) ?: return null
-        val (conn, finalUrl) = result
-        return try {
-            val contentType = conn.contentType.orEmpty().lowercase(Locale.US)
-            if (contentType.isNotEmpty() && !contentType.contains("html") && !contentType.contains("xml")) {
-                return null
-            }
-            val html =
-                conn.inputStream.use { stream ->
-                    readUpToBytes(stream, MAX_HTML_PEEK_BYTES).toString(Charsets.UTF_8)
-                }
-            extractMetaImage(html, finalUrl)
-        } catch (_: Exception) {
-            null
-        } finally {
-            conn.disconnect()
-        }
     }
 
     /**
@@ -890,82 +847,6 @@ object GoogleNewsRepository {
                     !it.contains("news.google.com", ignoreCase = true)
             }
         }.getOrNull()
-
-    private fun extractPublisherUrlFromGoogleNewsHtml(html: String): String? {
-        val patterns =
-            listOf(
-                Regex("""data-n-au=["'](https?://[^"']+)["']""", RegexOption.IGNORE_CASE),
-                Regex("""data-url=["'](https?://[^"']+)["']""", RegexOption.IGNORE_CASE),
-                Regex("""<link[^>]+rel=["']canonical["'][^>]+href=["'](https?://[^"']+)["']""", RegexOption.IGNORE_CASE),
-                Regex("""http-equiv=["']refresh["'][^>]+content=["'][^"']*url=(https?://[^"'\s>]+)""", RegexOption.IGNORE_CASE),
-            )
-        for (pattern in patterns) {
-            val match = pattern.find(html)?.groupValues?.getOrNull(1) ?: continue
-            val decoded = decodeHtmlEntities(match).trim()
-            if (!decoded.contains("news.google.com", ignoreCase = true) &&
-                !decoded.contains("google.com/sorry", ignoreCase = true)
-            ) {
-                return decoded
-            }
-        }
-        return null
-    }
-
-    /**
-     * Queries Google News search HTML as a fallback image source for an article whose original
-     * thumbnail was missing or broken. Returns candidate thumbnail URLs.
-     */
-    private fun fetchGoogleNewsFallbackImages(article: GoogleNewsArticle): List<String> {
-        val queryText =
-            buildString {
-                append(article.title.take(100))
-                if (article.source.isNotBlank() && !article.source.equals("News", ignoreCase = true)) {
-                    append(' ')
-                    append(article.source)
-                }
-            }.trim()
-        if (queryText.isEmpty()) return emptyList()
-
-        val encoded = runCatching { URLEncoder.encode(queryText, "UTF-8") }.getOrNull() ?: return emptyList()
-        val searchUrl = "https://news.google.com/search?q=$encoded&hl=en-IN&gl=IN&ceid=IN:en"
-        val result =
-            openWithRedirects(
-                startUrl = searchUrl,
-                accept = "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8",
-                timeoutMs = IMAGE_TIMEOUT_MS,
-            ) ?: return emptyList()
-        val (conn, _) = result
-        return try {
-            val html =
-                conn.inputStream.use { stream ->
-                    readUpToBytes(stream, MAX_HTML_PEEK_BYTES).toString(Charsets.UTF_8)
-                }
-            extractGoogleNewsThumbnailsFromHtml(html)
-        } catch (_: Exception) {
-            emptyList()
-        } finally {
-            conn.disconnect()
-        }
-    }
-
-    private fun extractGoogleNewsThumbnailFromHtml(html: String): String? =
-        extractGoogleNewsThumbnailsFromHtml(html).firstOrNull()
-
-    private fun extractGoogleNewsThumbnailsFromHtml(html: String): List<String> {
-        val candidates = mutableListOf<String>()
-        val lh3Regex = Regex("""https://lh3\.googleusercontent\.com/[^\s"'<>\\]+""", RegexOption.IGNORE_CASE)
-        lh3Regex.findAll(html).forEach { match ->
-            val raw = decodeHtmlEntities(match.value).trimEnd(',', ';', ')')
-            if (!isBlockedPlaceholderImage(raw) && !raw.contains("-w24-") && !raw.contains("-w32-") && !raw.contains("s32")) {
-                normalizeImageUrl(raw)?.let { candidates.add(it) }
-            }
-        }
-        val encryptedRegex = Regex("""https://encrypted-tbn\d+\.gstatic\.com/images\?[^\s"'<>\\]+""", RegexOption.IGNORE_CASE)
-        encryptedRegex.findAll(html).forEach { match ->
-            normalizeImageUrl(decodeHtmlEntities(match.value))?.let { candidates.add(it) }
-        }
-        return candidates.distinct().take(4)
-    }
 
     private fun fetchBytesWithRedirects(
         startUrl: String,

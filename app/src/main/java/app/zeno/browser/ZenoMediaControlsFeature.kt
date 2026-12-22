@@ -96,7 +96,10 @@ object ZenoMediaControlsFeature {
         if (!loaded) {
             synchronized(this) {
                 if (!loaded) {
-                    val saved = prefs(context).getFloat(KEY_DEFAULT_SPEED, 1.0f).coerceIn(MIN_SPEED, MAX_SPEED)
+                    val saved =
+                        allowDiskReads {
+                            prefs(context).getFloat(KEY_DEFAULT_SPEED, 1.0f).coerceIn(MIN_SPEED, MAX_SPEED)
+                        }
                     _defaultSpeed.value = saved
                     _currentSpeed.value = saved
                     _playbackStatus.value = PlaybackSpeedStatus(requestedSpeed = saved, actualSpeed = saved)
@@ -149,14 +152,16 @@ object ZenoMediaControlsFeature {
                 }
             },
         )
-        // Always install at startup so content scripts are injected into every tab and frame
-        // (including already-open videos and embedded players) for immediate speed changes.
-        controller.install(
-            engine,
-            onError = { throwable ->
-                logger.error("Failed to install zeno-media-controls extension", throwable)
-            },
-        )
+        // Lazy-install at startup: only inject content scripts into every frame when the user
+        // has persisted a non-default playback speed. Otherwise setPlaybackSpeed() installs on demand.
+        if (abs(_defaultSpeed.value - 1.0f) > 0.001f) {
+            controller.install(
+                engine,
+                onError = { throwable ->
+                    logger.error("Failed to install zeno-media-controls extension", throwable)
+                },
+            )
+        }
     }
 
     private fun handleExtensionMessage(message: Any) {

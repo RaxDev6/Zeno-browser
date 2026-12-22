@@ -59,7 +59,7 @@ class AppRequestInterceptor(
         }
 
         // ZENO-HOOK: Route Google Search requests to the user's chosen default Google account.
-        if (!isSubframeRequest && !isPrivateForSession(engineSession)) {
+        if (!isSubframeRequest && !isRedirect && !isPrivateForSession(engineSession)) {
             val defaultEmail = app.zeno.browser.ZenoGoogleAuth.defaultSearchAccountEmail(context)
             val rewritten = app.zeno.browser.ZenoGoogleAuth.applyDefaultAuthUser(uri, defaultEmail)
             if (rewritten != null) {

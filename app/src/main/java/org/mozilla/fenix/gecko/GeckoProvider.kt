@@ -32,6 +32,10 @@ import org.mozilla.geckoview.GeckoRuntimeSettings
 
 private const val PREF_CUBEB_LATENCY_PLAYBACK_MS = "media.cubeb_latency_playback_ms"
 private const val CUBEB_LATENCY_PLAYBACK_MS = 50
+private const val PREF_HTTP3_ENABLED = "network.http.http3.enable"
+private const val PREF_DNS_DISABLE_PREFETCH = "network.dns.disablePrefetch"
+private const val PREF_NETWORK_PREDICTOR_ENABLED = "network.predictor.enabled"
+private const val PREF_HW_VIDEO_DECODE_ENABLED = "media.hardware-video-decoding.enabled"
 private val logger = Logger("GeckoProvider")
 
 object GeckoProvider {
@@ -131,6 +135,8 @@ object GeckoProvider {
         applyMediaAudioLatencyPrefs()
         // ZENO-HOOK: apply persisted Settings -> Media GeckoView prefs (Widevine DRM & background media).
         app.zeno.browser.ZenoMediaSettings.applyGeckoPrefs(appContext)
+        // ZENO-HOOK: ensure HTTP/3, DNS prefetch, network predictor, and HW video decoding stay enabled.
+        applyPerformancePrefs()
         // ZENO-HOOK-END
 
         geckoRuntime.autocompleteStorageDelegate =
@@ -238,6 +244,33 @@ object GeckoProvider {
                     )
                 },
             )
+    }
+
+    @OptIn(ExperimentalGeckoViewApi::class)
+    private fun applyPerformancePrefs() {
+        val boolPrefs =
+            listOf(
+                PREF_HTTP3_ENABLED to true,
+                PREF_DNS_DISABLE_PREFETCH to false,
+                PREF_NETWORK_PREDICTOR_ENABLED to true,
+                PREF_HW_VIDEO_DECODE_ENABLED to true,
+            )
+        for ((key, value) in boolPrefs) {
+            runCatching {
+                GeckoPreferenceController.setGeckoPref(
+                    key,
+                    value,
+                    GeckoPreferenceController.PREF_BRANCH_DEFAULT,
+                ).accept(
+                    {},
+                    { error ->
+                        logger.warn("Failed to set $key=$value", error)
+                    },
+                )
+            }.onFailure { error ->
+                logger.warn("Failed to apply performance pref $key", error)
+            }
+        }
     }
 
     @OptIn(ExperimentalGeckoViewApi::class)
