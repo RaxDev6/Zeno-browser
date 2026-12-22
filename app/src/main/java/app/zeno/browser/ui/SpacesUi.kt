@@ -663,14 +663,22 @@ private val SPACE_SWITCH_THRESHOLD = 48.dp
 
 internal fun accentLabel(key: String): Int =
     when (key) {
-        "rose" -> R.string.zeno_accent_rose
-        "violet" -> R.string.zeno_accent_violet
-        "blue" -> R.string.zeno_accent_blue
-        "teal" -> R.string.zeno_accent_teal
-        "green" -> R.string.zeno_accent_green
-        "amber" -> R.string.zeno_accent_amber
-        "slate" -> R.string.zeno_accent_slate
-        else -> R.string.zeno_accent_ember
+        "chatgpt_emerald" -> R.string.zeno_accent_chatgpt_emerald
+        "spotify_green" -> R.string.zeno_accent_spotify_green
+        "soft_electric_violet" -> R.string.zeno_accent_soft_electric_violet
+        "claude_sky_blue" -> R.string.zeno_accent_claude_sky_blue
+        "lavender" -> R.string.zeno_accent_lavender
+        "mint_teal" -> R.string.zeno_accent_mint_teal
+        "soft_amber" -> R.string.zeno_accent_soft_amber
+        "arc_blue" -> R.string.zeno_accent_arc_blue
+        "peach_coral" -> R.string.zeno_accent_peach_coral
+        "sage_green" -> R.string.zeno_accent_sage_green
+        "ocean_teal" -> R.string.zeno_accent_ocean_teal
+        "midnight_indigo" -> R.string.zeno_accent_midnight_indigo
+        "rose_pink" -> R.string.zeno_accent_rose_pink
+        "neon_cyan" -> R.string.zeno_accent_neon_cyan
+        "warm_terracotta" -> R.string.zeno_accent_warm_terracotta
+        else -> R.string.zeno_accent_claude_clay
     }
 
 /** Collapsed Mode's Space switcher: the current Space's icon, opening a menu of all Spaces. */

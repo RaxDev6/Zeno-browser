@@ -14,8 +14,10 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalContext
+import app.zeno.browser.PreferencesSidebarModeStore
 import app.zeno.browser.theme.ZenoBrowserFonts
 import app.zeno.browser.theme.ZenoBrowserThemes
+import app.zeno.browser.theme.withSpaceAccent
 import mozilla.components.compose.base.theme.AcornColors
 import mozilla.components.compose.base.theme.AcornGradientScheme
 import mozilla.components.compose.base.theme.AcornTheme
@@ -60,6 +62,7 @@ fun FirefoxTheme(
     ZenoBrowserFonts.ensureLoaded(context)
     val selectedThemeKey by ZenoBrowserThemes.selectedThemeKey.collectAsState()
     val selectedFontKey by ZenoBrowserFonts.selectedFontKey.collectAsState()
+    val chosenAccent by PreferencesSidebarModeStore.get(context).accent.collectAsState()
     val baseColorScheme: ColorScheme =
         when (theme) {
             Theme.Light -> acornLightColorScheme()
@@ -67,15 +70,22 @@ fun FirefoxTheme(
             Theme.Oled -> acornOledColorScheme()
             Theme.Private -> acornPrivateColorScheme()
         }
+    val dark = theme == Theme.Dark || theme == Theme.Oled
     val colorScheme: ColorScheme =
         if (theme == Theme.Private) {
             baseColorScheme
         } else {
-            ZenoBrowserThemes.applyToColorScheme(
-                base = baseColorScheme,
-                themeKey = selectedThemeKey,
-                dark = theme == Theme.Dark || theme == Theme.Oled,
-            )
+            val themed =
+                ZenoBrowserThemes.applyToColorScheme(
+                    base = baseColorScheme,
+                    themeKey = selectedThemeKey,
+                    dark = dark,
+                )
+            if (selectedThemeKey == ZenoBrowserThemes.DEFAULT_THEME_KEY) {
+                themed.withSpaceAccent(chosenAccent, dark)
+            } else {
+                themed
+            }
         }
 
     val gradients: AcornGradientScheme =

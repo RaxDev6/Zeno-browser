@@ -66,7 +66,7 @@ object ZenoBrowserThemes {
                 nameRes = org.mozilla.fenix.R.string.zeno_theme_default,
                 light = null,
                 dark = null,
-                previewColors = listOf(ZenoCreamAccent, Color(0xFFEEEDF0), Color(0xFF1F1E1D)),
+                previewColors = listOf(ZenoClaudeClayAccent, Color(0xFFEEEDF0), Color(0xFF121212)),
             ),
             ZenoBrowserTheme(
                 key = "midnight_blue",
@@ -438,12 +438,12 @@ object ZenoBrowserThemes {
         if (themeKey == DEFAULT_THEME_KEY) {
             return if (dark) {
                 base.copy(
-                    primary = ZenoDarkBlueAccent,
-                    onPrimary = ZenoOnDarkBlueAccent,
-                    primaryContainer = ZenoDarkBlueContainer,
-                    onPrimaryContainer = ZenoOnDarkBlueContainer,
-                    inversePrimary = ZenoDarkBlueAccent,
-                    surfaceTint = ZenoDarkBlueAccent,
+                    primary = ZenoClaudeClayAccent,
+                    onPrimary = ZenoOnClaudeClayAccent,
+                    primaryContainer = ZenoClaudeClayContainerDark,
+                    onPrimaryContainer = ZenoOnClaudeClayContainerDark,
+                    inversePrimary = ZenoClaudeClayAccent,
+                    surfaceTint = ZenoClaudeClayAccent,
                     background = Color(0xFF000000),
                     surface = Color(0xFF0A0A0A),
                     surfaceContainerLowest = Color(0xFF000000),
@@ -455,12 +455,12 @@ object ZenoBrowserThemes {
                 )
             } else {
                 base.copy(
-                    primary = ZenoCreamAccent,
-                    onPrimary = ZenoOnCreamAccent,
-                    primaryContainer = ZenoCreamContainerLight,
-                    onPrimaryContainer = ZenoOnCreamContainerLight,
-                    inversePrimary = ZenoCreamAccent,
-                    surfaceTint = ZenoCreamAccent,
+                    primary = ZenoClaudeClayAccent,
+                    onPrimary = ZenoOnClaudeClayAccent,
+                    primaryContainer = ZenoClaudeClayContainerLight,
+                    onPrimaryContainer = ZenoOnClaudeClayContainerLight,
+                    inversePrimary = ZenoClaudeClayAccent,
+                    surfaceTint = ZenoClaudeClayAccent,
                 )
             }
         }

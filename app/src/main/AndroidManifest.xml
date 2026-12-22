@@ -93,6 +93,7 @@
         -->
         <activity-alias
             android:name="${applicationId}.App"
+            android:enabled="false"
             android:exported="true"
             android:targetActivity="HomeActivity">
             <intent-filter>
@@ -357,7 +358,7 @@
         <!-- ZENO-HOOK: Zeno's featured Zen-style icons -->
         <activity-alias
             android:name="${applicationId}.AppZenoCream"
-            android:enabled="false"
+            android:enabled="true"
             android:exported="true"
             android:icon="@mipmap/zeno_ic_launcher_cream"
             android:roundIcon="@mipmap/zeno_ic_launcher_cream"

@@ -56,7 +56,7 @@ data class Folder(
 const val DEFAULT_FOLDER_ICON = "📁"
 
 /** The accent a Space gets until the user picks one. */
-const val DEFAULT_SPACE_ACCENT = "ember"
+const val DEFAULT_SPACE_ACCENT = "claude_clay"
 
 /**
  * A Space: a named group of tabs.

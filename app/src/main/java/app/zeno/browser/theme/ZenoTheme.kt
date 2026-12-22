@@ -35,19 +35,20 @@ val ZenoOnCreamContainerLight = Color(0xFF332920)
 val ZenoCreamContainerDark = Color(0xFF3A3128)
 val ZenoOnCreamContainerDark = Color(0xFFF3E9DC)
 
-// Exact light blue accent used in dark theme for buttons, links, highlights, and active indicators.
-val ZenoDarkBlueAccent = Color(0xFF0284C7)
-val ZenoOnDarkBlueAccent = Color(0xFFFFFFFF)
-val ZenoDarkBlueContainer = Color(0xFF075985)
-val ZenoOnDarkBlueContainer = Color(0xFFE0F2FE)
+val ZenoClaudeClayAccent = Color(0xFFD97757)
+val ZenoOnClaudeClayAccent = Color(0xFFFFFFFF)
+val ZenoClaudeClayContainerLight = Color(0xFFF8E5DD)
+val ZenoOnClaudeClayContainerLight = Color(0xFF3B1E14)
+val ZenoClaudeClayContainerDark = Color(0xFF2B1C16)
+val ZenoOnClaudeClayContainerDark = Color(0xFFF5DDD4)
 
 private val ZenDark: ColorScheme =
     darkColorScheme(
-        primary = ZenoDarkBlueAccent,
-        onPrimary = ZenoOnDarkBlueAccent,
-        primaryContainer = ZenoDarkBlueContainer,
-        onPrimaryContainer = ZenoOnDarkBlueContainer,
-        inversePrimary = ZenoDarkBlueAccent,
+        primary = ZenoClaudeClayAccent,
+        onPrimary = ZenoOnClaudeClayAccent,
+        primaryContainer = ZenoClaudeClayContainerDark,
+        onPrimaryContainer = ZenoOnClaudeClayContainerDark,
+        inversePrimary = ZenoClaudeClayAccent,
         secondary = Color(0xFFC9C5CE),
         onSecondary = Color(0xFF1A1A1E),
         secondaryContainer = Color(0xFF1E1E22),
@@ -62,7 +63,7 @@ private val ZenDark: ColorScheme =
         onSurface = Color(0xFFF2F2F2),
         surfaceVariant = Color(0xFF161616),
         onSurfaceVariant = Color(0xFFB5B5BA), // readable secondary / hint text
-        surfaceTint = ZenoDarkBlueAccent,
+        surfaceTint = ZenoClaudeClayAccent,
         inverseSurface = Color(0xFFE8E6E0),
         inverseOnSurface = Color(0xFF121212),
         outline = Color(0xFF3A3A3C),
@@ -79,11 +80,11 @@ private val ZenDark: ColorScheme =
 
 private val ZenLight: ColorScheme =
     lightColorScheme(
-        primary = ZenoCreamAccent, // same cream accent identity as dark mode
-        onPrimary = ZenoOnCreamAccent,
-        primaryContainer = ZenoCreamContainerLight,
-        onPrimaryContainer = ZenoOnCreamContainerLight,
-        inversePrimary = ZenoCreamAccent,
+        primary = ZenoClaudeClayAccent, // exact same accent colour as dark mode
+        onPrimary = ZenoOnClaudeClayAccent,
+        primaryContainer = ZenoClaudeClayContainerLight,
+        onPrimaryContainer = ZenoOnClaudeClayContainerLight,
+        inversePrimary = ZenoClaudeClayAccent,
         secondary = Color(0xFF5E5C66),
         onSecondary = Color(0xFFFFFFFF),
         secondaryContainer = Color(0xFFE4E3E8),
@@ -98,7 +99,7 @@ private val ZenLight: ColorScheme =
         onSurface = Color(0xFF1D1C21),
         surfaceVariant = Color(0xFFE4E3E8),
         onSurfaceVariant = Color(0xFF5E5C66),
-        surfaceTint = ZenoCreamAccent,
+        surfaceTint = ZenoClaudeClayAccent,
         inverseSurface = Color(0xFF2F2E34),
         inverseOnSurface = Color(0xFFF2F0F5),
         outline = Color(0xFF8A8891),
@@ -187,13 +188,12 @@ fun ZenoTheme(
     ZenoBrowserFonts.ensureLoaded(context)
     val selectedThemeKey by ZenoBrowserThemes.selectedThemeKey.collectAsState()
     val selectedFontKey by ZenoBrowserFonts.selectedFontKey.collectAsState()
+    val chosenAccent by app.zeno.browser.PreferencesSidebarModeStore.get(context).accent.collectAsState()
     val typography = ZenoBrowserFonts.applyToTypography(MaterialTheme.typography, selectedFontKey)
     MaterialTheme(
         colorScheme =
             when {
                 isPrivate -> acornPrivateColorScheme()
-                // The current Space's accent tints the Active Tab Indicator and the Space header.
-                spaceAccent != null -> zenColorScheme(darkTheme).withSpaceAccent(spaceAccent, darkTheme)
                 darkTheme -> ZenDark
                 else -> ZenLight
             }.let { base ->
@@ -203,7 +203,14 @@ fun ZenoTheme(
                     } else {
                         base
                     }
-                if (pureBlack && darkTheme && !isPrivate) withTheme.pureBlack() else withTheme
+                val withAccent =
+                    if (!isPrivate && selectedThemeKey == ZenoBrowserThemes.DEFAULT_THEME_KEY) {
+                        val accentKey = effectiveAccent(spaceAccent, chosenAccent) ?: chosenAccent
+                        withTheme.withSpaceAccent(accentKey, darkTheme)
+                    } else {
+                        withTheme
+                    }
+                if (pureBlack && darkTheme && !isPrivate) withAccent.pureBlack() else withAccent
             },
         shapes = ZenShapes,
         typography = typography,

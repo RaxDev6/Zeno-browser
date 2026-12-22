@@ -359,6 +359,7 @@ fun ZenMinimalHomepage(
                 canUseVoice = canUseVoice,
                 onGoogleLogoClicked = { onOpenUrl(ZenoHomeWidget.GOOGLE_HOMEPAGE_URL) },
                 onSearchClicked = onSearchClicked,
+                onAiModeClicked = { onOpenUrl(ZenoHomeWidget.GOOGLE_AI_MODE_URL) },
                 onVoiceSearchClicked = { launchVoiceSearch(context) },
                 onLensClicked = { launchGoogleLens(context, onOpenUrl) },
             )
@@ -1026,15 +1027,17 @@ private fun GoogleSearchWidgetBar(
     canUseVoice: Boolean,
     onGoogleLogoClicked: () -> Unit,
     onSearchClicked: () -> Unit,
+    onAiModeClicked: () -> Unit,
     onVoiceSearchClicked: () -> Unit,
     onLensClicked: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val backgroundColor = if (isDark) Color(0xFF1E1F20) else Color(0xFFFFFFFF)
-    val borderColor = if (isDark) Color(0xFF333537) else Color(0xFFE2E2E6)
+    val backgroundColor = if (isDark) Color(0xFF1E1F20) else Color(0xFFF3F3F5)
+    val borderColor = if (isDark) Color(0xFF333537) else Color(0xFFE0E0E4).copy(alpha = 0.7f)
     val iconTint = if (isDark) Color(0xFFE3E3E3) else Color(0xFF1F1F1F)
     val googleLogoDesc = stringResource(R.string.zeno_widget_google_logo_desc)
     val searchAreaDesc = stringResource(R.string.zeno_widget_google_search_desc)
+    val aiModeDesc = stringResource(R.string.zeno_widget_google_ai_mode_desc)
     val voiceDesc = stringResource(R.string.zeno_widget_google_voice_desc)
     val lensDesc = stringResource(R.string.zeno_widget_google_lens_desc)
 
@@ -1043,20 +1046,20 @@ private fun GoogleSearchWidgetBar(
             modifier
                 .widthIn(max = 560.dp)
                 .fillMaxWidth()
-                .height(56.dp),
+                .height(58.dp),
         shape = CircleShape,
         color = backgroundColor,
-        border = BorderStroke(1.dp, borderColor),
+        border = BorderStroke(0.5.dp, borderColor),
         shadowElevation = if (isDark) 0.dp else 2.dp,
     ) {
         Row(
             modifier =
                 Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 8.dp),
+                    .padding(start = 10.dp, end = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // Google multicolour 'G' logo
+            // Google multicolour gradient 'G' logo
             Box(
                 modifier =
                     Modifier
@@ -1070,9 +1073,9 @@ private fun GoogleSearchWidgetBar(
                 contentAlignment = Alignment.Center,
             ) {
                 Image(
-                    painter = painterResource(R.drawable.ic_google_g),
+                    painter = painterResource(R.drawable.zeno_ic_google_g_gradient),
                     contentDescription = null,
-                    modifier = Modifier.size(26.dp),
+                    modifier = Modifier.size(28.dp),
                 )
             }
 
@@ -1089,7 +1092,30 @@ private fun GoogleSearchWidgetBar(
                         .clickable(onClick = onSearchClicked),
             )
 
-            // Voice Search microphone icon
+            // 1. Google AI Mode (sparkle magnifying glass)
+            Box(
+                modifier =
+                    Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .semantics {
+                            role = Role.Button
+                            contentDescription = aiModeDesc
+                        }
+                        .clickable(onClick = onAiModeClicked),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.zeno_ic_google_ai_24),
+                    contentDescription = null,
+                    tint = iconTint,
+                    modifier = Modifier.size(23.dp),
+                )
+            }
+
+            Spacer(Modifier.width(4.dp))
+
+            // 2. Google Voice Search (microphone)
             if (canUseVoice) {
                 Box(
                     modifier =
@@ -1104,16 +1130,16 @@ private fun GoogleSearchWidgetBar(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        painter = painterResource(iconsR.drawable.mozac_ic_microphone_24),
+                        painter = painterResource(R.drawable.zeno_ic_google_mic_24),
                         contentDescription = null,
                         tint = iconTint,
                         modifier = Modifier.size(23.dp),
                     )
                 }
-                Spacer(Modifier.width(2.dp))
+                Spacer(Modifier.width(4.dp))
             }
 
-            // Google Lens camera icon
+            // 3. Google Lens (camera + gallery image search)
             Box(
                 modifier =
                     Modifier
@@ -1149,6 +1175,14 @@ private fun launchGoogleLens(
     context: Context,
     onOpenUrl: (String) -> Unit,
 ) {
+    if (context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) {
+        val launched = runCatching {
+            context.startActivity(Intent(context, LensSearchActivity::class.java))
+            true
+        }.getOrDefault(false)
+        if (launched) return
+    }
+
     val externalLensIntent = Intent(Intent.ACTION_VIEW, Uri.parse("googleapp://lens"))
     val canLaunchExternal =
         runCatching { externalLensIntent.resolveActivity(context.packageManager) != null }
@@ -1156,14 +1190,6 @@ private fun launchGoogleLens(
     if (canLaunchExternal) {
         val launched = runCatching {
             context.startActivity(externalLensIntent)
-            true
-        }.getOrDefault(false)
-        if (launched) return
-    }
-
-    if (context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) {
-        val launched = runCatching {
-            context.startActivity(Intent(context, LensSearchActivity::class.java))
             true
         }.getOrDefault(false)
         if (launched) return

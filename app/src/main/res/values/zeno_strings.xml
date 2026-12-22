@@ -254,14 +254,22 @@
     <!-- Spaces: snackbar after deleting a Space; %1$s is its name. -->
     <string name="zeno_space_deleted">Deleted %1$s</string>
     <!-- Spaces: accent colour names, for accessibility. -->
-    <string name="zeno_accent_ember">Ember</string>
-    <string name="zeno_accent_rose">Rose</string>
-    <string name="zeno_accent_violet">Violet</string>
-    <string name="zeno_accent_blue">Blue</string>
-    <string name="zeno_accent_teal">Teal</string>
-    <string name="zeno_accent_green">Green</string>
-    <string name="zeno_accent_amber">Amber</string>
-    <string name="zeno_accent_slate">Slate</string>
+    <string name="zeno_accent_claude_clay">Claude Clay</string>
+    <string name="zeno_accent_chatgpt_emerald">ChatGPT Emerald</string>
+    <string name="zeno_accent_spotify_green">Spotify Green</string>
+    <string name="zeno_accent_soft_electric_violet">Soft Electric Violet</string>
+    <string name="zeno_accent_claude_sky_blue">Claude Sky Blue</string>
+    <string name="zeno_accent_lavender">Lavender</string>
+    <string name="zeno_accent_mint_teal">Mint Teal</string>
+    <string name="zeno_accent_soft_amber">Soft Amber</string>
+    <string name="zeno_accent_arc_blue">Arc Blue</string>
+    <string name="zeno_accent_peach_coral">Peach Coral</string>
+    <string name="zeno_accent_sage_green">Sage Green</string>
+    <string name="zeno_accent_ocean_teal">Ocean Teal</string>
+    <string name="zeno_accent_midnight_indigo">Midnight Indigo</string>
+    <string name="zeno_accent_rose_pink">Rose Pink</string>
+    <string name="zeno_accent_neon_cyan">Neon Cyan</string>
+    <string name="zeno_accent_warm_terracotta">Warm Terracotta</string>
     <!-- Zen Sync: the settings section (Settings > Sync) and its entry in Customize > Sidebar. -->
     <string name="zeno_zen_sync">Zen Sync</string>
     <string name="zeno_zen_desktop">On Zen desktop</string>
@@ -673,6 +681,7 @@
     <string name="zeno_widget_google_search">Google Search</string>
     <string name="zeno_widget_google_logo_desc">Open Google</string>
     <string name="zeno_widget_google_search_desc">Search with Google</string>
+    <string name="zeno_widget_google_ai_mode_desc">Google AI Mode</string>
     <string name="zeno_widget_google_voice_desc">Voice search</string>
     <string name="zeno_widget_google_lens_desc">Google Lens</string>
     <string name="zeno_widget_quick_search">Search</string>
