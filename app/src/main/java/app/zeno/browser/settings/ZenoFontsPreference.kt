@@ -303,8 +303,8 @@ private fun ZenoFontsPickerScreen() {
                                 customName = customName,
                                 replaceEntryId = preview.replaceEntry?.id,
                                 applyImmediately = !isReplacing ||
-                                    (preview.scope == ZenoFontScope.APP && appFontKey == preview.replaceEntry?.key) ||
-                                    (preview.scope == ZenoFontScope.BROWSING && browsingFontKey == preview.replaceEntry?.key),
+                                    (preview.scope == ZenoFontScope.APP && appFontKey == preview.replaceEntry.key) ||
+                                    (preview.scope == ZenoFontScope.BROWSING && browsingFontKey == preview.replaceEntry.key),
                             )
                         }
                     if (preview.scope == ZenoFontScope.BROWSING) {

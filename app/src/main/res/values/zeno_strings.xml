@@ -847,7 +847,9 @@
     <string name="zeno_fonts_section_browsing">Browsing</string>
     <string name="zeno_fonts_section_browsing_desc">Applied to websites and typing fields. Select System Default to preserve original website fonts.</string>
     <string name="zeno_font_swish">SWISH Bold</string>
-    <string name="zeno_font_swish_desc">Bundled SWISH custom font applied across headings, body text, UI labels, and typing inputs.</string>
+    <string name="zeno_font_swish_desc">Bundled SWISH Bold custom font applied across headings, body text, UI labels, and typing inputs.</string>
+    <string name="zeno_font_swish_regular">SWISH Regular</string>
+    <string name="zeno_font_swish_regular_desc">Bundled SWISH Regular custom font applied across headings, body text, UI labels, and typing inputs.</string>
     <string name="zeno_font_anthropic">Newsreader Serif</string>
     <string name="zeno_font_anthropic_desc">Claude-style literary serif typography across headings, body text, UI labels, and typing inputs.</string>
     <string name="zeno_font_system">System Default</string>

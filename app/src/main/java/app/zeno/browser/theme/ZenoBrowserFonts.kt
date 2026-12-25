@@ -38,6 +38,8 @@ data class ZenoBrowserFont(
 object ZenoFontFamilies {
     val SWISH: FontFamily = SwishFontFamily
 
+    val SWISHRegular: FontFamily = SwishRegularFontFamily
+
     val Newsreader: FontFamily = ZenoFontFamily
 
     val SourceSans3: FontFamily =
@@ -71,6 +73,7 @@ object ZenoFontFamilies {
  */
 object ZenoBrowserFonts {
     const val KEY_SWISH = "swish"
+    const val KEY_SWISH_REGULAR = "swish_regular"
     const val KEY_ANTHROPIC = "anthropic"
     const val DEFAULT_FONT_KEY = KEY_SWISH
     const val KEY_SYSTEM = "system"
@@ -106,6 +109,12 @@ object ZenoBrowserFonts {
                 nameRes = R.string.zeno_font_swish,
                 descriptionRes = R.string.zeno_font_swish_desc,
                 sampleText = "Aa Bb Cc — SWISH Bold",
+            ),
+            ZenoBrowserFont(
+                key = KEY_SWISH_REGULAR,
+                nameRes = R.string.zeno_font_swish_regular,
+                descriptionRes = R.string.zeno_font_swish_regular_desc,
+                sampleText = "Aa Bb Cc — SWISH Regular",
             ),
             ZenoBrowserFont(
                 key = KEY_ANTHROPIC,
@@ -302,6 +311,7 @@ object ZenoBrowserFonts {
         }
         return when (fontKey) {
             KEY_SWISH -> ZenoFontFamilies.SWISH
+            KEY_SWISH_REGULAR -> ZenoFontFamilies.SWISHRegular
             KEY_ANTHROPIC, KEY_SERIF -> ZenoFontFamilies.Newsreader
             else -> FontFamily.Default
         }
@@ -314,6 +324,7 @@ object ZenoBrowserFonts {
         }
         return when (fontKey) {
             KEY_SWISH -> ZenoFontFamilies.SWISH
+            KEY_SWISH_REGULAR -> ZenoFontFamilies.SWISHRegular
             KEY_ANTHROPIC, KEY_SERIF -> ZenoFontFamilies.Newsreader
             else -> FontFamily.Default
         }
@@ -351,6 +362,10 @@ object ZenoBrowserFonts {
 
         if (fontKey == KEY_SWISH) {
             return SwishTypography
+        }
+
+        if (fontKey == KEY_SWISH_REGULAR) {
+            return SwishRegularTypography
         }
 
         if (fontKey == KEY_ANTHROPIC) {

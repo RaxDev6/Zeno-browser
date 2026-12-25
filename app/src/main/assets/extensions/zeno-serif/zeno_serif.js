@@ -44,6 +44,31 @@
     );
   }
 
+  function buildSwishRegularCss() {
+    const swishUrl = browser.runtime.getURL("fonts/swish_regular.ttf");
+    return (
+      "@font-face {" +
+      " font-family: 'ZenoSwishRegular';" +
+      " src: url('" + swishUrl + "') format('truetype');" +
+      " font-weight: 400; font-style: normal; font-display: swap; }\n" +
+      "@font-face {" +
+      " font-family: 'ZenoSwishRegular';" +
+      " src: url('" + swishUrl + "') format('truetype');" +
+      " font-weight: 500; font-style: normal; font-display: swap; }\n" +
+      "@font-face {" +
+      " font-family: 'ZenoSwishRegular';" +
+      " src: url('" + swishUrl + "') format('truetype');" +
+      " font-weight: 600; font-style: normal; font-display: swap; }\n" +
+      "@font-face {" +
+      " font-family: 'ZenoSwishRegular';" +
+      " src: url('" + swishUrl + "') format('truetype');" +
+      " font-weight: 700; font-style: normal; font-display: swap; }\n" +
+      BASE_SELECTOR +
+      " { font-family: 'ZenoSwishRegular', sans-serif !important; }\n" +
+      "input, textarea, [contenteditable='true'] { letter-spacing: 0.01em; }\n"
+    );
+  }
+
   function buildSerifCss() {
     const regularUrl = browser.runtime.getURL("fonts/newsreader_regular.ttf");
     const mediumUrl = browser.runtime.getURL("fonts/newsreader_medium.ttf");
@@ -112,6 +137,7 @@
   function buildCss(font) {
     if (!font || font === "system") return null;
     if (font.startsWith("custom_")) return buildCustomCss(customFontDataUrl, customFontFormat);
+    if (font === "swish_regular") return buildSwishRegularCss();
     if (font === "anthropic" || font === "serif") return buildSerifCss();
     return buildSwishCss();
   }

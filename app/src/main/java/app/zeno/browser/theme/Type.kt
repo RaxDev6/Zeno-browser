@@ -42,6 +42,33 @@ val SwishFontFamily: FontFamily =
     )
 
 /**
+ * Bundled SWISH Regular custom font family (optional preset).
+ */
+val SwishRegularFontFamily: FontFamily =
+    FontFamily(
+        Font(
+            resId = R.font.swish_regular,
+            weight = FontWeight.Normal,
+            style = FontStyle.Normal,
+        ),
+        Font(
+            resId = R.font.swish_regular,
+            weight = FontWeight.Medium,
+            style = FontStyle.Normal,
+        ),
+        Font(
+            resId = R.font.swish_regular,
+            weight = FontWeight.SemiBold,
+            style = FontStyle.Normal,
+        ),
+        Font(
+            resId = R.font.swish_regular,
+            weight = FontWeight.Bold,
+            style = FontStyle.Normal,
+        ),
+    )
+
+/**
  * Bundled Newsreader literary serif family (static weights 400–700 + italics).
  */
 val ZenoFontFamily: FontFamily =
@@ -210,6 +237,9 @@ fun zenoTypography(fontFamily: FontFamily): Typography =
 
 /** Global Material 3 typography using [SwishFontFamily]. */
 val SwishTypography: Typography = zenoTypography(SwishFontFamily)
+
+/** Global Material 3 typography using [SwishRegularFontFamily]. */
+val SwishRegularTypography: Typography = zenoTypography(SwishRegularFontFamily)
 
 /** Global Material 3 typography using [ZenoFontFamily] (Newsreader serif). */
 val ZenoTypography: Typography = zenoTypography(ZenoFontFamily)
