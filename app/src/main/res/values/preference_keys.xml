@@ -750,7 +750,6 @@
     <string name="pref_key_category_about_support" translatable="false">pref_key_category_about_support</string>
     <string name="pref_key_zeno_themes" translatable="false">pref_key_zeno_themes</string>
     <string name="pref_key_zeno_fonts" translatable="false">pref_key_zeno_fonts</string>
-    <string name="pref_key_zeno_use_serif_on_websites" translatable="false">pref_key_zeno_use_serif_on_websites</string>
     <string name="pref_key_zeno_sidebar_settings" translatable="false">pref_key_zeno_sidebar_settings</string>
     <string name="pref_key_zeno_backup" translatable="false">pref_key_zeno_backup</string>
     <string name="pref_key_zeno_sync_settings" translatable="false">pref_key_zeno_sync_settings</string>

@@ -1341,13 +1341,6 @@ class Settings(
             default = false,
         )
 
-    /** Applies Zeno's bundled Newsreader serif font to browsed webpages. */
-    var useZenoSerifOnWebsites by
-        booleanPreference(
-            appContext.getPreferenceKey(R.string.pref_key_zeno_use_serif_on_websites),
-            default = true,
-        )
-
     /** Shows the manual search engine selector alongside the search input. */
     var showSearchEngineSelector by
         booleanPreference(

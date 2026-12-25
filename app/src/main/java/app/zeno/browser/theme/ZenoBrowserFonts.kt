@@ -63,9 +63,11 @@ object ZenoFontFamilies {
 /**
  * Browser typography manager for Zeno.
  *
- * Defaults to [DEFAULT_FONT_KEY] ("swish"), which globally applies the bundled
- * SWISH font ([SwishFontFamily]) across headings, body text, UI labels,
- * and typing inputs. Also manages a separate browsing font selection for websites.
+ * Manages two independent persistent font preferences:
+ * - [PREF_KEY_APP_FONT] (`appFont`): controls Zeno app UI typography.
+ * - [PREF_KEY_BROWSING_FONT] (`browsingFont`): controls website typography.
+ *
+ * Both default to [DEFAULT_FONT_KEY] ("swish"), using the bundled SWISH TTF asset.
  */
 object ZenoBrowserFonts {
     const val KEY_SWISH = "swish"
@@ -73,17 +75,26 @@ object ZenoBrowserFonts {
     const val DEFAULT_FONT_KEY = KEY_SWISH
     const val KEY_SYSTEM = "system"
     const val KEY_SERIF = "serif"
-    const val KEY_SMALL_CAPS = "small_caps"
 
     private const val PREFS_NAME = "zeno_browser_fonts"
-    private const val KEY_SELECTED_FONT = "selected_font_key"
-    private const val KEY_SELECTED_BROWSING_FONT = "selected_browsing_font_key"
+    const val PREF_KEY_APP_FONT = "appFont"
+    const val PREF_KEY_BROWSING_FONT = "browsingFont"
+    private const val LEGACY_KEY_SELECTED_FONT = "selected_font_key"
+    private const val LEGACY_KEY_SELECTED_BROWSING_FONT = "selected_browsing_font_key"
 
     private val _selectedFontKey = MutableStateFlow(DEFAULT_FONT_KEY)
     val selectedFontKey: StateFlow<String> = _selectedFontKey.asStateFlow()
+    val appFont: StateFlow<String> = selectedFontKey
 
     private val _selectedBrowsingFontKey = MutableStateFlow(DEFAULT_FONT_KEY)
     val selectedBrowsingFontKey: StateFlow<String> = _selectedBrowsingFontKey.asStateFlow()
+    val browsingFont: StateFlow<String> = selectedBrowsingFontKey
+
+    private val _customAppFonts = MutableStateFlow<List<CustomFontEntry>>(emptyList())
+    val customAppFonts: StateFlow<List<CustomFontEntry>> = _customAppFonts.asStateFlow()
+
+    private val _customBrowsingFonts = MutableStateFlow<List<CustomFontEntry>>(emptyList())
+    val customBrowsingFonts: StateFlow<List<CustomFontEntry>> = _customBrowsingFonts.asStateFlow()
 
     @Volatile
     private var loaded = false
@@ -94,7 +105,7 @@ object ZenoBrowserFonts {
                 key = KEY_SWISH,
                 nameRes = R.string.zeno_font_swish,
                 descriptionRes = R.string.zeno_font_swish_desc,
-                sampleText = "Aa Bb Cc — SWISH",
+                sampleText = "Aa Bb Cc — SWISH Bold",
             ),
             ZenoBrowserFont(
                 key = KEY_ANTHROPIC,
@@ -114,30 +125,80 @@ object ZenoBrowserFonts {
                 descriptionRes = R.string.zeno_font_serif_desc,
                 sampleText = "Aa Bb Cc — Newsreader",
             ),
-            ZenoBrowserFont(
-                key = KEY_SMALL_CAPS,
-                nameRes = R.string.zeno_font_small_caps,
-                descriptionRes = R.string.zeno_font_small_caps_desc,
-                sampleText = "Lᴀᴢʏ_Sʜʀᴇʏᴀs — Small Caps",
-            ),
         )
 
     private fun prefs(context: Context): SharedPreferences =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    private fun isBundledKey(key: String?): Boolean = key != null && all.any { it.key == key }
+
+    private fun sanitizeKey(
+        key: String?,
+        customEntries: List<CustomFontEntry>,
+    ): String {
+        if (key != null && (isBundledKey(key) || customEntries.any { it.key == key })) {
+            return key
+        }
+        return DEFAULT_FONT_KEY
+    }
+
+    fun customFontForKey(key: String?): CustomFontEntry? {
+        if (key == null) return null
+        return _customAppFonts.value.firstOrNull { it.key == key }
+            ?: _customBrowsingFonts.value.firstOrNull { it.key == key }
+    }
+
+    fun customFonts(scope: ZenoFontScope): List<CustomFontEntry> =
+        when (scope) {
+            ZenoFontScope.APP -> _customAppFonts.value
+            ZenoFontScope.BROWSING -> _customBrowsingFonts.value
+        }
+
+    fun displayName(
+        context: Context,
+        key: String,
+    ): String {
+        customFontForKey(key)?.let { return it.name }
+        return context.getString(of(key).nameRes)
+    }
 
     fun ensureLoaded(context: Context) {
         if (!loaded) {
             synchronized(this) {
                 if (!loaded) {
                     val preferences = allowDiskReads { prefs(context) }
+                    val appCustom = ZenoCustomFontStorage.loadEntries(context, ZenoFontScope.APP)
+                    val browsingCustom = ZenoCustomFontStorage.loadEntries(context, ZenoFontScope.BROWSING)
+                    appCustom.forEach { warmCustomFontFamily(context, it) }
+                    browsingCustom.forEach { warmCustomFontFamily(context, it) }
+                    _customAppFonts.value = appCustom
+                    _customBrowsingFonts.value = browsingCustom
+
                     val savedApp = allowDiskReads {
-                        preferences.getString(KEY_SELECTED_FONT, DEFAULT_FONT_KEY) ?: DEFAULT_FONT_KEY
+                        if (preferences.contains(PREF_KEY_APP_FONT)) {
+                            preferences.getString(PREF_KEY_APP_FONT, DEFAULT_FONT_KEY)
+                        } else {
+                            preferences.getString(LEGACY_KEY_SELECTED_FONT, DEFAULT_FONT_KEY)
+                        }
                     }
                     val savedBrowsing = allowDiskReads {
-                        preferences.getString(KEY_SELECTED_BROWSING_FONT, DEFAULT_FONT_KEY) ?: DEFAULT_FONT_KEY
+                        if (preferences.contains(PREF_KEY_BROWSING_FONT)) {
+                            preferences.getString(PREF_KEY_BROWSING_FONT, DEFAULT_FONT_KEY)
+                        } else {
+                            preferences.getString(LEGACY_KEY_SELECTED_BROWSING_FONT, DEFAULT_FONT_KEY)
+                        }
                     }
-                    _selectedFontKey.value = if (all.any { it.key == savedApp }) savedApp else DEFAULT_FONT_KEY
-                    _selectedBrowsingFontKey.value = if (all.any { it.key == savedBrowsing }) savedBrowsing else DEFAULT_FONT_KEY
+                    val validApp = sanitizeKey(savedApp, appCustom)
+                    val validBrowsing = sanitizeKey(savedBrowsing, browsingCustom)
+                    _selectedFontKey.value = validApp
+                    _selectedBrowsingFontKey.value = validBrowsing
+
+                    if (!preferences.contains(PREF_KEY_APP_FONT) || !preferences.contains(PREF_KEY_BROWSING_FONT)) {
+                        preferences.edit()
+                            .putString(PREF_KEY_APP_FONT, validApp)
+                            .putString(PREF_KEY_BROWSING_FONT, validBrowsing)
+                            .apply()
+                    }
                     loaded = true
                 }
             }
@@ -148,8 +209,9 @@ object ZenoBrowserFonts {
         context: Context,
         key: String,
     ) {
-        val validKey = if (all.any { it.key == key }) key else DEFAULT_FONT_KEY
-        prefs(context).edit().putString(KEY_SELECTED_FONT, validKey).apply()
+        ensureLoaded(context)
+        val validKey = sanitizeKey(key, _customAppFonts.value)
+        prefs(context).edit().putString(PREF_KEY_APP_FONT, validKey).apply()
         _selectedFontKey.value = validKey
         loaded = true
     }
@@ -158,31 +220,124 @@ object ZenoBrowserFonts {
         context: Context,
         key: String,
     ) {
-        val validKey = if (all.any { it.key == key }) key else DEFAULT_FONT_KEY
-        prefs(context).edit().putString(KEY_SELECTED_BROWSING_FONT, validKey).apply()
+        ensureLoaded(context)
+        val validKey = sanitizeKey(key, _customBrowsingFonts.value)
+        prefs(context).edit().putString(PREF_KEY_BROWSING_FONT, validKey).apply()
         _selectedBrowsingFontKey.value = validKey
         loaded = true
+    }
+
+    fun saveCustomFont(
+        context: Context,
+        scope: ZenoFontScope,
+        candidate: ValidatedFontCandidate,
+        customName: String,
+        replaceEntryId: String? = null,
+        applyImmediately: Boolean = true,
+    ): CustomFontEntry {
+        ensureLoaded(context)
+        val saved =
+            ZenoCustomFontStorage.commitImport(
+                context = context,
+                scope = scope,
+                candidate = candidate,
+                customName = customName,
+                replaceEntryId = replaceEntryId,
+            )
+        synchronized(customFamilyMemo) {
+            customFamilyMemo["${saved.key}:${saved.sha256}"] = candidate.fontFamily
+        }
+        val updatedList = ZenoCustomFontStorage.loadEntries(context, scope)
+        when (scope) {
+            ZenoFontScope.APP -> {
+                _customAppFonts.value = updatedList
+                if (applyImmediately || _selectedFontKey.value == saved.key) {
+                    selectFont(context, saved.key)
+                }
+            }
+            ZenoFontScope.BROWSING -> {
+                _customBrowsingFonts.value = updatedList
+                if (applyImmediately || _selectedBrowsingFontKey.value == saved.key) {
+                    selectBrowsingFont(context, saved.key)
+                }
+            }
+        }
+        return saved
+    }
+
+    fun deleteCustomFont(
+        context: Context,
+        scope: ZenoFontScope,
+        entry: CustomFontEntry,
+    ): Boolean {
+        ensureLoaded(context)
+        ZenoCustomFontStorage.deleteEntry(context, scope, entry.id)
+        val updatedList = ZenoCustomFontStorage.loadEntries(context, scope)
+        var resetActive = false
+        when (scope) {
+            ZenoFontScope.APP -> {
+                _customAppFonts.value = updatedList
+                if (_selectedFontKey.value == entry.key) {
+                    selectFont(context, DEFAULT_FONT_KEY)
+                    resetActive = true
+                }
+            }
+            ZenoFontScope.BROWSING -> {
+                _customBrowsingFonts.value = updatedList
+                if (_selectedBrowsingFontKey.value == entry.key) {
+                    selectBrowsingFont(context, DEFAULT_FONT_KEY)
+                    resetActive = true
+                }
+            }
+        }
+        return resetActive
     }
 
     fun of(key: String): ZenoBrowserFont = all.firstOrNull { it.key == key } ?: all.first()
 
     /** The UI / heading font family for [fontKey], used for previews and headings. */
-    fun uiFontFamily(fontKey: String): FontFamily =
-        when (fontKey) {
+    fun uiFontFamily(fontKey: String): FontFamily {
+        customFontForKey(fontKey)?.let { entry ->
+            return fontFamilyCacheLookup(entry)
+        }
+        return when (fontKey) {
             KEY_SWISH -> ZenoFontFamilies.SWISH
             KEY_ANTHROPIC, KEY_SERIF -> ZenoFontFamilies.Newsreader
-            KEY_SMALL_CAPS -> ZenoFontFamilies.SourceSans3
             else -> FontFamily.Default
         }
+    }
 
     /** The reading / body font family for [fontKey], used for body copy. */
-    fun readingFontFamily(fontKey: String): FontFamily =
-        when (fontKey) {
+    fun readingFontFamily(fontKey: String): FontFamily {
+        customFontForKey(fontKey)?.let { entry ->
+            return fontFamilyCacheLookup(entry)
+        }
+        return when (fontKey) {
             KEY_SWISH -> ZenoFontFamilies.SWISH
             KEY_ANTHROPIC, KEY_SERIF -> ZenoFontFamilies.Newsreader
-            KEY_SMALL_CAPS -> ZenoFontFamilies.SourceSans3
             else -> FontFamily.Default
         }
+    }
+
+    private fun fontFamilyCacheLookup(entry: CustomFontEntry): FontFamily =
+        // Safe to resolve without Context once loaded into ZenoCustomFontStorage.familyCache.
+        cachedCustomFontFamily(entry) ?: FontFamily.Default
+
+    private val customFamilyMemo = mutableMapOf<String, FontFamily>()
+
+    private fun cachedCustomFontFamily(entry: CustomFontEntry): FontFamily? =
+        customFamilyMemo["${entry.key}:${entry.sha256}"]
+
+    fun warmCustomFontFamily(
+        context: Context,
+        entry: CustomFontEntry,
+    ): FontFamily {
+        val loadedFamily = ZenoCustomFontStorage.loadFontFamily(context, entry) ?: return FontFamily.Default
+        synchronized(customFamilyMemo) {
+            customFamilyMemo["${entry.key}:${entry.sha256}"] = loadedFamily
+        }
+        return loadedFamily
+    }
 
     /**
      * Applies the selected font preset to [base] Material 3 [Typography].
@@ -204,18 +359,10 @@ object ZenoBrowserFonts {
 
         val uiFamily = uiFontFamily(fontKey)
         val readingFamily = readingFontFamily(fontKey)
-        val uiFeatureSettings = if (fontKey == KEY_SMALL_CAPS) "smcp" else null
 
-        fun TextStyle.withUi(): TextStyle =
-            copy(
-                fontFamily = uiFamily,
-                fontFeatureSettings = uiFeatureSettings ?: fontFeatureSettings,
-            )
+        fun TextStyle.withUi(): TextStyle = copy(fontFamily = uiFamily)
 
-        fun TextStyle.withReading(): TextStyle =
-            copy(
-                fontFamily = readingFamily,
-            )
+        fun TextStyle.withReading(): TextStyle = copy(fontFamily = readingFamily)
 
         return base.copy(
             displayLarge = base.displayLarge.withUi(),
@@ -238,7 +385,7 @@ object ZenoBrowserFonts {
 
     /**
      * Applies the selected font preset to Fenix's [AcornTypography] so screens using
-     * `FirefoxTheme.typography.*` also render with Newsreader serif globally.
+     * `FirefoxTheme.typography.*` also render with the selected app font.
      */
     fun applyToAcornTypography(
         base: AcornTypography,
@@ -248,18 +395,10 @@ object ZenoBrowserFonts {
 
         val uiFamily = uiFontFamily(fontKey)
         val readingFamily = readingFontFamily(fontKey)
-        val uiFeatureSettings = if (fontKey == KEY_SMALL_CAPS) "smcp" else null
 
-        fun TextStyle.withUi(): TextStyle =
-            copy(
-                fontFamily = uiFamily,
-                fontFeatureSettings = uiFeatureSettings ?: fontFeatureSettings,
-            )
+        fun TextStyle.withUi(): TextStyle = copy(fontFamily = uiFamily)
 
-        fun TextStyle.withReading(): TextStyle =
-            copy(
-                fontFamily = readingFamily,
-            )
+        fun TextStyle.withReading(): TextStyle = copy(fontFamily = readingFamily)
 
         return AcornTypography(
             headline5 = base.headline5.withUi(),

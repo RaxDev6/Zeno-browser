@@ -4,21 +4,40 @@
 
   const STYLE_ID = "zeno-serif-style";
   let enabled = false;
-  let fontKey = "swish";
+  let fontKey = "system";
+  let customFontDataUrl = null;
+  let customFontFormat = "truetype";
+  let observer = null;
 
   const BASE_SELECTOR =
     ":is(body, p, div, span, a, li, dt, dd, blockquote, td, th, label, button, select, option, h1, h2, h3, h4, h5, h6, input, textarea, [contenteditable='true'])" +
     ":not(code):not(pre):not(kbd):not(samp):not(var):not(tt):not(code *):not(pre *)" +
+    ":not(math):not(math *):not(.katex):not(.katex *):not(.MathJax):not(.MathJax *)" +
+    ":not(.mjx-chtml):not(.mjx-chtml *):not(.mjx-math):not(.mjx-math *):not(mjx-container):not(mjx-container *)" +
+    ":not(svg):not(svg *):not([role='img'])" +
     ":not(.material-icons):not(.material-symbols-outlined):not(.material-symbols-rounded):not(.material-symbols-sharp)" +
-    ":not(.fa):not(.fas):not(.far):not(.fab):not([class*='icon']):not([class*='Icon']):not([class*='glyphicon']):not([data-icon])";
+    ":not(.fa):not(.fas):not(.far):not(.fab):not(.fa-solid):not(.fa-regular):not(.fa-brands):not(.bi):not([class*='fa-'])" +
+    ":not([class*='icon']):not([class*='Icon']):not([class*='glyphicon']):not([data-icon])";
 
   function buildSwishCss() {
-    const swishUrl = browser.runtime.getURL("fonts/swish_regular.ttf");
+    const swishUrl = browser.runtime.getURL("fonts/swish_bold.ttf");
     return (
       "@font-face {" +
       " font-family: 'ZenoSwish';" +
       " src: url('" + swishUrl + "') format('truetype');" +
       " font-weight: 400; font-style: normal; font-display: swap; }\n" +
+      "@font-face {" +
+      " font-family: 'ZenoSwish';" +
+      " src: url('" + swishUrl + "') format('truetype');" +
+      " font-weight: 500; font-style: normal; font-display: swap; }\n" +
+      "@font-face {" +
+      " font-family: 'ZenoSwish';" +
+      " src: url('" + swishUrl + "') format('truetype');" +
+      " font-weight: 600; font-style: normal; font-display: swap; }\n" +
+      "@font-face {" +
+      " font-family: 'ZenoSwish';" +
+      " src: url('" + swishUrl + "') format('truetype');" +
+      " font-weight: 700; font-style: normal; font-display: swap; }\n" +
       BASE_SELECTOR +
       " { font-family: 'ZenoSwish', sans-serif !important; }\n" +
       "input, textarea, [contenteditable='true'] { letter-spacing: 0.01em; }\n"
@@ -64,22 +83,59 @@
     );
   }
 
-  function buildSmallCapsCss() {
+  function buildCustomCss(dataUrl, format) {
+    if (!dataUrl) return null;
+    const fmt = format === "opentype" ? "opentype" : "truetype";
     return (
-      ":is(h1, h2, h3, h4, h5, h6, label, button, nav a)" +
-      ":not(code):not(pre):not(.material-icons):not([class*='icon']):not([class*='Icon']) {" +
-      " font-variant-caps: small-caps; font-feature-settings: 'smcp'; }\n"
+      "@font-face {" +
+      " font-family: 'ZenoCustom';" +
+      " src: url('" + dataUrl + "') format('" + fmt + "');" +
+      " font-weight: 400; font-style: normal; font-display: swap; }\n" +
+      "@font-face {" +
+      " font-family: 'ZenoCustom';" +
+      " src: url('" + dataUrl + "') format('" + fmt + "');" +
+      " font-weight: 500; font-style: normal; font-display: swap; }\n" +
+      "@font-face {" +
+      " font-family: 'ZenoCustom';" +
+      " src: url('" + dataUrl + "') format('" + fmt + "');" +
+      " font-weight: 600; font-style: normal; font-display: swap; }\n" +
+      "@font-face {" +
+      " font-family: 'ZenoCustom';" +
+      " src: url('" + dataUrl + "') format('" + fmt + "');" +
+      " font-weight: 700; font-style: normal; font-display: swap; }\n" +
+      BASE_SELECTOR +
+      " { font-family: 'ZenoCustom', sans-serif !important; }\n" +
+      "input, textarea, [contenteditable='true'] { letter-spacing: 0.01em; }\n"
     );
   }
 
   function buildCss(font) {
-    if (font === "system") return null;
+    if (!font || font === "system") return null;
+    if (font.startsWith("custom_")) return buildCustomCss(customFontDataUrl, customFontFormat);
     if (font === "anthropic" || font === "serif") return buildSerifCss();
-    if (font === "small_caps") return buildSmallCapsCss();
     return buildSwishCss();
   }
 
+  function stopObserver() {
+    if (observer) {
+      observer.disconnect();
+      observer = null;
+    }
+  }
+
+  function startObserver() {
+    if (observer || !document.documentElement) return;
+    observer = new MutationObserver(() => {
+      if (!enabled || fontKey === "system") return;
+      if (!document.getElementById(STYLE_ID)) {
+        injectStyle();
+      }
+    });
+    observer.observe(document.documentElement, { childList: true, subtree: false });
+  }
+
   function removeStyle() {
+    stopObserver();
     const existing = document.getElementById(STYLE_ID);
     if (existing && existing.parentNode) {
       existing.parentNode.removeChild(existing);
@@ -103,6 +159,7 @@
     if (style.textContent !== css) {
       style.textContent = css;
     }
+    startObserver();
   }
 
   function applyState() {
@@ -113,30 +170,37 @@
     injectStyle();
   }
 
-  function setState(nextEnabled, nextFont) {
-    enabled = !!nextEnabled;
+  function setState(nextEnabled, nextFont, nextDataUrl, nextFormat) {
     if (typeof nextFont === "string" && nextFont.length > 0) {
       fontKey = nextFont;
     }
+    if (typeof nextDataUrl === "string" && nextDataUrl.length > 0) {
+      customFontDataUrl = nextDataUrl;
+      customFontFormat = typeof nextFormat === "string" ? nextFormat : "truetype";
+    } else if (!fontKey.startsWith("custom_")) {
+      customFontDataUrl = null;
+      customFontFormat = "truetype";
+    }
+    enabled = !!nextEnabled && fontKey !== "system";
     applyState();
   }
 
   browser.runtime.onMessage.addListener((msg) => {
     if (msg && msg.type === "setZenoSerif") {
-      setState(msg.enabled, msg.font);
+      setState(msg.enabled, msg.font, msg.customFontDataUrl, msg.customFontFormat);
     }
   });
 
   browser.runtime
     .sendMessage({ type: "getZenoSerif" })
     .then((res) => {
-      if (res && typeof res.enabled === "boolean") {
-        setState(res.enabled, res.font);
+      if (res && typeof res.font === "string") {
+        setState(res.enabled, res.font, res.customFontDataUrl, res.customFontFormat);
       } else {
-        setState(true, "swish");
+        setState(false, "system", null, null);
       }
     })
     .catch(() => {
-      setState(true, "swish");
+      setState(false, "system", null, null);
     });
 })();

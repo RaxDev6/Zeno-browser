@@ -842,11 +842,11 @@
     <string name="zeno_category_fonts">Fonts</string>
     <string name="zeno_category_fonts_summary">Choose the typeface style used across Zeno</string>
     <string name="zeno_fonts_picker_subtitle">Choose fonts independently for the Zeno app UI and for browsing websites.</string>
-    <string name="zeno_fonts_section_app">App Font</string>
+    <string name="zeno_fonts_section_app">App</string>
     <string name="zeno_fonts_section_app_desc">Applied across the Zeno UI, menus, and text inputs.</string>
-    <string name="zeno_fonts_section_browsing">Browsing Font</string>
-    <string name="zeno_fonts_section_browsing_desc">Applied to websites when the website font toggle is enabled.</string>
-    <string name="zeno_font_swish">SWISH (Default)</string>
+    <string name="zeno_fonts_section_browsing">Browsing</string>
+    <string name="zeno_fonts_section_browsing_desc">Applied to websites and typing fields. Select System Default to preserve original website fonts.</string>
+    <string name="zeno_font_swish">SWISH Bold</string>
     <string name="zeno_font_swish_desc">Bundled SWISH custom font applied across headings, body text, UI labels, and typing inputs.</string>
     <string name="zeno_font_anthropic">Newsreader Serif</string>
     <string name="zeno_font_anthropic_desc">Claude-style literary serif typography across headings, body text, UI labels, and typing inputs.</string>
@@ -854,10 +854,27 @@
     <string name="zeno_font_system_desc">Uses the device\'s default Android typography.</string>
     <string name="zeno_font_serif">Serif</string>
     <string name="zeno_font_serif_desc">Classic serif typography across headings and body text.</string>
-    <string name="zeno_font_small_caps">Small Caps</string>
-    <string name="zeno_font_small_caps_desc">Applies OpenType small caps (Lᴀᴢʏ_Sʜʀᴇʏᴀs style) to headings and labels.</string>
-    <string name="zeno_use_serif_on_websites_title">Use Custom Font on Websites</string>
-    <string name="zeno_use_serif_on_websites_summary">Apply the selected browsing font to webpage text and typing fields while preserving code and icons.</string>
+    <string name="zeno_custom_font_add">Add Custom Font</string>
+    <string name="zeno_custom_font_add_desc">Import a .ttf or .otf font file from your device.</string>
+    <string name="zeno_custom_font_preview_title">Preview Custom Font</string>
+    <string name="zeno_custom_font_replace_title">Replace Custom Font</string>
+    <string name="zeno_custom_font_name_label">Font name</string>
+    <string name="zeno_custom_font_preview_headline">The quick brown fox jumps</string>
+    <string name="zeno_custom_font_preview_alphabet">Aa Bb Cc Dd Ee — 0123456789</string>
+    <string name="zeno_custom_font_preview_body">Preview how this typeface renders before applying it.</string>
+    <string name="zeno_custom_font_save_apply">Save &amp; Apply</string>
+    <string name="zeno_custom_font_replace_action">Replace</string>
+    <string name="zeno_custom_font_delete_action">Delete</string>
+    <string name="zeno_custom_font_delete_title">Delete Custom Font?</string>
+    <string name="zeno_custom_font_delete_in_use_msg">\"%1$s\" is currently in use. Deleting it will switch back to SWISH Bold.</string>
+    <string name="zeno_custom_font_delete_msg">Delete \"%1$s\" from this font list?</string>
+    <string name="zeno_custom_font_imported_desc">Imported %1$s custom font</string>
+    <string name="zeno_custom_font_error_invalid_format">Please select a valid .ttf or .otf font file.</string>
+    <string name="zeno_custom_font_error_corrupted">This font file appears to be invalid or corrupted.</string>
+    <string name="zeno_custom_font_error_too_large">Font file is too large (maximum 15 MB).</string>
+    <string name="zeno_custom_font_error_duplicate">This font has already been imported in this section.</string>
+    <string name="zeno_custom_font_error_unreadable">Unable to read the selected font file.</string>
+    <string name="zeno_custom_font_saved">Saved \"%1$s\"</string>
 
     <!-- Address Bar Quick Shortcuts -->
     <string name="zeno_group_address_shortcuts">Address bar shortcuts</string>

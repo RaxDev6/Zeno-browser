@@ -15,13 +15,28 @@ import androidx.compose.ui.unit.sp
 import org.mozilla.fenix.R
 
 /**
- * Bundled SWISH custom font family (default global typeface).
+ * Bundled SWISH Bold custom font family (default global typeface).
  */
 val SwishFontFamily: FontFamily =
     FontFamily(
         Font(
-            resId = R.font.swish_regular,
+            resId = R.font.swish_bold,
             weight = FontWeight.Normal,
+            style = FontStyle.Normal,
+        ),
+        Font(
+            resId = R.font.swish_bold,
+            weight = FontWeight.Medium,
+            style = FontStyle.Normal,
+        ),
+        Font(
+            resId = R.font.swish_bold,
+            weight = FontWeight.SemiBold,
+            style = FontStyle.Normal,
+        ),
+        Font(
+            resId = R.font.swish_bold,
+            weight = FontWeight.Bold,
             style = FontStyle.Normal,
         ),
     )
