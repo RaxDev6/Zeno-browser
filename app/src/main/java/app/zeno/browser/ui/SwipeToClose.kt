@@ -122,7 +122,15 @@ internal fun SwipeToClose(
     enabled: Boolean = true,
     content: @Composable (swiping: Boolean) -> Unit,
 ) {
-    val motion = LocalSidebarMotion.current
+    val baseMotion = LocalSidebarMotion.current
+    val motionPrefs = app.zeno.browser.motion.LocalMotionPreferences.current
+    val motion =
+        remember(baseMotion, motionPrefs) {
+            baseMotion.copy(
+                prefs = motionPrefs,
+                category = app.zeno.browser.motion.MotionCategory.Gestures,
+            )
+        }
     val haptics = LocalHapticFeedback.current
     // 1 docked left (close toward the left edge), -1 docked right (toward the right edge).
     val dir = LocalSidebarSide.current.dir
@@ -255,7 +263,15 @@ private fun androidx.compose.foundation.layout.BoxScope.CloseAffordance(
     progress: Float,
     armed: Boolean,
 ) {
-    val motion = LocalSidebarMotion.current
+    val baseMotion = LocalSidebarMotion.current
+    val motionPrefs = app.zeno.browser.motion.LocalMotionPreferences.current
+    val motion =
+        remember(baseMotion, motionPrefs) {
+            baseMotion.copy(
+                prefs = motionPrefs,
+                category = app.zeno.browser.motion.MotionCategory.Gestures,
+            )
+        }
     val colors = MaterialTheme.colorScheme
     // The trail follows the Space theme (ticket 45): under one it is a see-through layer of the
     // text colour, so the frame's gradient shows through where the row sits; with themes off it

@@ -417,7 +417,7 @@ private fun Modifier.addressSwipes(
                     action = armed
                 }
                 if (vertical != null) {
-                    scope.launch { follow.animateTo(Offset.Zero, motion.springSettle(Offset.VisibilityThreshold)) }
+                    scope.launch { follow.animateTo(Offset.Zero, gestureMotion.springSettle(Offset.VisibilityThreshold)) }
                     action?.let(currentOnIntent)
                 }
             }

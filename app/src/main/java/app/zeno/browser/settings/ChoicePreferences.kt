@@ -225,13 +225,29 @@ class RadiusPreference(
         ) {
             options.filter { it.value in offered }.forEach { option ->
                 val chosen = option.value == selected
+                val motion = app.zeno.browser.motion.rememberMotionPreferences()
+                val borderColor by androidx.compose.animation.animateColorAsState(
+                    targetValue = if (chosen) colors.primary else colors.outlineVariant,
+                    animationSpec = motion.fade(app.zeno.browser.motion.ZenoDurations.SELECTION, app.zeno.browser.motion.MotionCategory.Settings),
+                    label = "pickerBorderColor",
+                )
+                val bgColor by androidx.compose.animation.animateColorAsState(
+                    targetValue = if (chosen) colors.primaryContainer.copy(alpha = 0.4f) else Color.Transparent,
+                    animationSpec = motion.fade(app.zeno.browser.motion.ZenoDurations.SELECTION, app.zeno.browser.motion.MotionCategory.Settings),
+                    label = "pickerBgColor",
+                )
+                val iconTint by androidx.compose.animation.animateColorAsState(
+                    targetValue = if (chosen) colors.primary else colors.onSurfaceVariant,
+                    animationSpec = motion.fade(app.zeno.browser.motion.ZenoDurations.SELECTION, app.zeno.browser.motion.MotionCategory.Settings),
+                    label = "pickerIconTint",
+                )
                 Column(
                     modifier =
                         Modifier
                             .weight(1f)
                             .clip(shape)
-                            .border(if (chosen) 2.dp else 1.dp, if (chosen) colors.primary else colors.outlineVariant, shape)
-                            .background(if (chosen) colors.primaryContainer.copy(alpha = 0.4f) else Color.Transparent)
+                            .border(if (chosen) 2.dp else 1.dp, borderColor, shape)
+                            .background(bgColor)
                             .selectable(selected = chosen, role = Role.RadioButton) { choose(option.value) }
                             .padding(horizontal = 8.dp, vertical = 12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -241,7 +257,7 @@ class RadiusPreference(
                             painter = painterResource(it),
                             contentDescription = null,
                             modifier = Modifier.size(40.dp),
-                            tint = if (chosen) colors.primary else colors.onSurfaceVariant,
+                            tint = iconTint,
                         )
                         Spacer(Modifier.height(6.dp))
                     }
