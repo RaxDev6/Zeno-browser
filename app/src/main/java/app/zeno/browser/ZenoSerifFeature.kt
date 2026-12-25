@@ -5,6 +5,7 @@
 package app.zeno.browser
 
 import android.content.Context
+import app.zeno.browser.theme.ZenoBrowserFonts
 import mozilla.components.concept.engine.Engine
 import mozilla.components.concept.engine.webextension.MessageHandler
 import mozilla.components.concept.engine.webextension.Port
@@ -13,9 +14,9 @@ import org.json.JSONObject
 import org.mozilla.fenix.ext.components
 
 /**
- * Built-in WebExtension controller that applies Zeno's bundled Newsreader serif font
- * (`@font-face 'ZenoSerif'`) to webpage body text and typing inputs while leaving
- * monospace code blocks and icon fonts untouched.
+ * Built-in WebExtension controller that applies Zeno's bundled custom fonts
+ * (`@font-face 'ZenoSwish'` or `'ZenoSerif'`) to webpage body text and typing inputs
+ * while leaving monospace code blocks and icon fonts untouched.
  */
 object ZenoSerifFeature {
     private const val EXTENSION_ID = "serif-font@zeno.app"
@@ -35,20 +36,35 @@ object ZenoSerifFeature {
     @Volatile
     private var lastRequestedEnabled: Boolean? = null
 
-    /** Registers the built-in extension and syncs the persisted website serif font preference. */
+    @Volatile
+    private var lastRequestedFont: String? = null
+
+    private fun buildPayload(
+        enabled: Boolean,
+        fontKey: String,
+    ): JSONObject =
+        JSONObject()
+            .put("enabled", enabled)
+            .put("font", fontKey)
+
+    /** Registers the built-in extension and syncs the persisted website font preferences. */
     fun syncAtStartup(
         context: Context,
         engine: Engine,
     ) {
+        ZenoBrowserFonts.ensureLoaded(context)
         val enabled = context.components.settings.useZenoSerifOnWebsites
+        val fontKey = ZenoBrowserFonts.selectedBrowsingFontKey.value
         lastRequestedEnabled = enabled
+        lastRequestedFont = fontKey
 
         controller.registerBackgroundMessageHandler(
             object : MessageHandler {
                 override fun onPortConnected(port: Port) {
                     backgroundPort = port
                     val currentEnabled = lastRequestedEnabled ?: context.components.settings.useZenoSerifOnWebsites
-                    port.postMessage(JSONObject().put("enabled", currentEnabled))
+                    val currentFont = lastRequestedFont ?: ZenoBrowserFonts.selectedBrowsingFontKey.value
+                    port.postMessage(buildPayload(currentEnabled, currentFont))
                 }
 
                 override fun onPortDisconnected(port: Port) {
@@ -64,12 +80,32 @@ object ZenoSerifFeature {
         }
     }
 
-    /** Toggles the webpage serif font override immediately across all open tabs. */
+    /** Toggles the webpage font override immediately across all open tabs. */
     fun setEnabled(
         context: Context,
         enabled: Boolean,
     ) {
+        ZenoBrowserFonts.ensureLoaded(context)
+        val fontKey = lastRequestedFont ?: ZenoBrowserFonts.selectedBrowsingFontKey.value
+        sync(context, enabled, fontKey)
+    }
+
+    /** Updates the browsing font family immediately across all open tabs. */
+    fun setFont(
+        context: Context,
+        fontKey: String,
+    ) {
+        val enabled = lastRequestedEnabled ?: context.components.settings.useZenoSerifOnWebsites
+        sync(context, enabled, fontKey)
+    }
+
+    private fun sync(
+        context: Context,
+        enabled: Boolean,
+        fontKey: String,
+    ) {
         lastRequestedEnabled = enabled
+        lastRequestedFont = fontKey
         val engine = context.components.core.engine
 
         if (!enabled && backgroundPort == null) {
@@ -79,7 +115,7 @@ object ZenoSerifFeature {
         controller.install(
             engine,
             onSuccess = {
-                val payload = JSONObject().put("enabled", enabled)
+                val payload = buildPayload(enabled, fontKey)
                 val port = backgroundPort
                 if (port != null) {
                     port.postMessage(payload)

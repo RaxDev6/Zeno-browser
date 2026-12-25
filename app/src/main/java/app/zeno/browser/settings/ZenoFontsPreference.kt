@@ -107,7 +107,8 @@ private class ZenoFontsPickerPreference(context: Context) : Preference(context) 
 private fun ZenoFontsPickerScreen() {
     val context = LocalContext.current
     LaunchedEffect(context) { ZenoBrowserFonts.ensureLoaded(context) }
-    val selectedKey by ZenoBrowserFonts.selectedFontKey.collectAsState()
+    val selectedAppFontKey by ZenoBrowserFonts.selectedFontKey.collectAsState()
+    val selectedBrowsingFontKey by ZenoBrowserFonts.selectedBrowsingFontKey.collectAsState()
     var useSerifOnWebsites by remember(context) {
         mutableStateOf(context.components.settings.useZenoSerifOnWebsites)
     }
@@ -127,6 +128,26 @@ private fun ZenoFontsPickerScreen() {
             modifier = Modifier.padding(horizontal = 4.dp),
         )
 
+        FontSectionHeader(
+            title = stringResource(R.string.zeno_fonts_section_app),
+            subtitle = stringResource(R.string.zeno_fonts_section_app_desc),
+        )
+
+        ZenoBrowserFonts.all.forEach { font ->
+            FontPreviewCard(
+                font = font,
+                isSelected = font.key == selectedAppFontKey,
+                onClick = { ZenoBrowserFonts.selectFont(context, font.key) },
+            )
+        }
+
+        Spacer(Modifier.height(8.dp))
+
+        FontSectionHeader(
+            title = stringResource(R.string.zeno_fonts_section_browsing),
+            subtitle = stringResource(R.string.zeno_fonts_section_browsing_desc),
+        )
+
         WebsiteSerifToggleCard(
             checked = useSerifOnWebsites,
             onCheckedChange = { enabled ->
@@ -139,12 +160,38 @@ private fun ZenoFontsPickerScreen() {
         ZenoBrowserFonts.all.forEach { font ->
             FontPreviewCard(
                 font = font,
-                isSelected = font.key == selectedKey,
-                onClick = { ZenoBrowserFonts.selectFont(context, font.key) },
+                isSelected = font.key == selectedBrowsingFontKey,
+                onClick = {
+                    ZenoBrowserFonts.selectBrowsingFont(context, font.key)
+                    ZenoSerifFeature.setFont(context, font.key)
+                },
             )
         }
 
         Spacer(Modifier.height(16.dp))
+    }
+}
+
+@Composable
+private fun FontSectionHeader(
+    title: String,
+    subtitle: String,
+) {
+    val colors = MaterialTheme.colorScheme
+    Column(
+        modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+            color = colors.primary,
+        )
+        Text(
+            text = subtitle,
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.onSurfaceVariant,
+        )
     }
 }
 

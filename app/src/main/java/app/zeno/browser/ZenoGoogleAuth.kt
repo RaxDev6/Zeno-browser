@@ -140,8 +140,14 @@ object ZenoGoogleAuth {
         val host = uri.host?.lowercase() ?: return null
         val isGoogleHost = host == "google.com" || host == "www.google.com" || host.matches(GOOGLE_HOST_REGEX)
         if (!isGoogleHost) return null
-        if (uri.path?.startsWith("/search") != true) return null
-        if (uri.getQueryParameter("authuser") != null) return null
+        val path = uri.path ?: return null
+        if (path != "/search" && path != "/search/") return null
+        if (uri.getQueryParameter("authuser") != null ||
+            uri.getQueryParameter("sei") != null ||
+            uri.getQueryParameter("sxsrf") != null
+        ) {
+            return null
+        }
         return uri.buildUpon().appendQueryParameter("authuser", targetEmail).build().toString()
     }
 

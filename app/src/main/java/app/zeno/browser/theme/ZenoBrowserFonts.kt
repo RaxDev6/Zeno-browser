@@ -29,12 +29,15 @@ data class ZenoBrowserFont(
 )
 
 /**
- * Bundled Google Fonts for Zeno typography:
- * - Literary Serif (global default): Newsreader (weights 400–700 + italics)
+ * Bundled fonts for Zeno typography:
+ * - SWISH (global default): bundled SWISH-Regular.ttf
+ * - Literary Serif: Newsreader (weights 400–700 + italics)
  * - Optional preset support: Source Sans 3 (weights 400–600)
  */
 @OptIn(ExperimentalTextApi::class)
 object ZenoFontFamilies {
+    val SWISH: FontFamily = SwishFontFamily
+
     val Newsreader: FontFamily = ZenoFontFamily
 
     val SourceSans3: FontFamily =
@@ -60,21 +63,27 @@ object ZenoFontFamilies {
 /**
  * Browser typography manager for Zeno.
  *
- * Defaults to [DEFAULT_FONT_KEY] ("anthropic"), which globally applies the bundled
- * Newsreader literary serif font ([ZenoFontFamily]) across headings, body text, UI labels,
- * and typing inputs.
+ * Defaults to [DEFAULT_FONT_KEY] ("swish"), which globally applies the bundled
+ * SWISH font ([SwishFontFamily]) across headings, body text, UI labels,
+ * and typing inputs. Also manages a separate browsing font selection for websites.
  */
 object ZenoBrowserFonts {
-    const val DEFAULT_FONT_KEY = "anthropic"
+    const val KEY_SWISH = "swish"
+    const val KEY_ANTHROPIC = "anthropic"
+    const val DEFAULT_FONT_KEY = KEY_SWISH
     const val KEY_SYSTEM = "system"
     const val KEY_SERIF = "serif"
     const val KEY_SMALL_CAPS = "small_caps"
 
     private const val PREFS_NAME = "zeno_browser_fonts"
     private const val KEY_SELECTED_FONT = "selected_font_key"
+    private const val KEY_SELECTED_BROWSING_FONT = "selected_browsing_font_key"
 
     private val _selectedFontKey = MutableStateFlow(DEFAULT_FONT_KEY)
     val selectedFontKey: StateFlow<String> = _selectedFontKey.asStateFlow()
+
+    private val _selectedBrowsingFontKey = MutableStateFlow(DEFAULT_FONT_KEY)
+    val selectedBrowsingFontKey: StateFlow<String> = _selectedBrowsingFontKey.asStateFlow()
 
     @Volatile
     private var loaded = false
@@ -82,7 +91,13 @@ object ZenoBrowserFonts {
     val all: List<ZenoBrowserFont> =
         listOf(
             ZenoBrowserFont(
-                key = DEFAULT_FONT_KEY,
+                key = KEY_SWISH,
+                nameRes = R.string.zeno_font_swish,
+                descriptionRes = R.string.zeno_font_swish_desc,
+                sampleText = "Aa Bb Cc — SWISH",
+            ),
+            ZenoBrowserFont(
+                key = KEY_ANTHROPIC,
                 nameRes = R.string.zeno_font_anthropic,
                 descriptionRes = R.string.zeno_font_anthropic_desc,
                 sampleText = "Aa Bb Cc — Newsreader Serif",
@@ -114,10 +129,15 @@ object ZenoBrowserFonts {
         if (!loaded) {
             synchronized(this) {
                 if (!loaded) {
-                    val saved = allowDiskReads {
-                        prefs(context).getString(KEY_SELECTED_FONT, DEFAULT_FONT_KEY) ?: DEFAULT_FONT_KEY
+                    val preferences = allowDiskReads { prefs(context) }
+                    val savedApp = allowDiskReads {
+                        preferences.getString(KEY_SELECTED_FONT, DEFAULT_FONT_KEY) ?: DEFAULT_FONT_KEY
                     }
-                    _selectedFontKey.value = if (all.any { it.key == saved }) saved else DEFAULT_FONT_KEY
+                    val savedBrowsing = allowDiskReads {
+                        preferences.getString(KEY_SELECTED_BROWSING_FONT, DEFAULT_FONT_KEY) ?: DEFAULT_FONT_KEY
+                    }
+                    _selectedFontKey.value = if (all.any { it.key == savedApp }) savedApp else DEFAULT_FONT_KEY
+                    _selectedBrowsingFontKey.value = if (all.any { it.key == savedBrowsing }) savedBrowsing else DEFAULT_FONT_KEY
                     loaded = true
                 }
             }
@@ -134,12 +154,23 @@ object ZenoBrowserFonts {
         loaded = true
     }
 
+    fun selectBrowsingFont(
+        context: Context,
+        key: String,
+    ) {
+        val validKey = if (all.any { it.key == key }) key else DEFAULT_FONT_KEY
+        prefs(context).edit().putString(KEY_SELECTED_BROWSING_FONT, validKey).apply()
+        _selectedBrowsingFontKey.value = validKey
+        loaded = true
+    }
+
     fun of(key: String): ZenoBrowserFont = all.firstOrNull { it.key == key } ?: all.first()
 
     /** The UI / heading font family for [fontKey], used for previews and headings. */
     fun uiFontFamily(fontKey: String): FontFamily =
         when (fontKey) {
-            DEFAULT_FONT_KEY, KEY_SERIF -> ZenoFontFamilies.Newsreader
+            KEY_SWISH -> ZenoFontFamilies.SWISH
+            KEY_ANTHROPIC, KEY_SERIF -> ZenoFontFamilies.Newsreader
             KEY_SMALL_CAPS -> ZenoFontFamilies.SourceSans3
             else -> FontFamily.Default
         }
@@ -147,7 +178,8 @@ object ZenoBrowserFonts {
     /** The reading / body font family for [fontKey], used for body copy. */
     fun readingFontFamily(fontKey: String): FontFamily =
         when (fontKey) {
-            DEFAULT_FONT_KEY, KEY_SERIF -> ZenoFontFamilies.Newsreader
+            KEY_SWISH -> ZenoFontFamilies.SWISH
+            KEY_ANTHROPIC, KEY_SERIF -> ZenoFontFamilies.Newsreader
             KEY_SMALL_CAPS -> ZenoFontFamilies.SourceSans3
             else -> FontFamily.Default
         }
@@ -162,7 +194,11 @@ object ZenoBrowserFonts {
     ): Typography {
         if (fontKey == KEY_SYSTEM) return base
 
-        if (fontKey == DEFAULT_FONT_KEY) {
+        if (fontKey == KEY_SWISH) {
+            return SwishTypography
+        }
+
+        if (fontKey == KEY_ANTHROPIC) {
             return ZenoTypography
         }
 

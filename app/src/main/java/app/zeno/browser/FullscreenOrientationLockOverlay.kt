@@ -56,7 +56,7 @@ object FullscreenOrientationLockOverlay {
     private const val TAG_CONTAINER = "zeno_fullscreen_media_overlay"
     private const val TAG_LEGACY_BUTTON = "zeno_fullscreen_orientation_lock"
 
-    private val FULLSCREEN_SPEEDS = listOf(0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 1.75f, 2.0f, 2.5f, 3.0f)
+    private val FULLSCREEN_SPEEDS = ZenoMediaControlsFeature.SUPPORTED_SPEEDS
 
     private val COLOR_BG_IDLE = Color.argb(150, 24, 24, 28)
     private val COLOR_BG_ACTIVE = Color.argb(215, 232, 121, 165) // soft Zeno rose tint
@@ -70,6 +70,7 @@ object FullscreenOrientationLockOverlay {
     private var locked = false
     private var speedPickerOpen = false
     private var hiddenForPip = false
+    private var activeSessionId: String? = null
     private var onPipClickAction: (() -> Unit)? = null
 
     private var containerRef: WeakReference<LinearLayout>? = null
@@ -86,6 +87,7 @@ object FullscreenOrientationLockOverlay {
         rootContainer: ViewGroup,
         touchHost: View,
         inFullScreen: Boolean,
+        sessionId: String? = null,
         onPipClick: (() -> Unit)? = null,
     ) {
         if (!inFullScreen) {
@@ -94,6 +96,7 @@ object FullscreenOrientationLockOverlay {
         }
 
         ZenoMediaControlsFeature.ensureLoaded(activity)
+        activeSessionId = sessionId
         onPipClickAction = onPipClick
         hiddenForPip = activity.isInPictureInPictureMode
 
@@ -106,8 +109,8 @@ object FullscreenOrientationLockOverlay {
         containerRef = WeakReference(container)
 
         updateOrientationAppearance(orientationButtonRef?.get())
-        updateSpeedAppearance(ZenoMediaControlsFeature.currentSpeed.value)
-        ZenoMediaControlsFeature.reapplyCurrentSpeed(activity)
+        updateSpeedAppearance(ZenoMediaControlsFeature.getSpeedForTab(activeSessionId))
+        ZenoMediaControlsFeature.reapplyCurrentSpeed(activity, activeSessionId)
         if (!hiddenForPip) {
             showTemporarily(container)
         } else {
@@ -176,6 +179,7 @@ object FullscreenOrientationLockOverlay {
         statusJob = null
         speedPickerOpen = false
         hiddenForPip = false
+        activeSessionId = null
         onPipClickAction = null
         clearTouchObserver(touchHost)
         clearOverlayViews(rootContainer)
@@ -389,6 +393,7 @@ object FullscreenOrientationLockOverlay {
                             context = it.context,
                             speed = speed,
                             saveAsDefault = false,
+                            tabId = activeSessionId,
                         )
                         updateSpeedAppearance(speed)
                         hideSpeedPicker()
@@ -490,6 +495,7 @@ object FullscreenOrientationLockOverlay {
                     context = activity,
                     speed = selectedSpeed,
                     saveAsDefault = false,
+                    tabId = activeSessionId,
                 )
                 updateSpeedAppearance(selectedSpeed)
                 containerRef?.get()?.let(::showTemporarily)

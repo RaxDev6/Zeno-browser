@@ -950,6 +950,7 @@ open class FenixApplication : Application(), Provider, ThemeProvider {
             // ZENO-HOOK: Settings -> Media YouTube filters, playback speed controls, and background play enforcement.
             app.zeno.browser.ZenoYoutubeFiltersFeature.syncAtStartup(this, components.core.engine)
             app.zeno.browser.ZenoMediaControlsFeature.syncAtStartup(this, components.core.engine)
+            app.zeno.browser.ZenoMediaControlsFeature.observeStore(components.core.store)
             app.zeno.browser.ZenoMediaSettings.installBackgroundPlayObserver(this, components.core.store)
             // ZENO-HOOK-END
         } catch (e: UnsupportedOperationException) {

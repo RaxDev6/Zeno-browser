@@ -841,8 +841,14 @@
     <!-- Settings -> Zeno -> Fonts -->
     <string name="zeno_category_fonts">Fonts</string>
     <string name="zeno_category_fonts_summary">Choose the typeface style used across Zeno</string>
-    <string name="zeno_fonts_picker_subtitle">Select a font style for Zeno. Newsreader Serif is applied globally across the UI, typing inputs, and optionally websites.</string>
-    <string name="zeno_font_anthropic">Newsreader Serif (Default)</string>
+    <string name="zeno_fonts_picker_subtitle">Choose fonts independently for the Zeno app UI and for browsing websites.</string>
+    <string name="zeno_fonts_section_app">App Font</string>
+    <string name="zeno_fonts_section_app_desc">Applied across the Zeno UI, menus, and text inputs.</string>
+    <string name="zeno_fonts_section_browsing">Browsing Font</string>
+    <string name="zeno_fonts_section_browsing_desc">Applied to websites when the website font toggle is enabled.</string>
+    <string name="zeno_font_swish">SWISH (Default)</string>
+    <string name="zeno_font_swish_desc">Bundled SWISH custom font applied across headings, body text, UI labels, and typing inputs.</string>
+    <string name="zeno_font_anthropic">Newsreader Serif</string>
     <string name="zeno_font_anthropic_desc">Claude-style literary serif typography across headings, body text, UI labels, and typing inputs.</string>
     <string name="zeno_font_system">System Default</string>
     <string name="zeno_font_system_desc">Uses the device\'s default Android typography.</string>
@@ -850,8 +856,8 @@
     <string name="zeno_font_serif_desc">Classic serif typography across headings and body text.</string>
     <string name="zeno_font_small_caps">Small Caps</string>
     <string name="zeno_font_small_caps_desc">Applies OpenType small caps (Lᴀᴢʏ_Sʜʀᴇʏᴀs style) to headings and labels.</string>
-    <string name="zeno_use_serif_on_websites_title">Use Zeno Serif on Websites</string>
-    <string name="zeno_use_serif_on_websites_summary">Apply Newsreader serif to webpage text and typing fields while preserving code and icons.</string>
+    <string name="zeno_use_serif_on_websites_title">Use Custom Font on Websites</string>
+    <string name="zeno_use_serif_on_websites_summary">Apply the selected browsing font to webpage text and typing fields while preserving code and icons.</string>
 
     <!-- Address Bar Quick Shortcuts -->
     <string name="zeno_group_address_shortcuts">Address bar shortcuts</string>

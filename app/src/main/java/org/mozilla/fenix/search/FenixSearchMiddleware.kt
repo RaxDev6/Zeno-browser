@@ -4,7 +4,9 @@
 
 package org.mozilla.fenix.search
 
+import android.content.Context
 import android.os.Build
+import android.view.inputmethod.InputMethodManager
 import androidx.annotation.VisibleForTesting
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.DefaultLifecycleObserver
@@ -53,6 +55,7 @@ import org.mozilla.fenix.browser.browsingmode.BrowsingModeManager
 import org.mozilla.fenix.components.AppStore
 import org.mozilla.fenix.components.NimbusComponents
 import org.mozilla.fenix.components.UseCases
+import org.mozilla.fenix.components.appstate.AppAction.SearchAction.SearchEnded
 import org.mozilla.fenix.components.appstate.AppAction.SearchAction.SearchEngineSelected
 import org.mozilla.fenix.components.appstate.AppAction.URLCopiedToClipboard
 import org.mozilla.fenix.components.metrics.MetricsUtils
@@ -413,6 +416,7 @@ class FenixSearchMiddleware(
     internal fun selectTabUseCase() =
         object : SelectTabUseCase {
             override fun invoke(tabId: String) {
+                dismissSearchAndKeyboard()
                 useCases.tabsUseCases.selectTab(tabId)
 
                 navController.navigate(R.id.browserFragment)
@@ -429,6 +433,7 @@ class FenixSearchMiddleware(
         searchEngine: SearchEngine? = null,
         flags: LoadUrlFlags = LoadUrlFlags.none(),
     ) {
+        dismissSearchAndKeyboard()
         navController.navigate(R.id.browserFragment)
         useCases.fenixBrowserUseCases.loadUrlOrSearch(
             searchTermOrURL = url,
@@ -438,6 +443,21 @@ class FenixSearchMiddleware(
             searchEngine = searchEngine,
             flags = flags,
         )
+    }
+
+    /**
+     * Ends search mode, clears focus, and dismisses the soft keyboard before navigating away so
+     * Android 11 does not orphan the InputMethod animation leash across fragment/insets changes.
+     */
+    private fun dismissSearchAndKeyboard() {
+        fragment.view?.let { view ->
+            view.clearFocus()
+            view.windowToken?.let { token ->
+                val imm = view.context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+                imm?.hideSoftInputFromWindow(token, 0)
+            }
+        }
+        appStore.dispatch(SearchEnded)
     }
 
     /**

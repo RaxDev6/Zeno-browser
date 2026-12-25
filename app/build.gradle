@@ -199,7 +199,7 @@ android {
         // file called omni.ja. If this file is compressed in the APK,
         // GeckoView must uncompress it before it can do anything else which
         // causes a significant delay on startup.
-        noCompress 'ja'
+        noCompress 'ja', 'apk'
 
         // manifest.template.json is converted to manifest.json at build time.
         // No need to package the template in the APK.
@@ -235,7 +235,6 @@ android {
             assets.srcDirs += [
                 "${rootProject.projectDir}/docs/changelog",
                 "${rootProject.projectDir}/docs/readme/changelog",
-                "$buildDir/generated/shellAssets",
             ]
         }
         androidTest {
@@ -860,15 +859,43 @@ def getSupportedLocales() {
 }
 
 // ZENO-HOOK: package the lightweight :shell template APK into assets for on-device shell generation.
-def copyShellTemplateApk = tasks.register("copyShellTemplateApk", Copy) {
-    dependsOn(":shell:assembleRelease")
-    from(project(":shell").layout.buildDirectory.file("outputs/apk/release/shell-release-unsigned.apk"))
-    into(layout.buildDirectory.dir("generated/shellAssets"))
-    rename { "zeno-shell-template.apk" }
+abstract class CopyShellTemplateApk extends DefaultTask {
+    @InputFile
+    @PathSensitive(PathSensitivity.NONE)
+    abstract RegularFileProperty getTemplateApk()
+
+    @OutputDirectory
+    abstract DirectoryProperty getOutputDir()
+
+    @TaskAction
+    void copyTemplate() {
+        def src = templateApk.get().asFile
+        if (!src.exists()) {
+            throw new GradleException("Shell template APK not found at ${src.absolutePath}")
+        }
+        def outDir = outputDir.get().asFile
+        outDir.mkdirs()
+        def dest = new File(outDir, "zeno-shell-template.apk")
+        src.withInputStream { input ->
+            dest.withOutputStream { output ->
+                output << input
+            }
+        }
+    }
 }
 
-tasks.matching { (it.name.startsWith("merge") && it.name.endsWith("Assets")) || it.name.toLowerCase().contains("lintvital") }.configureEach {
-    dependsOn(copyShellTemplateApk)
+def copyShellTemplateApk = tasks.register("copyShellTemplateApk", CopyShellTemplateApk) {
+    dependsOn(":shell:assembleRelease")
+    templateApk.set(project(":shell").layout.buildDirectory.file("outputs/apk/release/shell-release-unsigned.apk"))
+    outputDir.set(layout.buildDirectory.dir("generated/shellAssets"))
+}
+
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        variant.sources.assets?.addGeneratedSourceDirectory(copyShellTemplateApk) { task ->
+            task.outputDir
+        }
+    }
 }
 
 mozilla {

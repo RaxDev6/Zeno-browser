@@ -16,6 +16,7 @@ import mozilla.components.feature.tabs.TabsUseCases
 import mozilla.components.support.ktx.kotlin.isUrl
 import mozilla.components.support.ktx.kotlin.toNormalizedUrl
 import org.mozilla.fenix.components.AppStore
+import org.mozilla.fenix.ext.isGoogleSearchEngine
 import org.mozilla.fenix.search.BrowserToolbarSearchMiddleware
 
 /**
@@ -37,6 +38,7 @@ class FenixBrowserUseCases(
     private val profiler: Profiler?,
     private val activeProfileContextId: () -> String? = { null },
     private val isGoogleAiModeEnabled: () -> Boolean = { false },
+    private val defaultGoogleSearchEmail: () -> String? = { null },
 ) {
     /**
      * Loads a URL or performs a search depending on the value of [searchTermOrURL].
@@ -84,11 +86,20 @@ class FenixBrowserUseCases(
                 )
             }
         } else {
-            val effectiveSearchEngine =
+            val aiSearchEngine =
                 BrowserToolbarSearchMiddleware.withGoogleAiModeIfEnabled(
                     searchEngine = searchEngine,
                     isAiModeEnabled = isGoogleAiModeEnabled(),
                 )
+            val effectiveSearchEngine =
+                if (private) {
+                    aiSearchEngine
+                } else {
+                    withDefaultGoogleAuthUser(
+                        searchEngine = aiSearchEngine,
+                        email = defaultGoogleSearchEmail(),
+                    )
+                }
             if (newTab) {
                 val searchUseCase =
                     if (private) {
@@ -152,5 +163,25 @@ class FenixBrowserUseCases(
     /** Loads the homepage ("about:home"). */
     fun navigateToHomepage() {
         loadUrlUseCase.invoke(url = ABOUT_HOME_URL)
+    }
+
+    private fun withDefaultGoogleAuthUser(
+        searchEngine: SearchEngine,
+        email: String?,
+    ): SearchEngine {
+        val targetEmail = email?.trim()?.takeIf { it.isNotBlank() } ?: return searchEngine
+        if (!searchEngine.isGoogleSearchEngine()) return searchEngine
+        val encodedEmail = android.net.Uri.encode(targetEmail)
+        return searchEngine.copy(
+            resultUrls =
+                searchEngine.resultUrls.map { url ->
+                    if (url.contains("authuser=")) {
+                        url
+                    } else {
+                        val separator = if (url.contains('?')) '&' else '?'
+                        "$url${separator}authuser=$encodedEmail"
+                    }
+                },
+        )
     }
 }

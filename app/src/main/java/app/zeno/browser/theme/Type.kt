@@ -15,6 +15,18 @@ import androidx.compose.ui.unit.sp
 import org.mozilla.fenix.R
 
 /**
+ * Bundled SWISH custom font family (default global typeface).
+ */
+val SwishFontFamily: FontFamily =
+    FontFamily(
+        Font(
+            resId = R.font.swish_regular,
+            weight = FontWeight.Normal,
+            style = FontStyle.Normal,
+        ),
+    )
+
+/**
  * Bundled Newsreader literary serif family (static weights 400–700 + italics).
  */
 val ZenoFontFamily: FontFamily =
@@ -54,14 +66,14 @@ val ZenoFontFamily: FontFamily =
 /**
  * Global Material 3 typography overriding every slot (`displayLarge` through `labelSmall`,
  * including `bodyLarge` and `bodyMedium` used by `TextField`, `OutlinedTextField`, and
- * `BasicTextField`) with [ZenoFontFamily], comfortable line height, and slight letter-spacing
+ * `BasicTextField`) with [fontFamily], comfortable line height, and slight letter-spacing
  * (`0.01.em` / `0.15.sp`) for readability when typing.
  */
-val ZenoTypography: Typography =
+fun zenoTypography(fontFamily: FontFamily): Typography =
     Typography(
         displayLarge =
             TextStyle(
-                fontFamily = ZenoFontFamily,
+                fontFamily = fontFamily,
                 fontWeight = FontWeight.Normal,
                 fontSize = 36.sp,
                 lineHeight = 44.sp,
@@ -69,7 +81,7 @@ val ZenoTypography: Typography =
             ),
         displayMedium =
             TextStyle(
-                fontFamily = ZenoFontFamily,
+                fontFamily = fontFamily,
                 fontWeight = FontWeight.Normal,
                 fontSize = 28.sp,
                 lineHeight = 36.sp,
@@ -77,7 +89,7 @@ val ZenoTypography: Typography =
             ),
         displaySmall =
             TextStyle(
-                fontFamily = ZenoFontFamily,
+                fontFamily = fontFamily,
                 fontWeight = FontWeight.Normal,
                 fontSize = 24.sp,
                 lineHeight = 32.sp,
@@ -85,7 +97,7 @@ val ZenoTypography: Typography =
             ),
         headlineLarge =
             TextStyle(
-                fontFamily = ZenoFontFamily,
+                fontFamily = fontFamily,
                 fontWeight = FontWeight.Medium,
                 fontSize = 22.sp,
                 lineHeight = 30.sp,
@@ -93,7 +105,7 @@ val ZenoTypography: Typography =
             ),
         headlineMedium =
             TextStyle(
-                fontFamily = ZenoFontFamily,
+                fontFamily = fontFamily,
                 fontWeight = FontWeight.Medium,
                 fontSize = 20.sp,
                 lineHeight = 28.sp,
@@ -101,7 +113,7 @@ val ZenoTypography: Typography =
             ),
         headlineSmall =
             TextStyle(
-                fontFamily = ZenoFontFamily,
+                fontFamily = fontFamily,
                 fontWeight = FontWeight.Medium,
                 fontSize = 18.sp,
                 lineHeight = 26.sp,
@@ -109,7 +121,7 @@ val ZenoTypography: Typography =
             ),
         titleLarge =
             TextStyle(
-                fontFamily = ZenoFontFamily,
+                fontFamily = fontFamily,
                 fontWeight = FontWeight.Medium,
                 fontSize = 20.sp,
                 lineHeight = 28.sp,
@@ -117,7 +129,7 @@ val ZenoTypography: Typography =
             ),
         titleMedium =
             TextStyle(
-                fontFamily = ZenoFontFamily,
+                fontFamily = fontFamily,
                 fontWeight = FontWeight.Medium,
                 fontSize = 16.sp,
                 lineHeight = 24.sp,
@@ -125,7 +137,7 @@ val ZenoTypography: Typography =
             ),
         titleSmall =
             TextStyle(
-                fontFamily = ZenoFontFamily,
+                fontFamily = fontFamily,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 14.sp,
                 lineHeight = 20.sp,
@@ -133,7 +145,7 @@ val ZenoTypography: Typography =
             ),
         bodyLarge =
             TextStyle(
-                fontFamily = ZenoFontFamily,
+                fontFamily = fontFamily,
                 fontWeight = FontWeight.Normal,
                 fontSize = 16.sp,
                 lineHeight = 24.sp,
@@ -141,7 +153,7 @@ val ZenoTypography: Typography =
             ),
         bodyMedium =
             TextStyle(
-                fontFamily = ZenoFontFamily,
+                fontFamily = fontFamily,
                 fontWeight = FontWeight.Normal,
                 fontSize = 14.sp,
                 lineHeight = 21.sp,
@@ -149,7 +161,7 @@ val ZenoTypography: Typography =
             ),
         bodySmall =
             TextStyle(
-                fontFamily = ZenoFontFamily,
+                fontFamily = fontFamily,
                 fontWeight = FontWeight.Normal,
                 fontSize = 12.sp,
                 lineHeight = 18.sp,
@@ -157,7 +169,7 @@ val ZenoTypography: Typography =
             ),
         labelLarge =
             TextStyle(
-                fontFamily = ZenoFontFamily,
+                fontFamily = fontFamily,
                 fontWeight = FontWeight.Medium,
                 fontSize = 14.sp,
                 lineHeight = 20.sp,
@@ -165,7 +177,7 @@ val ZenoTypography: Typography =
             ),
         labelMedium =
             TextStyle(
-                fontFamily = ZenoFontFamily,
+                fontFamily = fontFamily,
                 fontWeight = FontWeight.Medium,
                 fontSize = 12.sp,
                 lineHeight = 17.sp,
@@ -173,10 +185,16 @@ val ZenoTypography: Typography =
             ),
         labelSmall =
             TextStyle(
-                fontFamily = ZenoFontFamily,
+                fontFamily = fontFamily,
                 fontWeight = FontWeight.Medium,
                 fontSize = 11.sp,
                 lineHeight = 16.sp,
                 letterSpacing = 0.15.sp,
             ),
     )
+
+/** Global Material 3 typography using [SwishFontFamily]. */
+val SwishTypography: Typography = zenoTypography(SwishFontFamily)
+
+/** Global Material 3 typography using [ZenoFontFamily] (Newsreader serif). */
+val ZenoTypography: Typography = zenoTypography(ZenoFontFamily)

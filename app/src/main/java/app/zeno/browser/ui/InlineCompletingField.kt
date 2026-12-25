@@ -63,6 +63,10 @@ open class SidebarInlineField(context: Context) : InlineAutocompleteEditText(con
     /** A keyboard asked for before this view (or its window) was ready: it rises as soon as they are. */
     private var wantsKeyboard = false
 
+    private val retryShowKeyboard = Runnable {
+        if (hasFocus() && hasWindowFocus()) showKeyboard()
+    }
+
     /**
      * Focuses the field and raises the keyboard. Asked for at the pop-up's opening, the view may
      * not be in a window yet — the request then waits for it instead of being lost.
@@ -78,7 +82,8 @@ open class SidebarInlineField(context: Context) : InlineAutocompleteEditText(con
         requestFocus()
         showKeyboard()
         // The first request can be dropped while the window settles; one more, a moment later, lands.
-        postDelayed({ if (hasFocus() && hasWindowFocus()) showKeyboard() }, IME_RETRY_MS)
+        removeCallbacks(retryShowKeyboard)
+        postDelayed(retryShowKeyboard, IME_RETRY_MS)
     }
 
     private fun showKeyboard() {
@@ -89,6 +94,12 @@ open class SidebarInlineField(context: Context) : InlineAutocompleteEditText(con
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         post { focusAndShowKeyboard() }
+    }
+
+    override fun onDetachedFromWindow() {
+        removeCallbacks(retryShowKeyboard)
+        wantsKeyboard = false
+        super.onDetachedFromWindow()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {

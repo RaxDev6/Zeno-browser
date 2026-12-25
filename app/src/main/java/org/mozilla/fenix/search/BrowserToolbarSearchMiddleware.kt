@@ -350,7 +350,15 @@ class BrowserToolbarSearchMiddleware(
                     browserStore.state.findTab(this) == null
                 } ?: true
             }
+        val searchAccessPoint =
+            when (appStore.state.searchState.searchAccessPoint) {
+                MetricsUtils.Source.NONE -> MetricsUtils.Source.ACTION
+                else -> appStore.state.searchState.searchAccessPoint
+            }
 
+        // End search before fragment navigation so the edit field releases focus and IME before
+        // BrowserFragment swaps window insets listeners.
+        appStore.dispatch(SearchEnded)
         navController.navigate(NavGraphDirections.actionGlobalBrowser())
 
         components.useCases.fenixBrowserUseCases.loadUrlOrSearch(
@@ -364,12 +372,6 @@ class BrowserToolbarSearchMiddleware(
         if (text.isUrl() || searchEngine == null) {
             Events.enteredUrl.record(Events.EnteredUrlExtra(autocomplete = false))
         } else {
-            val searchAccessPoint =
-                when (appStore.state.searchState.searchAccessPoint) {
-                    MetricsUtils.Source.NONE -> MetricsUtils.Source.ACTION
-                    else -> appStore.state.searchState.searchAccessPoint
-                }
-
             MetricsUtils.recordSearchMetrics(
                 searchEngine,
                 isDefaultEngine,

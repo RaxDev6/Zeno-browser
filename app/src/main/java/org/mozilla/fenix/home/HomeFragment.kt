@@ -4,7 +4,9 @@
 
 package org.mozilla.fenix.home
 
+import android.content.Context
 import android.content.Intent
+import android.view.inputmethod.InputMethodManager
 import android.graphics.Rect
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -1164,6 +1166,13 @@ class HomeFragment : Fragment(), UserInteractionHandler, OnLongPressedListener {
 
     override fun onPause() {
         super.onPause()
+        view?.let { v ->
+            v.clearFocus()
+            v.windowToken?.let { token ->
+                val imm = v.context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+                imm?.hideSoftInputFromWindow(token, 0)
+            }
+        }
 
         // Counterpart to the update in onResume to keep the last access timestamp of the selected
         // tab up-to-date.

@@ -2414,6 +2414,7 @@ abstract class BaseBrowserFragment :
                 rootContainer = binding.browserLayout,
                 touchHost = binding.gestureLayout,
                 inFullScreen = true,
+                sessionId = getCurrentTab()?.id,
                 onPipClick = {
                     app.zeno.browser.ZenoMediaPip.enterPictureInPicture(
                         context = activity,

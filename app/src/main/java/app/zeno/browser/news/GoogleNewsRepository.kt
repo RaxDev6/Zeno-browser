@@ -24,6 +24,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -41,7 +44,8 @@ object GoogleNewsRepository {
     private const val MAX_HTML_PEEK_BYTES = 262_144
     private const val CACHE_TTL_MS = 5 * 60 * 1000L
     private const val NEGATIVE_CACHE_TTL_MS = 2 * 60 * 1000L
-    private const val MAX_PARALLEL_TOPICS = 16
+    private const val MAX_PARALLEL_TOPICS = 12
+    private const val GOOGLE_NEWS_REQUEST_PACING_MS = 250L
     private const val MAX_ARTICLES_PER_FEED = 12
     private const val MAX_TOTAL_ARTICLES = 60
     private const val MAX_DISK_THUMB_FILES = 160
@@ -49,8 +53,12 @@ object GoogleNewsRepository {
     private const val MIN_BITMAP_WIDTH = 80
     private const val MIN_BITMAP_HEIGHT = 60
     private const val MAX_DESCRIPTION_CHARS = 160
+    private const val RSS_USER_AGENT = "ZenoBrowser/1.0 (Android; RSS Reader)"
     private const val USER_AGENT =
         "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Mobile Safari/537.36"
+    private val googleNewsRssSemaphore = Semaphore(1)
+    private val rssRequestSemaphore = Semaphore(2)
+    private val imageRequestSemaphore = Semaphore(4)
     private const val THUMB_CACHE_DIR = "zeno_news_thumbs"
     private const val GOOGLE_NEWS_LOGO_TOKEN =
         "lh3.googleusercontent.com/J6_coFbogxhRI9iM864NL_liGXvsQp2AupsKei7z0cNNfDvGUmWUy20nuUhkREQyrpY4bEeIBuc"
@@ -539,9 +547,24 @@ object GoogleNewsRepository {
                 coroutineScope {
                     targets.map { target ->
                         async {
-                            runCatching {
-                                fetchRssFeed(target.url, target.label, target.fallbackSource)
-                                    .map { article -> target.priority to article }
+                            val isGoogleNewsFeed = target.url.contains("news.google.com/", ignoreCase = true)
+                            if (isGoogleNewsFeed) {
+                                googleNewsRssSemaphore.withPermit {
+                                    val result =
+                                        runCatching {
+                                            fetchRssFeed(target.url, target.label, target.fallbackSource)
+                                                .map { article -> target.priority to article }
+                                        }
+                                    delay(GOOGLE_NEWS_REQUEST_PACING_MS)
+                                    result
+                                }
+                            } else {
+                                rssRequestSemaphore.withPermit {
+                                    runCatching {
+                                        fetchRssFeed(target.url, target.label, target.fallbackSource)
+                                            .map { article -> target.priority to article }
+                                    }
+                                }
                             }
                         }
                     }.awaitAll()
@@ -635,7 +658,7 @@ object GoogleNewsRepository {
             // without scraping news.google.com HTML pages.
             val articleUrl = article.link.trim()
             if (articleUrl.isNotEmpty()) {
-                val pageImageUrl = fetchOgImageUrl(articleUrl)
+                val pageImageUrl = imageRequestSemaphore.withPermit { fetchOgImageUrl(articleUrl) }
                 if (pageImageUrl != null && !isTemporarilyFailedUrl(pageImageUrl, now)) {
                     val bmp = loadThumbnail(pageImageUrl, context, targetSize, referer = articleUrl)
                     if (bmp != null) {
@@ -698,7 +721,7 @@ object GoogleNewsRepository {
                 }
             }
 
-            val discovered = fetchOgImageUrl(articleUrl)
+            val discovered = imageRequestSemaphore.withPermit { fetchOgImageUrl(articleUrl) }
             if (discovered != null) {
                 persistResolvedImageUrl(articleUrl, discovered, cacheFile)
             }
@@ -733,12 +756,14 @@ object GoogleNewsRepository {
             }
 
             val bytes =
-                fetchBytesWithRedirects(
-                    startUrl = cleanUrl,
-                    accept = "image/webp,image/avif,image/jpeg,image/png,image/*,*/*;q=0.8",
-                    timeoutMs = IMAGE_TIMEOUT_MS,
-                    referer = referer,
-                ) ?: return@withContext null
+                imageRequestSemaphore.withPermit {
+                    fetchBytesWithRedirects(
+                        startUrl = cleanUrl,
+                        accept = "image/webp,image/avif,image/jpeg,image/png,image/*,*/*;q=0.8",
+                        timeoutMs = IMAGE_TIMEOUT_MS,
+                        referer = referer,
+                    )
+                } ?: return@withContext null
             val bitmap = decodeSampledBitmap(bytes, targetSize) ?: return@withContext null
             thumbnailCache.put(cleanUrl, bitmap)
             if (diskFile != null) {
@@ -970,7 +995,7 @@ object GoogleNewsRepository {
                 requestMethod = "GET"
                 instanceFollowRedirects = true
                 setRequestProperty("Accept", "application/rss+xml, application/atom+xml, application/xml, text/xml")
-                setRequestProperty("User-Agent", USER_AGENT)
+                setRequestProperty("User-Agent", RSS_USER_AGENT)
             }
         try {
             val code = connection.responseCode

@@ -103,7 +103,15 @@ object ShellApkBuilder {
         )
 
         val entries = mutableListOf<TemplateEntry>()
-        context.assets.open(TEMPLATE_ASSET_NAME).use { assetIn ->
+        val templateStream = try {
+            context.assets.open(TEMPLATE_ASSET_NAME)
+        } catch (e: java.io.FileNotFoundException) {
+            throw IllegalStateException(
+                "Web app template ($TEMPLATE_ASSET_NAME) is missing from this build.",
+                e,
+            )
+        }
+        templateStream.use { assetIn ->
             ZipInputStream(assetIn).use { zis ->
                 while (true) {
                     val entry = zis.nextEntry ?: break

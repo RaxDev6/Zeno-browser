@@ -17,14 +17,16 @@ import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import mozilla.components.concept.engine.EngineSession
+import mozilla.components.concept.engine.EngineView
+import mozilla.components.concept.engine.manifest.WebAppManifest
 import org.mozilla.fenix.ext.components
-import org.mozilla.geckoview.GeckoSession
-import org.mozilla.geckoview.GeckoSessionSettings
-import org.mozilla.geckoview.GeckoView
 
 /**
  * Exported fullscreen web app host launched by installed shell APKs via startActivityForResult.
  * Strictly validates callingPackage, signing certificate, and saved https URL before loading.
+ * Uses Zeno's [EngineSession] and [EngineView] so installed WebExtensions and engine defaults
+ * are enabled automatically.
  */
 class WebAppActivity : AppCompatActivity() {
     companion object {
@@ -34,8 +36,8 @@ class WebAppActivity : AppCompatActivity() {
         private const val RETRY_WINDOW_MS = 10_000L
     }
 
-    private var geckoView: GeckoView? = null
-    private var geckoSession: GeckoSession? = null
+    private var engineView: EngineView? = null
+    private var engineSession: EngineSession? = null
     private var canGoBack = false
     private var currentUrl: String? = null
     private var initialUrl: String? = null
@@ -69,23 +71,25 @@ class WebAppActivity : AppCompatActivity() {
             }
         }
 
-        val view = GeckoView(this).apply {
-            layoutParams = ViewGroup.LayoutParams(
+        val view = components.core.engine.createView(this).apply {
+            asView().layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT,
             )
         }
-        setContentView(view)
-        geckoView = view
+        setContentView(view.asView())
+        engineView = view
         applyFullscreen()
 
-        val session = createSession()
-        geckoSession = session
-        try {
-            session.open(components.core.geckoRuntime)
-            view.setSession(session)
+        val session = try {
+            createSession().also {
+                engineSession = it
+                view.render(it)
+                it.markActiveForWebExtensions(true)
+                it.setSessionActive(true)
+            }
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to open GeckoSession", e)
+            Log.e(TAG, "Failed to open EngineSession", e)
             setResult(RESULT_CANCELED)
             finish()
             return
@@ -95,7 +99,7 @@ class WebAppActivity : AppCompatActivity() {
             this,
             object : OnBackPressedCallback(true) {
                 override fun handleOnBackPressed() {
-                    val activeSession = geckoSession
+                    val activeSession = engineSession
                     if (activeSession != null && canGoBack) {
                         activeSession.goBack()
                     } else {
@@ -106,76 +110,87 @@ class WebAppActivity : AppCompatActivity() {
             },
         )
 
-        session.loadUri(currentUrl ?: record.url)
+        session.loadUrl(currentUrl ?: record.url)
     }
 
-    private fun createSession(): GeckoSession {
-        return GeckoSession(
-            GeckoSessionSettings.Builder()
-                .usePrivateMode(false)
-                .build(),
-        ).apply {
-            historyDelegate = object : GeckoSession.HistoryDelegate {
-                override fun onHistoryStateChange(
-                    session: GeckoSession,
-                    historyList: GeckoSession.HistoryDelegate.HistoryList,
-                ) {
-                    canGoBack = historyList.currentIndex > 0
-                }
-            }
-            navigationDelegate = object : GeckoSession.NavigationDelegate {
-                override fun onLocationChange(
-                    session: GeckoSession,
-                    url: String?,
-                    perms: MutableList<GeckoSession.PermissionDelegate.ContentPermission>,
-                    hasUserGesture: Boolean,
-                ) {
-                    if (WebAppRegistry.isEligibleHttpsUrl(url)) {
-                        currentUrl = url
+    private fun createSession(): EngineSession {
+        return components.core.engine.createSession(private = false).apply {
+            setDisplayMode(WebAppManifest.DisplayMode.STANDALONE)
+            register(
+                object : EngineSession.Observer {
+                    override fun onNavigationStateChange(canGoBack: Boolean?, canGoForward: Boolean?) {
+                        if (canGoBack != null) {
+                            this@WebAppActivity.canGoBack = canGoBack
+                        }
                     }
-                }
-            }
-            contentDelegate = object : GeckoSession.ContentDelegate {
-                override fun onCrash(session: GeckoSession) {
-                    Log.w(TAG, "GeckoView content process crashed; reloading session")
-                    reloadAfterProcessLoss(session)
-                }
 
-                override fun onKill(session: GeckoSession) {
-                    Log.w(TAG, "GeckoView content process killed; reloading session")
-                    reloadAfterProcessLoss(session)
-                }
-            }
+                    override fun onLocationChange(url: String, hasUserGesture: Boolean) {
+                        if (WebAppRegistry.isEligibleHttpsUrl(url)) {
+                            currentUrl = url
+                        }
+                    }
+
+                    override fun onCrash() {
+                        Log.w(TAG, "Web app content process crashed; reloading session")
+                        reloadAfterProcessLoss(this@apply)
+                    }
+
+                    override fun onProcessKilled() {
+                        Log.w(TAG, "Web app content process killed; reloading session")
+                        reloadAfterProcessLoss(this@apply)
+                    }
+                },
+            )
         }
     }
 
-    private fun reloadAfterProcessLoss(crashedSession: GeckoSession) {
+    private fun reloadAfterProcessLoss(crashedSession: EngineSession) {
         if (isFinishing || isDestroyed) return
         val now = System.currentTimeMillis()
         while (processLossTimestamps.isNotEmpty() && now - processLossTimestamps.first() > RETRY_WINDOW_MS) {
             processLossTimestamps.removeFirst()
         }
         if (processLossTimestamps.size >= MAX_PROCESS_LOSS_RETRIES) {
-            Log.e(TAG, "GeckoView content process lost repeatedly; aborting automatic reload")
+            Log.e(TAG, "Web app content process lost repeatedly; aborting automatic reload")
             return
         }
         processLossTimestamps.addLast(now)
 
         val urlToLoad = currentUrl ?: initialUrl ?: return
         try {
-            geckoView?.releaseSession()
-            if (crashedSession !== geckoSession) {
+            engineView?.release()
+            if (crashedSession !== engineSession) {
                 runCatching { crashedSession.close() }
             }
-            geckoSession?.let { runCatching { it.close() } }
+            engineSession?.let {
+                runCatching { it.markActiveForWebExtensions(false) }
+                runCatching { it.close() }
+            }
             val freshSession = createSession()
-            geckoSession = freshSession
-            freshSession.open(components.core.geckoRuntime)
-            geckoView?.setSession(freshSession)
-            freshSession.loadUri(urlToLoad)
+            engineSession = freshSession
+            engineView?.render(freshSession)
+            freshSession.markActiveForWebExtensions(true)
+            freshSession.setSessionActive(true)
+            freshSession.loadUrl(urlToLoad)
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to reload GeckoSession after process loss", e)
+            Log.e(TAG, "Failed to reload EngineSession after process loss", e)
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        engineSession?.let {
+            it.markActiveForWebExtensions(true)
+            it.setSessionActive(true)
+        }
+    }
+
+    override fun onPause() {
+        engineSession?.let {
+            it.setSessionActive(false)
+            it.markActiveForWebExtensions(false)
+        }
+        super.onPause()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -199,10 +214,14 @@ class WebAppActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
-        geckoView?.releaseSession()
-        geckoSession?.close()
-        geckoSession = null
-        geckoView = null
+        engineSession?.let {
+            runCatching { it.markActiveForWebExtensions(false) }
+            runCatching { it.setSessionActive(false) }
+        }
+        engineView?.release()
+        engineSession?.close()
+        engineSession = null
+        engineView = null
         super.onDestroy()
     }
 }

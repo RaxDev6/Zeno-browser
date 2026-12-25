@@ -1,12 +1,18 @@
-let currentSpeed = 1.0;
-let port = null;
-
 const MIN_SPEED = 0.25;
 const MAX_SPEED = 4.0;
 const STATUS_WINDOW_MS = 2500;
+const RECONNECT_DELAYS_MS = [300, 800, 1500, 3000];
+
+let defaultSpeed = 1.0;
+let port = null;
+let reconnectAttempt = 0;
+let reconnectTimer = null;
+
+// Per-tab speed isolation: Gecko tabId -> selected speed
+const tabSpeeds = new Map();
 
 // Track best (highest-score) status per tab so idle/hidden/ad frames do not overwrite
-// the active fullscreen or playing video's status.
+// the active fullscreen or playing media element's status.
 const bestStatusByTab = new Map();
 
 function clampSpeed(speed) {
@@ -15,25 +21,84 @@ function clampSpeed(speed) {
   return Math.min(MAX_SPEED, Math.max(MIN_SPEED, num));
 }
 
+function isCustomSpeed(speed) {
+  return Math.abs(speed - 1.0) > 0.001;
+}
+
+function getSpeedForTab(tabId) {
+  if (tabId !== undefined && tabSpeeds.has(tabId)) {
+    return tabSpeeds.get(tabId);
+  }
+  return defaultSpeed;
+}
+
+function scheduleReconnect() {
+  if (reconnectTimer !== null || reconnectAttempt >= RECONNECT_DELAYS_MS.length) {
+    return;
+  }
+  const delay = RECONNECT_DELAYS_MS[reconnectAttempt];
+  reconnectAttempt += 1;
+  reconnectTimer = setTimeout(() => {
+    reconnectTimer = null;
+    connectNativePort();
+  }, delay);
+}
+
+function handleNativeMessage(msg) {
+  if (!msg || typeof msg !== "object") return;
+
+  const type = typeof msg.type === "string" ? msg.type : "setSpeed";
+
+  if (type === "setDefaultSpeed") {
+    const next = clampSpeed(msg.speed);
+    if (next === null) return;
+    defaultSpeed = next;
+    if (msg.applyToActive !== false) {
+      applySpeedToActiveTab(next, Boolean(msg.userInitiated));
+    }
+    return;
+  }
+
+  if (type === "syncActiveTab") {
+    const next = clampSpeed(msg.speed);
+    if (next === null) return;
+    bestStatusByTab.clear();
+    applySpeedToActiveTab(next, false);
+    return;
+  }
+
+  if (typeof msg.speed === "number") {
+    const next = clampSpeed(msg.speed);
+    if (next === null) return;
+    const target = msg.target || "activeTab";
+    const userInitiated = Boolean(msg.userInitiated);
+    bestStatusByTab.clear();
+    if (target === "allTabs") {
+      defaultSpeed = next;
+      applySpeedToAllTabs(next, userInitiated);
+    } else {
+      applySpeedToActiveTab(next, userInitiated);
+    }
+  }
+}
+
 function connectNativePort() {
+  if (port) return;
   try {
     port = browser.runtime.connectNative("zenoMediaControls");
-    port.onMessage.addListener((msg) => {
-      if (msg && typeof msg.speed === "number") {
-        const next = clampSpeed(msg.speed);
-        if (next !== null) {
-          currentSpeed = next;
-          // Clear cached frame scores on an explicit speed change so the new request reports cleanly.
-          bestStatusByTab.clear();
-          broadcastSpeed(currentSpeed, Boolean(msg.userInitiated));
-        }
-      }
-    });
+    reconnectAttempt = 0;
+    if (reconnectTimer !== null) {
+      clearTimeout(reconnectTimer);
+      reconnectTimer = null;
+    }
+    port.onMessage.addListener(handleNativeMessage);
     port.onDisconnect.addListener(() => {
       port = null;
+      scheduleReconnect();
     });
   } catch (_err) {
     port = null;
+    scheduleReconnect();
   }
 }
 
@@ -46,24 +111,32 @@ function postNativeMessage(payload) {
       port.postMessage(payload);
     } catch (_err) {
       port = null;
+      scheduleReconnect();
     }
   }
 }
 
-function shouldForwardStatus(tabId, score, isFullscreen, userInitiated) {
+function shouldForwardStatus(tabId, score, isFullscreen) {
   const key = tabId === undefined ? "__active__" : tabId;
   const now = Date.now();
   const prev = bestStatusByTab.get(key);
   const incomingScore = typeof score === "number" ? score : 0;
 
   if (!prev || now - prev.timestamp > STATUS_WINDOW_MS) {
-    bestStatusByTab.set(key, { score: incomingScore, isFullscreen: Boolean(isFullscreen), timestamp: now });
+    bestStatusByTab.set(key, {
+      score: incomingScore,
+      isFullscreen: Boolean(isFullscreen),
+      timestamp: now,
+    });
     return true;
   }
 
-  // Always allow fullscreen or strictly higher-priority video reports to replace older ones.
   if (Boolean(isFullscreen) && !prev.isFullscreen) {
-    bestStatusByTab.set(key, { score: incomingScore, isFullscreen: true, timestamp: now });
+    bestStatusByTab.set(key, {
+      score: incomingScore,
+      isFullscreen: true,
+      timestamp: now,
+    });
     return true;
   }
 
@@ -76,8 +149,6 @@ function shouldForwardStatus(tabId, score, isFullscreen, userInitiated) {
     return true;
   }
 
-  // Drop lower-priority idle/background frame reports within the active window,
-  // even if userInitiated is true (another frame in the same tab has the real player).
   return false;
 }
 
@@ -92,30 +163,37 @@ function buildFallbackScript(speed, userInitiated) {
     const protoDesc = typeof HTMLMediaElement !== "undefined"
       ? Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, "playbackRate")
       : null;
-    function setPitch(video, enabled) {
+    const defaultProtoDesc = typeof HTMLMediaElement !== "undefined"
+      ? Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, "defaultPlaybackRate")
+      : null;
+    function setPitch(el, enabled) {
       try {
-        if ("preservesPitch" in video) video.preservesPitch = enabled;
-        else if ("mozPreservesPitch" in video) video.mozPreservesPitch = enabled;
+        if ("preservesPitch" in el) el.preservesPitch = enabled;
+        else if ("mozPreservesPitch" in el) el.mozPreservesPitch = enabled;
       } catch (_err) {}
     }
-    function setRate(video, rate) {
+    function setRate(el, rate) {
       try {
-        setPitch(video, true);
-        video.defaultPlaybackRate = rate;
-        if (protoDesc && typeof protoDesc.set === "function") {
-          protoDesc.set.call(video, rate);
+        setPitch(el, true);
+        if (defaultProtoDesc && typeof defaultProtoDesc.set === "function") {
+          defaultProtoDesc.set.call(el, rate);
         } else {
-          video.playbackRate = rate;
+          el.defaultPlaybackRate = rate;
         }
-        if (Math.abs(video.playbackRate - rate) > 0.05 && Math.abs(rate - 1.0) > 0.001) {
-          setPitch(video, false);
+        if (protoDesc && typeof protoDesc.set === "function") {
+          protoDesc.set.call(el, rate);
+        } else {
+          el.playbackRate = rate;
+        }
+        if (Math.abs(el.playbackRate - rate) > 0.05 && Math.abs(rate - 1.0) > 0.001) {
+          setPitch(el, false);
           if (protoDesc && typeof protoDesc.set === "function") {
-            protoDesc.set.call(video, rate);
+            protoDesc.set.call(el, rate);
           } else {
-            video.playbackRate = rate;
+            el.playbackRate = rate;
           }
         }
-        return Math.abs(video.playbackRate - rate) <= 0.05;
+        return Math.abs(el.playbackRate - rate) <= 0.05;
       } catch (_err) {
         return false;
       }
@@ -127,40 +205,46 @@ function buildFallbackScript(speed, userInitiated) {
     }
     function collect(root, out, seen) {
       if (!root || !root.querySelectorAll) return;
-      for (const v of root.querySelectorAll("video")) {
-        if (!seen.has(v)) { seen.add(v); out.push(v); }
-      }
-      for (const el of root.querySelectorAll("*")) {
-        const sr = getShadow(el);
-        if (sr) collect(sr, out, seen);
-      }
+      try {
+        for (const m of root.querySelectorAll("video, audio")) {
+          if (!seen.has(m)) { seen.add(m); out.push(m); }
+        }
+      } catch (_err) {}
+      try {
+        for (const el of root.querySelectorAll("*")) {
+          const sr = getShadow(el);
+          if (sr) collect(sr, out, seen);
+        }
+      } catch (_err) {}
     }
-    const videos = [];
-    collect(document, videos, new Set());
+    const media = [];
+    collect(document, media, new Set());
     let applied = 0;
     let isDrm = false;
     let actualSpeed = 1.0;
     let score = -1;
     const fsEl = document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement;
-    for (const v of videos) {
-      if (v.mediaKeys) isDrm = true;
-      if (setRate(v, target)) applied++;
+    for (const m of media) {
+      if (m.mediaKeys) isDrm = true;
+      if (setRate(m, target)) applied++;
       let s = 0;
-      if (fsEl && (fsEl === v || (fsEl.contains && fsEl.contains(v)))) s += 10000;
-      if (!v.paused && !v.ended && v.readyState > 0) s += 1000;
-      if (v.mediaKeys) s += 200;
+      if (fsEl && (fsEl === m || (fsEl.contains && fsEl.contains(m)))) s += 10000;
+      if (!m.paused && !m.ended && m.readyState > 0) s += 1000;
+      if (m.tagName === "VIDEO") s += 100;
+      if (m.mediaKeys) s += 200;
       if (s > score) {
         score = s;
-        actualSpeed = typeof v.playbackRate === "number" ? v.playbackRate : actualSpeed;
+        actualSpeed = typeof m.playbackRate === "number" ? m.playbackRate : actualSpeed;
       }
     }
     return {
       ok: true,
       applied,
-      totalVideos: videos.length,
+      totalVideos: media.length,
+      totalMedia: media.length,
       actualSpeed,
       requestedSpeed: target,
-      supported: videos.length === 0 || applied > 0,
+      supported: media.length === 0 || applied > 0,
       isDrm,
       score,
       isFullscreen: score >= 10000,
@@ -168,70 +252,97 @@ function buildFallbackScript(speed, userInitiated) {
   })();`;
 }
 
+function forwardBestFallbackResult(tabId, results, userInitiated) {
+  if (!userInitiated || !Array.isArray(results)) return;
+  const withMedia = results.filter((r) => r && (r.totalMedia > 0 || r.totalVideos > 0));
+  if (withMedia.length === 0) return;
+
+  withMedia.sort((a, b) => (b.score || 0) - (a.score || 0));
+  const best = withMedia[0];
+  if (shouldForwardStatus(tabId, best.score, best.isFullscreen)) {
+    postNativeMessage({
+      type: "playbackStatus",
+      tabId,
+      requestedSpeed: best.requestedSpeed,
+      actualSpeed: best.actualSpeed,
+      applied: best.applied,
+      totalMedia: best.totalMedia || best.totalVideos,
+      supported: best.supported,
+      isDrm: best.isDrm,
+      userInitiated: true,
+      locked: isCustomSpeed(best.requestedSpeed),
+      reason: best.supported ? "" : (best.isDrm ? "drm_rejected" : "rate_rejected"),
+    });
+  }
+}
+
 function applySpeedToTab(tabId, speed, userInitiated) {
   if (tabId === undefined) return;
+  const clamped = clampSpeed(speed);
+  if (clamped === null) return;
+
+  tabSpeeds.set(tabId, clamped);
+
   const message = {
     type: "setPlaybackSpeed",
-    speed,
+    speed: clamped,
     userInitiated: Boolean(userInitiated),
   };
+
   browser.tabs.sendMessage(tabId, message)
     .then((resp) => {
-      // sendMessage resolves with the first frame that responds. If a wrapper top frame has
-      // 0 videos or failed, also run executeScript across all frames so nested/iframe players get the rate.
-      if (!resp || !resp.ok || resp.totalVideos === 0) {
+      // sendMessage resolves with the first frame that responds. If the top frame has
+      // no media or failed, execute across all frames so nested/iframe players receive it.
+      const count = resp ? (resp.totalMedia || resp.totalVideos || 0) : 0;
+      if (!resp || !resp.ok || count === 0) {
         return browser.tabs.executeScript(tabId, {
           allFrames: true,
           matchAboutBlank: true,
-          code: buildFallbackScript(speed, userInitiated),
+          code: buildFallbackScript(clamped, userInitiated),
         }).then((results) => {
-          if (userInitiated && Array.isArray(results)) {
-            const withVideos = results.filter((r) => r && r.totalVideos > 0);
-            if (withVideos.length > 0) {
-              withVideos.sort((a, b) => (b.score || 0) - (a.score || 0));
-              const best = withVideos[0];
-              if (shouldForwardStatus(tabId, best.score, best.isFullscreen, true)) {
-                postNativeMessage({
-                  type: "playbackStatus",
-                  tabId,
-                  requestedSpeed: best.requestedSpeed,
-                  actualSpeed: best.actualSpeed,
-                  applied: best.applied,
-                  totalVideos: best.totalVideos,
-                  supported: best.supported,
-                  isDrm: best.isDrm,
-                  userInitiated: true,
-                  reason: best.supported ? "" : (best.isDrm ? "drm_rejected" : "rate_rejected"),
-                });
-              }
-            }
-          }
-        });
+          forwardBestFallbackResult(tabId, results, userInitiated);
+        }).catch(() => {});
       }
+      return undefined;
     })
     .catch(() => {
       browser.tabs.executeScript(tabId, {
         allFrames: true,
         matchAboutBlank: true,
-        code: buildFallbackScript(speed, userInitiated),
+        code: buildFallbackScript(clamped, userInitiated),
+      }).then((results) => {
+        forwardBestFallbackResult(tabId, results, userInitiated);
       }).catch(() => {});
     });
 }
 
-function broadcastSpeed(speed, userInitiated) {
+function applySpeedToActiveTab(speed, userInitiated) {
+  browser.tabs.query({ active: true }).then((tabs) => {
+    if (!Array.isArray(tabs) || tabs.length === 0) return;
+    for (const tab of tabs) {
+      if (typeof tab.id === "number") {
+        applySpeedToTab(tab.id, speed, userInitiated);
+      }
+    }
+  }).catch(() => {});
+}
+
+function applySpeedToAllTabs(speed, userInitiated) {
   browser.tabs.query({}).then((tabs) => {
-    // Apply to active tab(s) first so the visible video responds immediately.
     const sorted = tabs.slice().sort((a, b) => Number(Boolean(b.active)) - Number(Boolean(a.active)));
     for (const tab of sorted) {
-      applySpeedToTab(tab.id, speed, userInitiated && Boolean(tab.active));
+      if (typeof tab.id === "number") {
+        applySpeedToTab(tab.id, speed, userInitiated && Boolean(tab.active));
+      }
     }
   }).catch(() => {});
 }
 
 browser.tabs.onUpdated.addListener((tabId, changeInfo) => {
   if (changeInfo.status === "complete" || changeInfo.status === "loading" || Boolean(changeInfo.url)) {
-    if (Math.abs(currentSpeed - 1.0) > 0.001) {
-      applySpeedToTab(tabId, currentSpeed, false);
+    const speed = getSpeedForTab(tabId);
+    if (isCustomSpeed(speed)) {
+      applySpeedToTab(tabId, speed, false);
     }
   }
 });
@@ -239,38 +350,43 @@ browser.tabs.onUpdated.addListener((tabId, changeInfo) => {
 browser.tabs.onActivated.addListener((activeInfo) => {
   if (activeInfo && typeof activeInfo.tabId === "number") {
     bestStatusByTab.delete(activeInfo.tabId);
-    if (Math.abs(currentSpeed - 1.0) > 0.001) {
-      applySpeedToTab(activeInfo.tabId, currentSpeed, false);
+    const speed = getSpeedForTab(activeInfo.tabId);
+    if (isCustomSpeed(speed)) {
+      applySpeedToTab(activeInfo.tabId, speed, false);
     }
   }
 });
 
 browser.tabs.onRemoved.addListener((tabId) => {
+  tabSpeeds.delete(tabId);
   bestStatusByTab.delete(tabId);
 });
 
 browser.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (!msg) return;
+  const senderTabId = sender && sender.tab ? sender.tab.id : undefined;
+
   if (msg.type === "getPlaybackSpeed") {
-    sendResponse({ speed: currentSpeed });
+    const speed = getSpeedForTab(senderTabId);
+    sendResponse({ speed, locked: isCustomSpeed(speed) });
     return;
   }
+
   if (msg.type === "playbackStatus") {
-    const senderTabId = sender && sender.tab ? sender.tab.id : undefined;
     const isActiveTab = sender && sender.tab ? Boolean(sender.tab.active) : false;
-    // Only surface status updates from the active tab and prioritize fullscreen/playing frames.
     if (isActiveTab || senderTabId === undefined) {
-      if (shouldForwardStatus(senderTabId, msg.score, msg.isFullscreen, Boolean(msg.userInitiated))) {
+      if (shouldForwardStatus(senderTabId, msg.score, msg.isFullscreen)) {
         postNativeMessage({
           type: "playbackStatus",
           tabId: senderTabId,
           requestedSpeed: msg.requestedSpeed,
           actualSpeed: msg.actualSpeed,
           applied: msg.applied,
-          totalVideos: msg.totalVideos,
+          totalMedia: msg.totalMedia || msg.totalVideos || 0,
           supported: Boolean(msg.supported),
           isDrm: Boolean(msg.isDrm),
           userInitiated: Boolean(msg.userInitiated),
+          locked: Boolean(msg.locked),
           reason: typeof msg.reason === "string" ? msg.reason : "",
         });
       }

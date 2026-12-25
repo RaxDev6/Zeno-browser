@@ -169,6 +169,7 @@ class UseCases(
             profiler = engine.value.profiler,
             activeProfileContextId = { app.zeno.browser.ZenoProfiles.activeContextId(context) },
             isGoogleAiModeEnabled = { context.components.settings.isGoogleAiModeEnabled },
+            defaultGoogleSearchEmail = { app.zeno.browser.ZenoGoogleAuth.defaultSearchAccountEmail(context) },
         )
     }
 

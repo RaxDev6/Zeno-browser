@@ -15,6 +15,7 @@ import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -91,6 +92,7 @@ class InstallWebAppBottomSheet : BottomSheetDialogFragment() {
         private const val MAX_ICON_DIMENSION = 1024
         private const val STATE_APP_NAME = "state_app_name"
         private const val STATE_CURRENT_URL = "state_current_url"
+        private const val STATE_PENDING_INSTALL_AFTER_PERMISSION = "state_pending_install_after_permission"
 
         fun show(fragmentManager: FragmentManager) {
             if (fragmentManager.isDestroyed || fragmentManager.isStateSaved) return
@@ -113,6 +115,22 @@ class InstallWebAppBottomSheet : BottomSheetDialogFragment() {
     private var preferredBgColor by mutableStateOf<Int?>(null)
     private var isHttpsEligible by mutableStateOf(false)
     private var isLegacyPwaInstallable by mutableStateOf(false)
+    private var pendingInstallAfterPermission = false
+
+    private val unknownAppsSettingsLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+            if (!pendingInstallAfterPermission) return@registerForActivityResult
+            pendingInstallAfterPermission = false
+            val ctx = context?.applicationContext ?: return@registerForActivityResult
+            if (ctx.packageManager.canRequestPackageInstalls()) {
+                startBuildAndInstall()
+            } else {
+                sheetState = InstallSheetState.Error(
+                    message = "Allow Zeno to install unknown apps, then tap Retry.",
+                    needsInstallPermission = true,
+                )
+            }
+        }
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
         val dialog = super.onCreateDialog(savedInstanceState) as BottomSheetDialog
@@ -170,6 +188,7 @@ class InstallWebAppBottomSheet : BottomSheetDialogFragment() {
         }
 
         val manifest = tab.content.webAppManifest
+        pendingInstallAfterPermission = savedInstanceState?.getBoolean(STATE_PENDING_INSTALL_AFTER_PERMISSION, false) ?: false
         val savedUrl = savedInstanceState?.getString(STATE_CURRENT_URL)
         val startUrl = savedUrl?.takeIf { !WebAppRegistry.isDisabledPageUrl(it) }
             ?: resolveStartUrl(tab, manifest)
@@ -271,6 +290,7 @@ class InstallWebAppBottomSheet : BottomSheetDialogFragment() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putString(STATE_APP_NAME, appName)
+        outState.putBoolean(STATE_PENDING_INSTALL_AFTER_PERMISSION, pendingInstallAfterPermission)
         if (currentUrl.isNotBlank()) {
             outState.putString(STATE_CURRENT_URL, currentUrl)
         }
@@ -337,10 +357,12 @@ class InstallWebAppBottomSheet : BottomSheetDialogFragment() {
         }
 
         if (!ctx.packageManager.canRequestPackageInstalls()) {
+            pendingInstallAfterPermission = true
             sheetState = InstallSheetState.Error(
-                message = "Allow Zeno to install unknown apps, then tap Retry.",
+                message = "Allow Zeno to install unknown apps to continue installing.",
                 needsInstallPermission = true,
             )
+            openUnknownAppsSettings()
             return
         }
 
@@ -421,12 +443,14 @@ class InstallWebAppBottomSheet : BottomSheetDialogFragment() {
 
     private fun openUnknownAppsSettings() {
         val ctx = context ?: return
+        pendingInstallAfterPermission = true
         val intent = Intent(
             Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
             Uri.parse("package:${ctx.packageName}"),
         )
-        runCatching { startActivity(intent) }
+        runCatching { unknownAppsSettingsLauncher.launch(intent) }
             .onFailure {
+                pendingInstallAfterPermission = false
                 Log.w(TAG, "Unable to open unknown apps settings", it)
                 sheetState = InstallSheetState.Error(
                     message = "Could not open install permission settings. Enable it in Android Settings.",

@@ -12,8 +12,8 @@
     </style>
 
     <style name="NormalThemeBase" parent="Theme.Material3.DayNight.NoActionBar">
-        <item name="android:fontFamily">@font/zeno_serif</item>
-        <item name="fontFamily">@font/zeno_serif</item>
+        <item name="android:fontFamily">@font/swish</item>
+        <item name="fontFamily">@font/swish</item>
         <item name="android:editTextStyle">@style/ZenoEditTextStyle</item>
         <item name="editTextStyle">@style/ZenoEditTextStyle</item>
         <item name="android:autoCompleteTextViewStyle">@style/AutoCompleteTextViewStyle</item>
@@ -317,8 +317,8 @@
 
 
     <style name="PrivateThemeBase" parent="Theme.Material3.DayNight.NoActionBar">
-        <item name="android:fontFamily">@font/zeno_serif</item>
-        <item name="fontFamily">@font/zeno_serif</item>
+        <item name="android:fontFamily">@font/swish</item>
+        <item name="fontFamily">@font/swish</item>
         <item name="android:editTextStyle">@style/ZenoEditTextStyle</item>
         <item name="editTextStyle">@style/ZenoEditTextStyle</item>
         <item name="android:autoCompleteTextViewStyle">@style/AutoCompleteTextViewStyle</item>
@@ -571,8 +571,8 @@
     </style>
 
     <style name="PreferenceTheme" parent="PreferenceThemeOverlay.v14.Material">
-        <item name="android:fontFamily">@font/zeno_serif</item>
-        <item name="fontFamily">@font/zeno_serif</item>
+        <item name="android:fontFamily">@font/swish</item>
+        <item name="fontFamily">@font/swish</item>
         <item name="switchPreferenceCompatStyle">@style/SwitchCompatPreferenceMaterialStyle</item>
     </style>
 
@@ -644,8 +644,8 @@
 
     <style name="AcornHeadline8">
         <item name="android:textSize">14sp</item>
-        <item name="android:fontFamily">@font/zeno_serif</item>
-        <item name="fontFamily">@font/zeno_serif</item>
+        <item name="android:fontFamily">@font/swish</item>
+        <item name="fontFamily">@font/swish</item>
         <item name="android:letterSpacing">0.02857</item> <!-- 0.4sp / 14sp -->
         <item name="android:textFontWeight" tools:ignore="NewApi">@integer/font_weight_medium</item>
         <item name="android:fontWeight">@integer/font_weight_medium</item>
@@ -704,8 +704,8 @@
         <item name="android:textSize">12sp</item>
         <item name="android:textFontWeight" tools:ignore="NewApi">@integer/font_weight_semi_bold</item>
         <item name="android:fontWeight">@integer/font_weight_semi_bold</item>
-        <item name="android:fontFamily">@font/zeno_serif</item>
-        <item name="fontFamily">@font/zeno_serif</item>
+        <item name="android:fontFamily">@font/swish</item>
+        <item name="fontFamily">@font/swish</item>
     </style>
 
     <style name="ShareDialogStyle" parent="DialogStyleBase"/>
@@ -718,8 +718,8 @@
         <item name="android:ellipsize">end</item>
         <item name="android:maxLines">1</item>
         <item name="android:minLines">1</item>
-        <item name="android:fontFamily">@font/zeno_serif</item>
-        <item name="fontFamily">@font/zeno_serif</item>
+        <item name="android:fontFamily">@font/swish</item>
+        <item name="fontFamily">@font/swish</item>
     </style>
 
     <style name="AboutHeaderContentText" parent="TextAppearance.MaterialComponents.Subtitle1">
@@ -760,26 +760,26 @@
 
     <style name="AutoCompleteTextViewStyle" parent="Widget.AppCompat.AutoCompleteTextView">
         <item name="android:textColorHint">@color/search_view_hint_color</item>
-        <item name="android:fontFamily">@font/zeno_serif</item>
-        <item name="fontFamily">@font/zeno_serif</item>
+        <item name="android:fontFamily">@font/swish</item>
+        <item name="fontFamily">@font/swish</item>
         <item name="android:letterSpacing">0.01</item>
     </style>
 
     <style name="ZenoEditTextStyle" parent="Widget.AppCompat.EditText">
-        <item name="android:fontFamily">@font/zeno_serif</item>
-        <item name="fontFamily">@font/zeno_serif</item>
+        <item name="android:fontFamily">@font/swish</item>
+        <item name="fontFamily">@font/swish</item>
         <item name="android:letterSpacing">0.01</item>
     </style>
 
     <style name="ZenoButtonStyle" parent="Widget.Material3.Button">
-        <item name="android:fontFamily">@font/zeno_serif</item>
-        <item name="fontFamily">@font/zeno_serif</item>
+        <item name="android:fontFamily">@font/swish</item>
+        <item name="fontFamily">@font/swish</item>
         <item name="android:letterSpacing">0.01</item>
     </style>
 
     <style name="ZenoTextViewStyle" parent="Widget.AppCompat.TextView">
-        <item name="android:fontFamily">@font/zeno_serif</item>
-        <item name="fontFamily">@font/zeno_serif</item>
+        <item name="android:fontFamily">@font/swish</item>
+        <item name="fontFamily">@font/swish</item>
         <item name="android:letterSpacing">0.01</item>
     </style>
 
