@@ -1342,6 +1342,10 @@ open class HomeActivity : LocaleAwareAppCompatActivity(), NavHostActivity, Crash
 
     override fun dispatchTouchEvent(ev: MotionEvent?): Boolean {
         ProfilerMarkers.addForDispatchTouchEvent(components.core.engine.profiler, ev)
+        // ZENO-HOOK: Notify sidebar handle Auto-hide visibility controller on touch down.
+        if (ev?.actionMasked == MotionEvent.ACTION_DOWN) {
+            app.zeno.browser.SidebarHandleVisibilityController.onUserInteraction()
+        }
         return super.dispatchTouchEvent(ev)
     }
 

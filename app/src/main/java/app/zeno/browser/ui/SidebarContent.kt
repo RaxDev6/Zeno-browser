@@ -4,6 +4,9 @@
 
 package app.zeno.browser.ui
 
+import app.zeno.browser.HandleVisibilityMode
+import app.zeno.browser.SidebarHandleConfig
+import app.zeno.browser.SidebarHandleVisibilityController
 import app.zeno.browser.SidebarAppearance
 import app.zeno.browser.theme.SidebarFill
 import app.zeno.browser.theme.sidebarFill
@@ -680,7 +683,28 @@ fun SidebarContent(
         // Where the Flap sits along the edge; while it's being moved, wherever the finger has it.
         var movingFlap by remember { mutableStateOf<Float?>(null) }
         LaunchedEffect(state.flapPosition) { movingFlap = null }
-        val edge = FlapEdge(edgeHeightPx.toFloat(), with(density) { FlapTouchHeight.toPx() }, movingFlap ?: state.flapPosition)
+        val safeInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical)
+        val safeTopPx = safeInsets.getTop(density).toFloat()
+        val safeBottomPx = safeInsets.getBottom(density).toFloat()
+        val touchHeightPx = with(density) { maxOf(FlapTouchHeight, state.look.handleConfig.heightDp.dp + 24.dp).toPx() }
+        val edge =
+            FlapEdge(
+                heightPx = edgeHeightPx.toFloat(),
+                zonePx = touchHeightPx,
+                position = movingFlap ?: state.flapPosition,
+                topInsetPx = safeTopPx,
+                bottomInsetPx = safeBottomPx,
+            )
+        // Invisible edge swipe area: active in Auto-Hide when Swipe Zone is on, or always when
+        // handle visibility is Hidden (Edge access) so the user can always swipe in from the edge.
+        if (state.isVisible && state.showsSwipeZone && !state.showsFlap) {
+            SwipeZone(
+                pull = pull,
+                panelWidthPx = panelWidthPx,
+                edge = edge,
+                onReveal = { onIntent(SidebarIntent.Reveal) },
+            )
+        }
         // Auto-Hide's overlay; Collapsed Mode also reveals it for the Inactive Tabs Section.
         if (state.isVisible && (state.mode == SidebarMode.AutoHide || (state.mode == SidebarMode.Collapsed && state.isRevealed))) {
             AutoHideOverlay(state = state, onIntent = onIntent, onOverlayActiveChanged = onOverlayActiveChanged, pull = pull, tray = tray, trayWidth = trayWidth)
@@ -696,6 +720,7 @@ fun SidebarContent(
                 pull = pull,
                 panelWidthPx = panelWidthPx,
                 edge = edge,
+                handleConfig = state.look.handleConfig,
                 onMove = { movingFlap = it },
                 onIntent = onIntent,
             )
@@ -1053,9 +1078,134 @@ private val FlapTouchWidth = 32.dp
 private val FlapTouchHeight = 84.dp
 
 /**
+ * Shared visual renderer for the sidebar edge handle. Used both by the live [SidebarFlap]
+ * and the Settings preview so both stay visually identical.
+ */
+@Composable
+internal fun SidebarHandleVisual(
+    config: SidebarHandleConfig,
+    held: Boolean = false,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    val width = config.widthDp.coerceIn(SidebarHandleConfig.MIN_WIDTH_DP, SidebarHandleConfig.MAX_WIDTH_DP).dp
+    val height = config.heightDp.coerceIn(SidebarHandleConfig.MIN_HEIGHT_DP, SidebarHandleConfig.MAX_HEIGHT_DP).dp
+    val radius = config.effectiveCornerRadiusDp().dp
+    val shape = RoundedCornerShape(radius)
+
+    val baseColor =
+        when {
+            held -> colors.primary
+            else -> config.parsedColorArgb()?.let { Color(it) } ?: colors.onSurfaceVariant
+        }
+    val effectiveAlpha =
+        if (held) {
+            0.92f
+        } else {
+            config.opacity.coerceIn(SidebarHandleConfig.MIN_OPACITY, SidebarHandleConfig.MAX_OPACITY)
+        }
+
+    val fillBrush =
+        if (config.glassmorphismEnabled) {
+            androidx.compose.ui.graphics.Brush.verticalGradient(
+                colors =
+                    listOf(
+                        Color.White.copy(alpha = (effectiveAlpha * 0.65f + 0.16f).coerceIn(0f, 1f)),
+                        baseColor.copy(alpha = (effectiveAlpha * 0.55f).coerceIn(0f, 1f)),
+                        Color.White.copy(alpha = (effectiveAlpha * 0.35f + 0.08f).coerceIn(0f, 1f)),
+                    ),
+            )
+        } else {
+            null
+        }
+
+    val shadowModifier =
+        if (config.shadowEnabled) {
+            Modifier.graphicsLayer {
+                shadowElevation = 6.dp.toPx()
+                this.shape = shape
+                clip = false
+            }
+        } else {
+            Modifier
+        }
+
+    val borderModifier =
+        when {
+            config.borderEnabled && config.glassmorphismEnabled ->
+                Modifier.drawBehind {
+                    drawRoundRect(
+                        color = Color.White.copy(alpha = 0.55f),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(radius.toPx()),
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.dp.toPx()),
+                    )
+                }
+            config.borderEnabled ->
+                Modifier.drawBehind {
+                    drawRoundRect(
+                        color = colors.onSurface.copy(alpha = 0.28f),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(radius.toPx()),
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.dp.toPx()),
+                    )
+                }
+            config.glassmorphismEnabled ->
+                Modifier.drawBehind {
+                    drawRoundRect(
+                        color = Color.White.copy(alpha = 0.35f),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(radius.toPx()),
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = 0.75.dp.toPx()),
+                    )
+                }
+            else -> Modifier
+        }
+
+    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+        if (config.accentGlowEnabled) {
+            val glowColor = config.parsedColorArgb()?.let { Color(it) } ?: colors.primary
+            Box(
+                modifier =
+                    Modifier
+                        .size(width + 8.dp, height + 10.dp)
+                        .graphicsLayer { alpha = (effectiveAlpha * 0.7f).coerceIn(0.18f, 0.6f) }
+                        .clip(RoundedCornerShape(radius + 4.dp))
+                        .background(
+                            androidx.compose.ui.graphics.Brush.radialGradient(
+                                colors =
+                                    listOf(
+                                        glowColor.copy(alpha = 0.45f),
+                                        Color.Transparent,
+                                    ),
+                            ),
+                        ),
+            )
+        }
+        Box(
+            modifier =
+                Modifier
+                    .then(shadowModifier)
+                    .size(width, height)
+                    .clip(shape)
+                    .then(
+                        if (fillBrush != null) {
+                            Modifier.background(fillBrush)
+                        } else {
+                            Modifier.background(baseColor.copy(alpha = effectiveAlpha))
+                        },
+                    )
+                    .then(borderModifier),
+        )
+    }
+}
+
+/**
  * The Sidebar Flap: the Auto-Hide tray's handle. Hidden, it sits at the edge; it comes
  * out with the Sidebar, fixed to its outer edge. Tap it to open or close the Sidebar, drag it to pull
  * the Sidebar out or push it back, or hold it and drag along the edge to move it.
+ *
+ * Supports three visibility modes:
+ * - [HandleVisibilityMode.AlwaysVisible]: permanently visible.
+ * - [HandleVisibilityMode.AutoHide]: appears on user interaction and fades out after inactivity.
+ * - [HandleVisibilityMode.Hidden]: visual handle completely hidden while edge swipe stays active.
  */
 @Composable
 private fun BoxScope.SidebarFlap(
@@ -1064,10 +1214,10 @@ private fun BoxScope.SidebarFlap(
     pull: RevealPull,
     panelWidthPx: Float,
     edge: FlapEdge,
+    handleConfig: SidebarHandleConfig,
     onMove: (Float) -> Unit,
     onIntent: (SidebarIntent) -> Unit,
 ) {
-    val colors = MaterialTheme.colorScheme
     val label = stringResource(if (revealed) R.string.zeno_close_sidebar else R.string.zeno_open_sidebar)
     val moveUpLabel = stringResource(R.string.zeno_move_handle_up)
     val moveDownLabel = stringResource(R.string.zeno_move_handle_down)
@@ -1075,28 +1225,85 @@ private fun BoxScope.SidebarFlap(
     val currentRevealed by rememberUpdatedState(revealed)
     val currentEdge by rememberUpdatedState(edge)
     val dir = LocalSidebarSide.current.dir
+    val motion = LocalSidebarMotion.current
     var held by remember { mutableStateOf(false) }
+
+    // Auto-hide visibility state driven by the zero-polling touch interaction controller.
+    val interactionTick by SidebarHandleVisibilityController.interactionTick.collectAsState()
+    var autoHideVisible by remember(handleConfig.visibilityMode) {
+        mutableStateOf(handleConfig.visibilityMode != HandleVisibilityMode.Hidden)
+    }
+    LaunchedEffect(handleConfig.visibilityMode, handleConfig.autoHideTimeoutMs, interactionTick, revealed, held) {
+        when (handleConfig.visibilityMode) {
+            HandleVisibilityMode.AlwaysVisible -> autoHideVisible = true
+            HandleVisibilityMode.Hidden -> autoHideVisible = false
+            HandleVisibilityMode.AutoHide -> {
+                autoHideVisible = true
+                if (!revealed && !held) {
+                    delay(handleConfig.autoHideTimeoutMs)
+                    autoHideVisible = false
+                }
+            }
+        }
+    }
+
+    val isVisualVisible =
+        when (handleConfig.visibilityMode) {
+            HandleVisibilityMode.AlwaysVisible -> true
+            HandleVisibilityMode.Hidden -> false
+            HandleVisibilityMode.AutoHide -> autoHideVisible || revealed || held
+        }
+
+    val visualAlpha by animateFloatAsState(
+        targetValue = if (isVisualVisible) 1f else 0f,
+        animationSpec = motion.fade(if (isVisualVisible) 180 else 280),
+        label = "handleAlpha",
+    )
+    val visualScale by animateFloatAsState(
+        targetValue = if (isVisualVisible) 1f else 0.82f,
+        animationSpec = motion.move(if (isVisualVisible) 200 else 260),
+        label = "handleScale",
+    )
+    val visualSlideDp by animateFloatAsState(
+        targetValue = if (isVisualVisible) 0f else -6f,
+        animationSpec = motion.move(if (isVisualVisible) 200 else 260),
+        label = "handleSlide",
+    )
+
+    val touchHeight = maxOf(FlapTouchHeight, handleConfig.heightDp.dp + 24.dp)
+    val touchWidth = maxOf(FlapTouchWidth, handleConfig.widthDp.dp + 22.dp)
+    val isHiddenMode = handleConfig.visibilityMode == HandleVisibilityMode.Hidden
+
     Box(
         modifier =
             Modifier
                 .align(Alignment.TopStart)
-                .offset { IntOffset(0, (edge.centrePx - FlapTouchHeight.toPx() / 2f).roundToInt()) }
+                .offset { IntOffset(0, (edge.centrePx - touchHeight.toPx() / 2f).roundToInt()) }
                 // Part of the tray: as far out as the Sidebar is, so the two move as one.
                 .graphicsLayer {
                     val out = tray.offset.value + panelWidthPx
                     translationX = out * dir
                     alpha = if (out > 0f) tray.alpha.value else 1f
                 }
-                .size(FlapTouchWidth, FlapTouchHeight)
-                // Only the compact visible handle excludes the system Back gesture;
+                .size(touchWidth, touchHeight)
+                // Only the compact handle strip excludes the system Back gesture;
                 // the rest of the screen edge stays completely free for Android gesture navigation.
                 .systemGestureExclusion()
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    role = Role.Button,
-                    onClickLabel = label,
-                ) { currentOnIntent(if (currentRevealed) SidebarIntent.Dismiss else SidebarIntent.Reveal) }
+                .then(
+                    if (!isHiddenMode) {
+                        Modifier.clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            role = Role.Button,
+                            onClickLabel = label,
+                        ) {
+                            SidebarHandleVisibilityController.onUserInteraction()
+                            currentOnIntent(if (currentRevealed) SidebarIntent.Dismiss else SidebarIntent.Reveal)
+                        }
+                    } else {
+                        Modifier
+                    },
+                )
                 .then(
                     if (revealed) {
                         Modifier.dragsTray(tray, panelWidthPx) { currentOnIntent(SidebarIntent.Dismiss) }
@@ -1105,12 +1312,18 @@ private fun BoxScope.SidebarFlap(
                     },
                 )
                 // Innermost, so a hold claims the finger before the drags and the tap above see it.
-                .holdToMove(
-                    travelPx = { currentEdge.travelPx },
-                    from = { currentEdge.position },
-                    onHeld = { held = it },
-                    onMove = onMove,
-                    onDrop = { currentOnIntent(SidebarIntent.MoveFlap(it)) },
+                .then(
+                    if (!isHiddenMode) {
+                        Modifier.holdToMove(
+                            travelPx = { currentEdge.travelPx },
+                            from = { currentEdge.position },
+                            onHeld = { held = it },
+                            onMove = onMove,
+                            onDrop = { currentOnIntent(SidebarIntent.MoveFlap(it)) },
+                        )
+                    } else {
+                        Modifier
+                    },
                 )
                 .semantics {
                     contentDescription = label
@@ -1124,21 +1337,21 @@ private fun BoxScope.SidebarFlap(
                 .testTag(SidebarTestTag.FLAP),
         contentAlignment = Alignment.CenterStart,
     ) {
-        // Minimal transparent edge grip line — no bulky solid/light-blue background container.
-        Box(
-            modifier =
-                Modifier
-                    .padding(start = 3.dp)
-                    .size(FlapVisualWidth, FlapVisualHeight)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(
-                        if (held) {
-                            colors.primary.copy(alpha = 0.9f)
-                        } else {
-                            colors.onSurfaceVariant.copy(alpha = 0.38f)
+        if (!isHiddenMode || visualAlpha > 0.001f) {
+            SidebarHandleVisual(
+                config = handleConfig,
+                held = held,
+                modifier =
+                    Modifier
+                        .padding(start = 3.dp)
+                        .graphicsLayer {
+                            alpha = visualAlpha
+                            scaleX = visualScale
+                            scaleY = visualScale
+                            translationX = visualSlideDp.dp.toPx() * dir
                         },
-                    ),
-        )
+            )
+        }
     }
 }
 
@@ -1158,17 +1371,28 @@ internal class SidebarTray(
 
 /**
  * Where the Flap and the Swipe Zone sit along an edge [heightPx] tall: [position] 0 puts the Swipe
- * Zone ([zonePx] tall) at the top, 1 at the bottom; both are centred on [centrePx].
+ * Zone ([zonePx] tall) at the top (respecting [topInsetPx]), 1 at the bottom (respecting
+ * [bottomInsetPx]); both are centred on [centrePx].
  */
 internal class FlapEdge(
     private val heightPx: Float,
     private val zonePx: Float,
     val position: Float,
+    private val topInsetPx: Float = 0f,
+    private val bottomInsetPx: Float = 0f,
 ) {
-    /** How far (px) the centre travels from the top position to the bottom one. */
-    val travelPx: Float get() = (heightPx - zonePx).coerceAtLeast(0f)
+    private val usableHeightPx: Float get() = (heightPx - topInsetPx - bottomInsetPx).coerceAtLeast(0f)
 
-    val centrePx: Float get() = if (heightPx <= zonePx) heightPx / 2f else zonePx / 2f + position * travelPx
+    /** How far (px) the centre travels from the top position to the bottom one. */
+    val travelPx: Float get() = (usableHeightPx - zonePx).coerceAtLeast(0f)
+
+    val centrePx: Float
+        get() =
+            if (usableHeightPx <= zonePx) {
+                topInsetPx + usableHeightPx / 2f
+            } else {
+                topInsetPx + zonePx / 2f + position.coerceIn(0f, 1f) * travelPx
+            }
 }
 
 /**
@@ -1283,6 +1507,9 @@ internal class RevealPull {
 /**
  * Drags from the edge pull the hidden Sidebar out with the finger. Let go past a third
  * of its width, or with an inward fling, it opens; otherwise it settles back.
+ *
+ * Requires horizontal dominance over vertical movement so normal webpage scrolling
+ * near the screen edge never accidentally triggers the sidebar.
  */
 private fun Modifier.pullToReveal(
     pull: RevealPull,
@@ -1294,32 +1521,62 @@ private fun Modifier.pullToReveal(
         val currentOnReveal by rememberUpdatedState(onReveal)
         pointerInput(panelWidthPx, dir) {
             val tracker = androidx.compose.ui.input.pointer.util.VelocityTracker()
-            detectHorizontalDragGestures(
-                onDragStart = {
-                    tracker.resetTracking()
-                    pull.px = 0f
-                    pull.pulling = true
-                },
-                onHorizontalDrag = { change, delta ->
-                    change.consume()
-                    tracker.addPosition(change.uptimeMillis, change.position)
-                    pull.px = (pull.px + delta * dir).coerceIn(0f, panelWidthPx)
-                },
-                onDragEnd = {
-                    val inward = tracker.calculateVelocity().x * dir
-                    val opens = pull.px > panelWidthPx / 3f || inward > DISMISS_FLING_VELOCITY
-                    pull.pulling = false
-                    if (opens) {
-                        pull.releaseVelocity = inward.coerceAtLeast(0f)
-                        currentOnReveal()
+            val touchSlop = viewConfiguration.touchSlop
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false)
+                var totalDx = 0f
+                var totalDy = 0f
+                var decided = false
+                var claimed = false
+                tracker.resetTracking()
+                tracker.addPosition(down.uptimeMillis, down.position)
+
+                while (true) {
+                    val event = awaitPointerEvent()
+                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                    if (!change.pressed) {
+                        if (claimed) {
+                            val inward = tracker.calculateVelocity().x * dir
+                            val opens = pull.px > panelWidthPx / 3f || inward > DISMISS_FLING_VELOCITY
+                            pull.pulling = false
+                            if (opens) {
+                                pull.releaseVelocity = inward.coerceAtLeast(0f)
+                                currentOnReveal()
+                            }
+                            pull.px = 0f
+                        }
+                        break
                     }
-                    pull.px = 0f
-                },
-                onDragCancel = {
+                    val delta = change.positionChange()
+                    totalDx += delta.x
+                    totalDy += delta.y
+                    if (!decided) {
+                        if (abs(totalDx) > touchSlop || abs(totalDy) > touchSlop) {
+                            decided = true
+                            val inwardDx = totalDx * dir
+                            // Claim only if predominantly horizontal and directed inward from the edge.
+                            claimed = inwardDx > 0f && abs(totalDx) > abs(totalDy) * 1.25f
+                            if (claimed) {
+                                pull.px = 0f
+                                pull.pulling = true
+                            } else {
+                                break
+                            }
+                        } else {
+                            continue
+                        }
+                    }
+                    if (claimed) {
+                        change.consume()
+                        tracker.addPosition(change.uptimeMillis, change.position)
+                        pull.px = (pull.px + delta.x * dir).coerceIn(0f, panelWidthPx)
+                    }
+                }
+                if (pull.pulling) {
                     pull.pulling = false
                     pull.px = 0f
-                },
-            )
+                }
+            }
         }
     }
 

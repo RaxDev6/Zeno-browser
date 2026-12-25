@@ -311,6 +311,83 @@ open class SidebarModeStore(
     /** Whether the Sidebar Flap shows in Auto-Hide Mode. */
     val flapEnabled = flag(KEY_FLAP, true)
 
+    /** Handle visibility mode: Auto-hide, Hidden (Edge access), or Always visible. */
+    val handleVisibilityMode = choice(KEY_HANDLE_VISIBILITY_MODE, HandleVisibilityMode.AlwaysVisible)
+
+    /** Seconds of inactivity before the handle fades out in Auto-hide mode. */
+    val handleAutoHideTimeout = number(KEY_HANDLE_AUTO_HIDE_TIMEOUT, SidebarHandleConfig.DEFAULT_AUTO_HIDE_TIMEOUT_SECONDS)
+
+    /** Custom handle color hex (`#RRGGBB`), or empty string for theme default. */
+    val handleColorHex = text(KEY_HANDLE_COLOR_HEX, SidebarHandleConfig.DEFAULT_COLOR_HEX)
+
+    /** Handle visual width in dp. */
+    val handleWidthDp = number(KEY_HANDLE_WIDTH_DP, SidebarHandleConfig.DEFAULT_WIDTH_DP)
+
+    /** Handle visual height in dp. */
+    val handleHeightDp = number(KEY_HANDLE_HEIGHT_DP, SidebarHandleConfig.DEFAULT_HEIGHT_DP)
+
+    /** Handle opacity (0.1..1.0). */
+    val handleOpacity = number(KEY_HANDLE_OPACITY, SidebarHandleConfig.DEFAULT_OPACITY)
+
+    /** Handle corner radius in dp (used by RoundedRectangle shape preset). */
+    val handleCornerRadiusDp = number(KEY_HANDLE_CORNER_RADIUS_DP, SidebarHandleConfig.DEFAULT_CORNER_RADIUS_DP)
+
+    /** Handle shape preset. */
+    val handleShapePreset = choice(KEY_HANDLE_SHAPE_PRESET, HandleShapePreset.Pill)
+
+    /** Handle vertical position preset (Custom uses [flapPosition]). */
+    val handlePositionPreset = choice(KEY_HANDLE_POSITION_PRESET, HandlePositionPreset.Custom)
+
+    /** Optional subtle border around the handle. */
+    val handleBorderEnabled = flag(KEY_HANDLE_BORDER, false)
+
+    /** Optional soft drop shadow under the handle. */
+    val handleShadowEnabled = flag(KEY_HANDLE_SHADOW, false)
+
+    /** Optional translucent glassmorphism styling on the handle. */
+    val handleGlassmorphismEnabled = flag(KEY_HANDLE_GLASSMORPHISM, false)
+
+    /** Optional subtle accent glow behind the handle. */
+    val handleAccentGlowEnabled = flag(KEY_HANDLE_ACCENT_GLOW, false)
+
+    /** Resets all sidebar handle customization options to their defaults. */
+    fun resetHandleCustomization() {
+        val d = SidebarHandleConfig.Defaults
+        handleVisibilityMode.set(d.visibilityMode)
+        handleAutoHideTimeout.set(d.autoHideTimeoutSeconds)
+        handleColorHex.set(d.colorHex)
+        handleWidthDp.set(d.widthDp)
+        handleHeightDp.set(d.heightDp)
+        handleOpacity.set(d.opacity)
+        handleCornerRadiusDp.set(d.cornerRadiusDp)
+        handleShapePreset.set(d.shapePreset)
+        handlePositionPreset.set(d.positionPreset)
+        handleBorderEnabled.set(d.borderEnabled)
+        handleShadowEnabled.set(d.shadowEnabled)
+        handleGlassmorphismEnabled.set(d.glassmorphismEnabled)
+        handleAccentGlowEnabled.set(d.accentGlowEnabled)
+        flapEnabled.set(true)
+        flapPosition.set(SidebarHandleConfig.DEFAULT_CUSTOM_POSITION)
+    }
+
+    /** Current snapshot of all sidebar handle customization values. */
+    fun currentHandleConfig(): SidebarHandleConfig =
+        SidebarHandleConfig(
+            visibilityMode = handleVisibilityMode.value,
+            autoHideTimeoutSeconds = handleAutoHideTimeout.value,
+            colorHex = handleColorHex.value,
+            widthDp = handleWidthDp.value,
+            heightDp = handleHeightDp.value,
+            opacity = handleOpacity.value,
+            cornerRadiusDp = handleCornerRadiusDp.value,
+            shapePreset = handleShapePreset.value,
+            positionPreset = handlePositionPreset.value,
+            borderEnabled = handleBorderEnabled.value,
+            shadowEnabled = handleShadowEnabled.value,
+            glassmorphismEnabled = handleGlassmorphismEnabled.value,
+            accentGlowEnabled = handleAccentGlowEnabled.value,
+        )
+
     /** Visual appearance variant for the Sidebar rail and edge handle. */
     val sidebarAppearance = choice(KEY_APPEARANCE, SidebarAppearance.Minimal)
 
@@ -531,6 +608,19 @@ open class SidebarModeStore(
         const val KEY_TAB_GROUPING = "tab_grouping"
         const val KEY_INACTIVE_EXPANDED = "inactive_expanded"
         const val KEY_FLAP = "flap_enabled"
+        const val KEY_HANDLE_VISIBILITY_MODE = "handle_visibility_mode"
+        const val KEY_HANDLE_AUTO_HIDE_TIMEOUT = "handle_auto_hide_timeout"
+        const val KEY_HANDLE_COLOR_HEX = "handle_color_hex"
+        const val KEY_HANDLE_WIDTH_DP = "handle_width_dp"
+        const val KEY_HANDLE_HEIGHT_DP = "handle_height_dp"
+        const val KEY_HANDLE_OPACITY = "handle_opacity"
+        const val KEY_HANDLE_CORNER_RADIUS_DP = "handle_corner_radius_dp"
+        const val KEY_HANDLE_SHAPE_PRESET = "handle_shape_preset"
+        const val KEY_HANDLE_POSITION_PRESET = "handle_position_preset"
+        const val KEY_HANDLE_BORDER = "handle_border_enabled"
+        const val KEY_HANDLE_SHADOW = "handle_shadow_enabled"
+        const val KEY_HANDLE_GLASSMORPHISM = "handle_glassmorphism_enabled"
+        const val KEY_HANDLE_ACCENT_GLOW = "handle_accent_glow_enabled"
         const val KEY_APPEARANCE = "sidebar_appearance"
         const val KEY_HIDE_SIDEBAR = "hide_sidebar"
         const val KEY_CUSTOM_OPACITY = "custom_sidebar_opacity"
@@ -623,4 +713,37 @@ fun SidebarModeStore.collectControlPlaces(): ControlPlaces {
     val toggle by togglePlace.collectAsState()
     val layoutButton by layoutButtonPlace.collectAsState()
     return ControlPlaces(syncedTabs = syncedTabs, toggle = toggle, layoutButton = layoutButton)
+}
+
+/** The sidebar edge handle's full customization state, as Compose state. */
+@Composable
+fun SidebarModeStore.collectHandleConfig(): SidebarHandleConfig {
+    val visibilityMode by handleVisibilityMode.collectAsState()
+    val autoHideTimeout by handleAutoHideTimeout.collectAsState()
+    val colorHex by handleColorHex.collectAsState()
+    val widthDp by handleWidthDp.collectAsState()
+    val heightDp by handleHeightDp.collectAsState()
+    val opacity by handleOpacity.collectAsState()
+    val cornerRadiusDp by handleCornerRadiusDp.collectAsState()
+    val shapePreset by handleShapePreset.collectAsState()
+    val positionPreset by handlePositionPreset.collectAsState()
+    val borderEnabled by handleBorderEnabled.collectAsState()
+    val shadowEnabled by handleShadowEnabled.collectAsState()
+    val glassmorphismEnabled by handleGlassmorphismEnabled.collectAsState()
+    val accentGlowEnabled by handleAccentGlowEnabled.collectAsState()
+    return SidebarHandleConfig(
+        visibilityMode = visibilityMode,
+        autoHideTimeoutSeconds = autoHideTimeout,
+        colorHex = colorHex,
+        widthDp = widthDp,
+        heightDp = heightDp,
+        opacity = opacity,
+        cornerRadiusDp = cornerRadiusDp,
+        shapePreset = shapePreset,
+        positionPreset = positionPreset,
+        borderEnabled = borderEnabled,
+        shadowEnabled = shadowEnabled,
+        glassmorphismEnabled = glassmorphismEnabled,
+        accentGlowEnabled = accentGlowEnabled,
+    )
 }

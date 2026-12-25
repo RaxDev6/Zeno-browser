@@ -296,6 +296,8 @@ data class SidebarLook(
     val customCornerRadiusDp: Float = 16f,
     /** Tab Grouping: named, expandable folder-like tab groups (OFF by default). */
     val tabGrouping: Boolean = false,
+    /** Complete customization configuration for the sidebar edge handle. */
+    val handleConfig: SidebarHandleConfig = SidebarHandleConfig.Defaults,
 )
 
 /** The Sidebar Controls, in the order the row (or Collapsed Mode's column) shows them. */
@@ -719,11 +721,15 @@ fun BrowserState.toSidebarUiState(
         nextMode = SidebarMode.next(effectiveMode, tier),
         // Auto-Hide reveals over the content; Collapsed Mode does too, for the Inactive Tabs Section.
         isRevealed = (effectiveMode == SidebarMode.AutoHide || effectiveMode == SidebarMode.Collapsed) && isRevealed,
-        // Keep edge swipe access when Auto-Hide or "Don't show sidebar" is active.
-        showsSwipeZone = effectiveMode == SidebarMode.AutoHide && (swipeZoneEnabled || look.hideSidebar) && !isRevealed,
-        // Hide the visible edge flap completely when "Don't show sidebar" is enabled.
+        // Keep edge swipe access when Auto-Hide, Hidden handle mode, or "Don't show sidebar" is active.
+        showsSwipeZone =
+            effectiveMode == SidebarMode.AutoHide &&
+                (swipeZoneEnabled || look.hideSidebar || look.handleConfig.visibilityMode == HandleVisibilityMode.Hidden) &&
+                !isRevealed,
+        // Keep the handle node mounted for Auto-Hide/AlwaysVisible/Hidden (in Hidden mode its visual
+        // alpha is 0 while its edge swipe gesture stays active). Only "Don't show sidebar" removes it.
         showsFlap = effectiveMode == SidebarMode.AutoHide && flapEnabled && !look.hideSidebar,
-        flapPosition = flapPosition,
+        flapPosition = look.handleConfig.effectivePosition(flapPosition),
         controlPlaces = controlPlaces,
         arranging = arranging && mode == SidebarMode.Collapsed,
         arranged = arranged,

@@ -969,4 +969,46 @@
     <string name="zeno_playback_speed_custom_apply">Apply</string>
     <string name="zeno_playback_speed_drm_status_note">Protected (DRM) player restricted playback rate; actual speed is %1$s.</string>
     <string name="zeno_playback_speed_status_note">This player kept playback speed at %1$s.</string>
+    <!-- Sidebar Handle Customization -->
+    <string name="zeno_handle_section_title">Sidebar handle</string>
+    <string name="zeno_handle_visibility_title">Visibility mode</string>
+    <string name="zeno_handle_mode_autohide">Auto-hide</string>
+    <string name="zeno_handle_mode_autohide_caption">Fades out when idle</string>
+    <string name="zeno_handle_mode_hidden">Hidden</string>
+    <string name="zeno_handle_mode_hidden_caption">Edge swipe only</string>
+    <string name="zeno_handle_mode_always">Always</string>
+    <string name="zeno_handle_mode_always_caption">Always visible</string>
+    <string name="zeno_handle_preview_title">Live preview</string>
+    <string name="zeno_handle_preview_hint_autohide">Tap to wake</string>
+    <string name="zeno_handle_preview_hint_hidden">Invisible swipe edge</string>
+    <string name="zeno_handle_preview_hint_always">Always shown</string>
+    <string name="zeno_handle_autohide_delay">Auto-hide delay</string>
+    <string name="zeno_handle_placement_title">Edge &amp; position</string>
+    <string name="zeno_handle_edge_label">Edge</string>
+    <string name="zeno_handle_position_label">Vertical position</string>
+    <string name="zeno_handle_position_top">Top</string>
+    <string name="zeno_handle_position_center">Centre</string>
+    <string name="zeno_handle_position_bottom">Bottom</string>
+    <string name="zeno_handle_position_custom">Custom</string>
+    <string name="zeno_handle_custom_position">Custom position</string>
+    <string name="zeno_handle_color_title">Colour</string>
+    <string name="zeno_handle_color_custom_sliders">RGB sliders</string>
+    <string name="zeno_handle_color_hide_sliders">Hide sliders</string>
+    <string name="zeno_handle_hex_label">HEX colour (blank = theme default)</string>
+    <string name="zeno_handle_dimensions_title">Size &amp; shape</string>
+    <string name="zeno_handle_width">Width</string>
+    <string name="zeno_handle_height">Height</string>
+    <string name="zeno_handle_opacity">Opacity</string>
+    <string name="zeno_handle_shape_label">Shape preset</string>
+    <string name="zeno_handle_shape_pill">Pill</string>
+    <string name="zeno_handle_shape_capsule">Capsule</string>
+    <string name="zeno_handle_shape_rectangle">Rectangle</string>
+    <string name="zeno_handle_shape_rounded">Rounded rect</string>
+    <string name="zeno_handle_corner_radius">Corner radius</string>
+    <string name="zeno_handle_effects_title">Effects</string>
+    <string name="zeno_handle_border">Subtle border</string>
+    <string name="zeno_handle_shadow">Soft shadow</string>
+    <string name="zeno_handle_glassmorphism">Glassmorphism</string>
+    <string name="zeno_handle_accent_glow">Accent glow</string>
+    <string name="zeno_handle_reset">Reset handle to defaults</string>
 </resources>

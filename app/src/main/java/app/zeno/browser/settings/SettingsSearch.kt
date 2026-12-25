@@ -159,6 +159,7 @@ private val KEYWORDS: Map<String, List<String>> =
         SidebarPreferences.PHONE_SIDEBAR_KEY to listOf("phone", "mobile", "sidebar", "tab tray"),
         SidebarPreferences.SWIPE_ZONE_KEY to listOf("swipe", "edge", "gesture", "open"),
         SidebarPreferences.FLAP_KEY to listOf("flap", "handle", "grabber", "peek"),
+        SidebarPreferences.HANDLE_CUSTOMIZER_KEY to listOf("handle", "edge", "pill", "capsule", "auto-hide", "autohide", "hidden", "color", "colour", "opacity", "width", "height", "glassmorphism", "glow", "border", "shadow", "customize"),
         SidebarPreferences.SPACES_SHOWN_KEY to listOf("spaces", "header", "icons", "row"),
         SidebarPreferences.HIDE_BUTTONS_KEY to listOf("hide", "scroll", "buttons"),
         SidebarPreferences.NEW_TAB_KEY to listOf("new tab", "home", "blank", "search"),

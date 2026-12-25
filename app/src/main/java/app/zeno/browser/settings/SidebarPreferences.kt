@@ -66,6 +66,7 @@ object SidebarPreferences {
     const val INACTIVE_KEY = "zeno_sidebar_inactive"
     const val TAB_GROUPING_KEY = "zeno_tab_grouping"
     const val FLAP_KEY = "zeno_sidebar_flap"
+    const val HANDLE_CUSTOMIZER_KEY = "zeno_sidebar_handle_customizer"
     const val NEW_TAB_KEY = "zeno_sidebar_new_tab"
     const val LAYOUT_KEY = "zeno_sidebar_layout"
     const val WIDTH_KEY = "zeno_sidebar_width"
@@ -174,6 +175,10 @@ object SidebarPreferences {
                 // Phones keep their own Swipe Zone setting (off by default); this shows the one in effect here.
                 switchFor(context, opening, SWIPE_ZONE_KEY, store.swipeZone(tier), R.string.zeno_settings_swipe_zone, R.string.zeno_settings_swipe_zone_summary)
                 switchFor(context, opening, FLAP_KEY, store.flapEnabled, R.string.zeno_settings_flap, R.string.zeno_settings_flap_summary)
+                val handleGroup = group("zeno_group_handle", R.string.zeno_handle_section_title)
+                if (handleGroup.findPreference<SidebarHandleCustomizerPreference>(HANDLE_CUSTOMIZER_KEY) == null) {
+                    handleGroup.addPreference(SidebarHandleCustomizerPreference(context, store))
+                }
                 phoneSwitch()
             }
             SettingsCategory.Tabs -> {

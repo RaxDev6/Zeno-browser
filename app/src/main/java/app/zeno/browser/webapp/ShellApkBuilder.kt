@@ -7,6 +7,7 @@ package app.zeno.browser.webapp
 import android.content.Context
 import android.util.Log
 import com.android.apksig.ApkSigner
+import com.android.apksig.ApkVerifier
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
@@ -79,16 +80,42 @@ object ShellApkBuilder {
                 .build()
                 .sign()
 
+            val verifyResult = ApkVerifier.Builder(signedApk)
+                .setMinCheckedPlatformVersion(30)
+                .build()
+                .verify()
+            if (!verifyResult.isVerified) {
+                val errors = verifyResult.errors.joinToString("; ") { it.toString() }
+                Log.e(TAG, "ApkVerifier failed for ${request.packageName}: $errors")
+                throw SecurityException("Signed shell APK failed verification: $errors")
+            }
+            Log.i(
+                TAG,
+                "ApkVerifier passed for ${request.packageName} " +
+                    "(v1=${verifyResult.isVerifiedUsingV1Scheme}, v2=${verifyResult.isVerifiedUsingV2Scheme})",
+            )
+
             return BuildResult(
                 apkFile = signedApk,
                 certSha256Hex = signingMaterial.certSha256Hex,
             )
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to build or sign shell APK for ${request.packageName}", e)
+            logFullException(TAG, "Failed to build or sign shell APK for ${request.packageName}", e)
             signedApk.delete()
             throw e
         } finally {
             unsignedApk.delete()
+        }
+    }
+
+    private fun logFullException(tag: String, message: String, error: Throwable) {
+        Log.e(tag, message, error)
+        var cause: Throwable? = error.cause
+        var depth = 1
+        while (cause != null && depth <= 10) {
+            Log.e(tag, "Caused by [$depth]: ${cause::class.java.name}: ${cause.message}")
+            cause = cause.cause
+            depth++
         }
     }
 

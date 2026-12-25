@@ -339,6 +339,7 @@ private fun SidebarRoot(
     val inactiveExpanded by modeStore.inactiveExpanded.collectAsState()
     val flapEnabled by modeStore.flapEnabled.collectAsState()
     val flapPosition by modeStore.flapPosition.collectAsState()
+    val handleConfig = modeStore.collectHandleConfig()
     val sidebarAppearance by modeStore.sidebarAppearance.collectAsState()
     val hideSidebar by modeStore.hideSidebar.collectAsState()
     val customSidebarOpacity by modeStore.customSidebarOpacity.collectAsState()
@@ -522,6 +523,7 @@ private fun SidebarRoot(
                         customOpacity = customSidebarOpacity,
                         customCornerRadiusDp = customSidebarCornerRadius,
                         tabGrouping = tabGroupingEnabled,
+                        handleConfig = handleConfig,
                     ),
                 animateModeChanges = animateModeChanges,
                 syncProblem = zenStatus.problem != null,
@@ -700,7 +702,12 @@ private fun SidebarRoot(
                         tabGroupsStore.addTabToGroup(groupId, tabId)
                     }
                 },
-                setFlapPosition = modeStore.flapPosition::set,
+                setFlapPosition = { position ->
+                    // Long-press dragging the handle directly switches to Custom position so the
+                    // dragged coordinate is immediately preserved across restarts.
+                    modeStore.handlePositionPreset.set(HandlePositionPreset.Custom)
+                    modeStore.flapPosition.set(position)
+                },
                 setArranging = { arranging = it },
                 setArrangedShare = { section, share -> modeStore.arrange(section, currentLandscape, share) },
                 openUrl = { url ->

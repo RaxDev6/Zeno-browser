@@ -29,3 +29,11 @@
 # Keep code generated from Glean Metrics
 -keep class org.mozilla.fenix.GleanMetrics.** {  *; }
 
+####################################################################################################
+# apksig (used for on-device shell APK signing & verification)
+# V1SchemeSigner / Asn1DerEncoder reflect on @Asn1Class / @Asn1Field annotations and fields.
+####################################################################################################
+-keepattributes *Annotation*
+-keep class com.android.apksig.** { *; }
+-dontwarn com.android.apksig.**
+

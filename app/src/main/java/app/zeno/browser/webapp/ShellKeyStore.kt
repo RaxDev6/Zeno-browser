@@ -22,7 +22,7 @@ import javax.security.auth.x500.X500Principal
  */
 object ShellKeyStore {
     private const val ANDROID_KEY_STORE = "AndroidKeyStore"
-    private const val KEY_ALIAS = "zeno_shell_apk_signer_v1"
+    private const val KEY_ALIAS = "zeno_shell_apk_signer_v2"
 
     data class SigningMaterial(
         val privateKey: PrivateKey,
@@ -60,7 +60,7 @@ object ShellKeyStore {
             KeyProperties.PURPOSE_SIGN or KeyProperties.PURPOSE_VERIFY,
         )
             .setKeySize(2048)
-            .setDigests(KeyProperties.DIGEST_SHA256)
+            .setDigests(KeyProperties.DIGEST_SHA256, KeyProperties.DIGEST_SHA512)
             .setSignaturePaddings(KeyProperties.SIGNATURE_PADDING_RSA_PKCS1)
             .setCertificateSubject(X500Principal("CN=Zeno Web Apps"))
             .setCertificateSerialNumber(BigInteger.ONE)
