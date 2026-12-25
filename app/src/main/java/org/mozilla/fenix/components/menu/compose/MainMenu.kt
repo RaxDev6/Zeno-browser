@@ -612,8 +612,12 @@ fun MainMenu(
                                 app.zeno.browser.ui.ZenoMenuGroup(onChosen = onZenoEntryChosen)
                             }
                             app.zeno.browser.ZenoMenuItemId.MEDIA -> {
-                                // ZENO-HOOK: Dedicated Media settings card opening ZenoMediaSettingsFragment directly.
-                                app.zeno.browser.ui.ZenoMediaSettingsCard(onClick = onZenoMediaSettingsClick)
+                                // ZENO-HOOK: Dedicated Media settings card opening ZenoMediaSettingsFragment directly,
+                                // plus an inline Playback speed toggle on tab pages for portrait playback.
+                                app.zeno.browser.ui.ZenoMediaSettingsCard(
+                                    showPlaybackSpeed = accessPoint == MenuAccessPoint.Browser,
+                                    onClick = onZenoMediaSettingsClick,
+                                )
                             }
                             app.zeno.browser.ZenoMenuItemId.ACCOUNT -> {
                                 MozillaAccountMenuItem(
