@@ -385,19 +385,34 @@ function buildPipVideoModeScript(enabled) {
         padding: 0 !important;
         width: 100vw !important;
         height: 100vh !important;
+        max-width: 100vw !important;
+        max-height: 100vh !important;
       }
-      body * {
+      body *,
+      body *::before,
+      body *::after {
         visibility: hidden !important;
       }
       .zeno-pip-ancestor {
+        visibility: visible !important;
         transform: none !important;
         filter: none !important;
+        backdrop-filter: none !important;
         perspective: none !important;
         contain: none !important;
+        will-change: auto !important;
+        isolation: auto !important;
+        opacity: 1 !important;
         overflow: visible !important;
         z-index: auto !important;
         clip-path: none !important;
         mask: none !important;
+        background: transparent !important;
+      }
+      .zeno-pip-ancestor::before,
+      .zeno-pip-ancestor::after {
+        visibility: hidden !important;
+        display: none !important;
       }
       video.zeno-pip-active-video {
         visibility: visible !important;
@@ -420,6 +435,7 @@ function buildPipVideoModeScript(enabled) {
         background: #000 !important;
         z-index: 2147483647 !important;
         transform: none !important;
+        pointer-events: none !important;
       }
     \`;
     return { ok: true, enabled: true };

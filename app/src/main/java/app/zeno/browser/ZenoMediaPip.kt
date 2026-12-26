@@ -240,13 +240,18 @@ object ZenoMediaPip {
         if (!isPipAllowed(activity)) return false
         val session = store.state.findTabOrCustomTabOrSelectedTab(customTabSessionId) ?: return false
         if (!isActivelyPlaying(session)) return false
+        _isInPipFlow.value = true
         ZenoMediaControlsFeature.setPipVideoMode(activity, true)
-        return runCatching {
-            val params = buildPipParams(session, autoEnterEnabled = false)
-            activity.enterPictureInPictureMode(params)
-        }.onFailure {
+        val entered =
+            runCatching {
+                val params = buildPipParams(session, autoEnterEnabled = false)
+                activity.enterPictureInPictureMode(params)
+            }.getOrDefault(false)
+        if (!entered) {
+            _isInPipFlow.value = isInPictureInPicture
             ZenoMediaControlsFeature.setPipVideoMode(activity, false)
-        }.getOrDefault(false)
+        }
+        return entered
     }
 
     /** Manual PiP entry from the address-bar, sidebar, or fullscreen Pop-Play action. */
@@ -262,6 +267,7 @@ object ZenoMediaPip {
             return false
         }
         val session = store?.state?.findTabOrCustomTabOrSelectedTab(customTabSessionId)
+        _isInPipFlow.value = true
         ZenoMediaControlsFeature.setPipVideoMode(activity, true)
         val entered =
             runCatching {
@@ -269,6 +275,7 @@ object ZenoMediaPip {
                 activity.enterPictureInPictureMode(params)
             }.getOrDefault(false)
         if (!entered) {
+            _isInPipFlow.value = isInPictureInPicture
             ZenoMediaControlsFeature.setPipVideoMode(activity, false)
             Toast.makeText(activity, R.string.zeno_pip_unavailable, Toast.LENGTH_SHORT).show()
         }
