@@ -5,14 +5,18 @@
 package app.zeno.browser.settings
 
 import android.content.Context
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.text.InputType
 import android.view.Gravity
 import android.widget.Button
 import android.widget.CheckBox
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
 import androidx.preference.Preference
 import androidx.preference.PreferenceCategory
 import androidx.preference.PreferenceFragmentCompat
@@ -25,12 +29,16 @@ import app.zeno.browser.AddressBarShortcut
 import app.zeno.browser.AnimationLevel
 import app.zeno.browser.CloseButtons
 import app.zeno.browser.ControlPlace
+import app.zeno.browser.ESSENTIALS_CAP
+import app.zeno.browser.Essentials
 import app.zeno.browser.EssentialsPerRow
 import app.zeno.browser.FullScreen
 import app.zeno.browser.NewTabBehaviour
 import app.zeno.browser.NewTabPosition
 import app.zeno.browser.OptionalControl
+import app.zeno.browser.PinResult
 import app.zeno.browser.PinTapAction
+import app.zeno.browser.PreferencesEssentialsRepository
 import app.zeno.browser.PreferencesSidebarModeStore
 import app.zeno.browser.Setting
 import app.zeno.browser.SidebarGate
@@ -85,6 +93,7 @@ object SidebarPreferences {
     const val WALLPAPERS_KEY = "zeno_transparent_bars"
     const val ACCENT_KEY = "zeno_accent"
     const val ESSENTIALS_PER_ROW_KEY = "zeno_essentials_per_row"
+    const val SIDEBAR_WEBSITES_KEY = "zeno_sidebar_websites"
     const val SWIPE_TO_CLOSE_KEY = "zeno_swipe_to_close"
     const val CLOSE_BUTTONS_KEY = "zeno_close_buttons"
     const val ADDRESS_SWIPE_NEW_TAB_KEY = "zeno_address_swipe_new_tab"
@@ -171,6 +180,7 @@ object SidebarPreferences {
                     R.string.zeno_settings_hide_buttons,
                     R.string.zeno_settings_hide_buttons_summary,
                 )
+                bindSidebarWebsites(context, group("zeno_group_sidebar_websites", R.string.zeno_group_sidebar_websites))
                 val opening = group("zeno_group_opening", R.string.zeno_group_opening)
                 // Phones keep their own Swipe Zone setting (off by default); this shows the one in effect here.
                 switchFor(context, opening, SWIPE_ZONE_KEY, store.swipeZone(tier), R.string.zeno_settings_swipe_zone, R.string.zeno_settings_swipe_zone_summary)
@@ -196,6 +206,7 @@ object SidebarPreferences {
                 switchFor(context, closing, SWIPE_TO_CLOSE_KEY, store.swipeToClose, R.string.zeno_settings_swipe_close, R.string.zeno_settings_swipe_close_summary)
                 bindSleepTimer(context, closing, store)
                 val essentialsGroup = group("zeno_group_essentials", R.string.zeno_essentials)
+                bindSidebarWebsites(context, essentialsGroup)
                 bindEssentialsPerRow(context, essentialsGroup, store)
                 bindEssentialTap(context, essentialsGroup, store)
                 bindPinnedTap(context, group("zeno_group_pinned", R.string.zeno_group_pinned), store)
@@ -1051,5 +1062,211 @@ object SidebarPreferences {
             this.key = key
             group.addPreference(this)
         }
+    }
+
+    /** Lets users add or remove custom website domains pinned to the Sidebar (Essentials). */
+    internal fun bindSidebarWebsites(
+        context: Context,
+        group: PreferenceGroup,
+    ) {
+        val essentials = Essentials(PreferencesEssentialsRepository.get(context))
+        val pref =
+            group.findPreference<Preference>(SIDEBAR_WEBSITES_KEY)
+                ?: Preference(context).apply {
+                    key = SIDEBAR_WEBSITES_KEY
+                    title = context.getString(R.string.zeno_settings_sidebar_websites)
+                    isPersistent = false
+                    isIconSpaceReserved = false
+                    group.addPreference(this)
+                }
+
+        fun updateSummary() {
+            val count = essentials.essentials.value.size
+            pref.summary =
+                if (count == 0) {
+                    context.getString(R.string.zeno_settings_sidebar_websites_summary_empty)
+                } else {
+                    context.getString(R.string.zeno_settings_sidebar_websites_summary_count, count)
+                }
+        }
+
+        pref.setOnPreferenceClickListener {
+            showManageSidebarWebsitesDialog(context, essentials) {
+                updateSummary()
+            }
+            true
+        }
+        updateSummary()
+    }
+
+    private fun normalizeSidebarDomainUrl(raw: String): Pair<String, String>? {
+        val trimmed = raw.trim()
+        if (trimmed.isEmpty() || trimmed.any { it.isWhitespace() }) return null
+        val withScheme =
+            if (trimmed.startsWith("http://", ignoreCase = true) || trimmed.startsWith("https://", ignoreCase = true)) {
+                trimmed
+            } else {
+                "https://$trimmed"
+            }
+        val uri = runCatching { Uri.parse(withScheme) }.getOrNull() ?: return null
+        val host = uri.host?.lowercase()?.takeIf { it.isNotBlank() && it.contains('.') } ?: return null
+        val normalizedUrl = uri.toString()
+        val defaultTitle =
+            host.removePrefix("www.")
+                .substringBefore('.')
+                .replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
+                .ifBlank { host }
+        return normalizedUrl to defaultTitle
+    }
+
+    private fun showManageSidebarWebsitesDialog(
+        context: Context,
+        essentials: Essentials,
+        onChanged: () -> Unit,
+    ) {
+        val density = context.resources.displayMetrics.density
+        val pad = (16 * density).toInt()
+        val smallPad = (8 * density).toInt()
+
+        val root =
+            LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(pad, smallPad, pad, smallPad)
+            }
+
+        val domainInput =
+            EditText(context).apply {
+                hint = context.getString(R.string.zeno_settings_sidebar_websites_hint_domain)
+                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+                isSingleLine = true
+            }
+        val nameInput =
+            EditText(context).apply {
+                hint = context.getString(R.string.zeno_settings_sidebar_websites_hint_name)
+                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS
+                isSingleLine = true
+            }
+        val addButton =
+            Button(context).apply {
+                text = context.getString(R.string.zeno_settings_sidebar_websites_add)
+            }
+        val errorView =
+            TextView(context).apply {
+                textSize = 12f
+                setTextColor(0xFFD93025.toInt())
+                visibility = android.view.View.GONE
+                setPadding(0, (4 * density).toInt(), 0, (4 * density).toInt())
+            }
+        val listContainer =
+            LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(0, smallPad, 0, 0)
+            }
+
+        fun rebuildList() {
+            listContainer.removeAllViews()
+            val items = essentials.essentials.value
+            if (items.isEmpty()) {
+                listContainer.addView(
+                    TextView(context).apply {
+                        text = context.getString(R.string.zeno_settings_sidebar_websites_empty)
+                        alpha = 0.7f
+                        setPadding(0, smallPad, 0, smallPad)
+                    },
+                )
+                return
+            }
+            items.forEach { item ->
+                val row =
+                    LinearLayout(context).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                        setPadding(0, (6 * density).toInt(), 0, (6 * density).toInt())
+                    }
+                val textCol =
+                    LinearLayout(context).apply {
+                        orientation = LinearLayout.VERTICAL
+                        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                    }
+                textCol.addView(
+                    TextView(context).apply {
+                        text = item.displayName
+                        textSize = 15f
+                        maxLines = 1
+                    },
+                )
+                textCol.addView(
+                    TextView(context).apply {
+                        text = Uri.parse(item.url).host ?: item.url
+                        textSize = 12f
+                        alpha = 0.7f
+                        maxLines = 1
+                    },
+                )
+                val removeBtn =
+                    Button(context).apply {
+                        text = context.getString(R.string.zeno_settings_sidebar_websites_remove)
+                        setOnClickListener {
+                            essentials.unpin(item.url)
+                            rebuildList()
+                            onChanged()
+                        }
+                    }
+                row.addView(textCol)
+                row.addView(removeBtn)
+                listContainer.addView(row)
+            }
+        }
+
+        addButton.setOnClickListener {
+            val parsed = normalizeSidebarDomainUrl(domainInput.text?.toString().orEmpty())
+            if (parsed == null) {
+                errorView.text = context.getString(R.string.zeno_settings_sidebar_websites_invalid)
+                errorView.visibility = android.view.View.VISIBLE
+                return@setOnClickListener
+            }
+            val (url, defaultTitle) = parsed
+            val title = nameInput.text?.toString()?.trim().takeUnless { it.isNullOrBlank() } ?: defaultTitle
+            when (essentials.pinUrl(url = url, title = title)) {
+                PinResult.Pinned -> {
+                    errorView.visibility = android.view.View.GONE
+                    domainInput.setText("")
+                    nameInput.setText("")
+                    rebuildList()
+                    onChanged()
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.zeno_settings_sidebar_websites_added, title),
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                }
+                PinResult.AlreadyPinned -> {
+                    errorView.text = context.getString(R.string.zeno_settings_sidebar_websites_exists)
+                    errorView.visibility = android.view.View.VISIBLE
+                }
+                PinResult.Full -> {
+                    errorView.text = context.getString(R.string.zeno_settings_sidebar_websites_full, ESSENTIALS_CAP)
+                    errorView.visibility = android.view.View.VISIBLE
+                }
+                PinResult.PrivateRefused -> {
+                    errorView.text = context.getString(R.string.zeno_settings_sidebar_websites_invalid)
+                    errorView.visibility = android.view.View.VISIBLE
+                }
+            }
+        }
+
+        root.addView(domainInput)
+        root.addView(nameInput)
+        root.addView(errorView)
+        root.addView(addButton)
+        root.addView(listContainer)
+        rebuildList()
+
+        val scrollView = ScrollView(context).apply { addView(root) }
+        MaterialAlertDialogBuilder(context)
+            .setTitle(R.string.zeno_settings_sidebar_websites)
+            .setView(scrollView)
+            .setPositiveButton(R.string.zeno_settings_sidebar_websites_done, null)
+            .show()
     }
 }

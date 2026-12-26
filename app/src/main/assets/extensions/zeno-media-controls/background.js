@@ -1,7 +1,7 @@
 const MIN_SPEED = 0.25;
 const MAX_SPEED = 4.0;
 const STATUS_WINDOW_MS = 2500;
-const RECONNECT_DELAYS_MS = [300, 800, 1500, 3000];
+const RECONNECT_DELAYS_MS = [250, 750, 1500, 3000];
 
 let defaultSpeed = 1.0;
 let port = null;
@@ -18,7 +18,7 @@ const bestStatusByTab = new Map();
 function clampSpeed(speed) {
   const num = Number(speed);
   if (!Number.isFinite(num) || num <= 0) return null;
-  return Math.min(MAX_SPEED, Math.max(MIN_SPEED, num));
+  return Math.min(MAX_SPEED, Math.max(MIN_SPEED, Math.round(num * 100) / 100));
 }
 
 function isCustomSpeed(speed) {
@@ -157,7 +157,12 @@ function shouldForwardStatus(tabId, score, isFullscreen) {
   return false;
 }
 
-function buildFallbackScript(speed, userInitiated) {
+/**
+ * Executed across ALL frames (including nested player iframes and about:blank frames)
+ * so players like Zee5, Shaka, DASH, HLS, or YouTube never miss a speed command just
+ * because another frame responded first.
+ */
+function buildFrameApplyScript(speed, userInitiated) {
   const safeSpeed = clampSpeed(speed) || 1.0;
   const initiatedFlag = userInitiated ? "true" : "false";
   return `(() => {
@@ -175,6 +180,7 @@ function buildFallbackScript(speed, userInitiated) {
       try {
         if ("preservesPitch" in el) el.preservesPitch = enabled;
         else if ("mozPreservesPitch" in el) el.mozPreservesPitch = enabled;
+        else if ("webkitPreservesPitch" in el) el.webkitPreservesPitch = enabled;
       } catch (_err) {}
     }
     function setRate(el, rate) {
@@ -190,7 +196,10 @@ function buildFallbackScript(speed, userInitiated) {
         } else {
           el.playbackRate = rate;
         }
-        if (Math.abs(el.playbackRate - rate) > 0.05 && Math.abs(rate - 1.0) > 0.001) {
+        const actual = protoDesc && typeof protoDesc.get === "function"
+          ? protoDesc.get.call(el)
+          : el.playbackRate;
+        if (Math.abs(actual - rate) > 0.05 && Math.abs(rate - 1.0) > 0.001) {
           setPitch(el, false);
           if (protoDesc && typeof protoDesc.set === "function") {
             protoDesc.set.call(el, rate);
@@ -198,7 +207,10 @@ function buildFallbackScript(speed, userInitiated) {
             el.playbackRate = rate;
           }
         }
-        return Math.abs(el.playbackRate - rate) <= 0.05;
+        const finalActual = protoDesc && typeof protoDesc.get === "function"
+          ? protoDesc.get.call(el)
+          : el.playbackRate;
+        return Math.abs(finalActual - rate) <= 0.05;
       } catch (_err) {
         return false;
       }
@@ -257,8 +269,8 @@ function buildFallbackScript(speed, userInitiated) {
   })();`;
 }
 
-function forwardBestFallbackResult(tabId, results, userInitiated) {
-  if (!userInitiated || !Array.isArray(results)) return;
+function forwardBestFrameResult(tabId, results, userInitiated) {
+  if (!Array.isArray(results)) return;
   const withMedia = results.filter((r) => r && (r.totalMedia > 0 || r.totalVideos > 0));
   if (withMedia.length === 0) return;
 
@@ -272,15 +284,19 @@ function forwardBestFallbackResult(tabId, results, userInitiated) {
       actualSpeed: best.actualSpeed,
       applied: best.applied,
       totalMedia: best.totalMedia || best.totalVideos,
-      supported: best.supported,
-      isDrm: best.isDrm,
-      userInitiated: true,
+      supported: Boolean(best.supported),
+      isDrm: Boolean(best.isDrm),
+      userInitiated: Boolean(userInitiated),
       locked: isCustomSpeed(best.requestedSpeed),
       reason: best.supported ? "" : (best.isDrm ? "drm_rejected" : "rate_rejected"),
     });
   }
 }
 
+/**
+ * Always applies across EVERY frame in the tab. Never short-circuits on the first frame
+ * returned by sendMessage so nested player iframes always receive the speed update.
+ */
 function applySpeedToTab(tabId, speed, userInitiated) {
   if (tabId === undefined) return;
   const clamped = clampSpeed(speed);
@@ -288,37 +304,21 @@ function applySpeedToTab(tabId, speed, userInitiated) {
 
   tabSpeeds.set(tabId, clamped);
 
-  const message = {
-    type: "setPlaybackSpeed",
-    speed: clamped,
-    userInitiated: Boolean(userInitiated),
-  };
-
-  browser.tabs.sendMessage(tabId, message)
-    .then((resp) => {
-      // sendMessage resolves with the first frame that responds. If the top frame has
-      // no media or failed, execute across all frames so nested/iframe players receive it.
-      const count = resp ? (resp.totalMedia || resp.totalVideos || 0) : 0;
-      if (!resp || !resp.ok || count === 0) {
-        return browser.tabs.executeScript(tabId, {
-          allFrames: true,
-          matchAboutBlank: true,
-          code: buildFallbackScript(clamped, userInitiated),
-        }).then((results) => {
-          forwardBestFallbackResult(tabId, results, userInitiated);
-        }).catch(() => {});
-      }
-      return undefined;
-    })
-    .catch(() => {
-      browser.tabs.executeScript(tabId, {
-        allFrames: true,
-        matchAboutBlank: true,
-        code: buildFallbackScript(clamped, userInitiated),
-      }).then((results) => {
-        forwardBestFallbackResult(tabId, results, userInitiated);
-      }).catch(() => {});
-    });
+  browser.tabs.executeScript(tabId, {
+    allFrames: true,
+    matchAboutBlank: true,
+    runAt: "document_start",
+    code: buildFrameApplyScript(clamped, userInitiated),
+  }).then((results) => {
+    forwardBestFrameResult(tabId, results, userInitiated);
+  }).catch(() => {
+    // Fallback for frames that cannot accept executeScript during early load.
+    browser.tabs.sendMessage(tabId, {
+      type: "setPlaybackSpeed",
+      speed: clamped,
+      userInitiated: Boolean(userInitiated),
+    }).catch(() => {});
+  });
 }
 
 function buildPipVideoModeScript(enabled) {

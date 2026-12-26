@@ -92,11 +92,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -111,6 +116,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.fragment.app.DialogFragment
@@ -332,15 +338,15 @@ private data class SidebarAppChoice(
 
 private val SetupSidebarApps =
     listOf(
-        SidebarAppChoice("obsidian", "Obsidian", "https://obsidian.md", R.drawable.zeno_brand_obsidian),
-        SidebarAppChoice("discord", "Discord", "https://discord.com", R.drawable.zeno_brand_discord),
-        SidebarAppChoice("github", "GitHub", "https://github.com", R.drawable.zeno_zen_logo_github),
-        SidebarAppChoice("slack", "Slack", "https://app.slack.com", R.drawable.zeno_brand_slack),
-        SidebarAppChoice("notion", "Notion", "https://www.notion.so", R.drawable.zeno_brand_notion),
-        SidebarAppChoice("calendar", "Calendar", "https://calendar.google.com", R.drawable.zeno_brand_calendar),
-        SidebarAppChoice("figma", "Figma", "https://www.figma.com", R.drawable.zeno_brand_figma),
         SidebarAppChoice("youtube", "YouTube", "https://www.youtube.com", R.drawable.zeno_brand_youtube),
-        SidebarAppChoice("chatgpt", "ChatGPT", "https://chatgpt.com", R.drawable.zeno_brand_chatgpt),
+        SidebarAppChoice("instagram", "Instagram", "https://www.instagram.com", R.drawable.zeno_brand_instagram),
+        SidebarAppChoice("yt_music", "YT Music", "https://music.youtube.com", R.drawable.zeno_brand_yt_music),
+        SidebarAppChoice("github", "GitHub", "https://github.com", R.drawable.zeno_zen_logo_github),
+        SidebarAppChoice("google_photos", "Google Photos", "https://photos.google.com", R.drawable.zeno_brand_google_photos),
+        SidebarAppChoice("gemini", "Gemini", "https://gemini.google.com", R.drawable.zeno_brand_gemini),
+        SidebarAppChoice("antigravity", "Antigravity", "https://antigravity.google", R.drawable.zeno_brand_antigravity),
+        SidebarAppChoice("discord", "Discord", "https://discord.com/app", R.drawable.zeno_brand_discord),
+        SidebarAppChoice("spotify", "Spotify", "https://open.spotify.com", R.drawable.zeno_brand_spotify),
     )
 
 @Composable
@@ -762,21 +768,52 @@ internal fun ZenoTourContent(
         }
     }
 
+    val isYouTubePage = pagerState.currentPage == 3
+    val effectiveBgBase by animateColorAsState(
+        targetValue =
+            when {
+                isYouTubePage && !isDarkSurface -> Color(0xFFFCF8F8)
+                else -> bgBase
+            },
+        animationSpec = motion.fadeSpec(280),
+        label = "setup_bg_base",
+    )
+    val effectiveBgTintTop by animateColorAsState(
+        targetValue =
+            when {
+                isYouTubePage && !isDarkSurface -> Color(0xFFF6DCDD).copy(alpha = 0.55f)
+                isYouTubePage && isDarkSurface -> Color(0xFF7A1C24).copy(alpha = 0.30f)
+                else -> bgTintTop
+            },
+        animationSpec = motion.fadeSpec(280),
+        label = "setup_bg_tint_top",
+    )
+    val effectiveBgTintBottom by animateColorAsState(
+        targetValue =
+            when {
+                isYouTubePage && !isDarkSurface -> Color(0xFFF4D9DA).copy(alpha = 0.42f)
+                isYouTubePage && isDarkSurface -> Color(0xFF5A161D).copy(alpha = 0.22f)
+                else -> bgTintBottom
+            },
+        animationSpec = motion.fadeSpec(280),
+        label = "setup_bg_tint_bottom",
+    )
+
     Box(
         modifier =
             Modifier
                 .fillMaxSize()
-                .background(bgBase)
+                .background(effectiveBgBase)
                 .background(
                     Brush.radialGradient(
-                        colors = listOf(bgTintTop, Color.Transparent),
+                        colors = listOf(effectiveBgTintTop, Color.Transparent),
                         center = Offset(200f, 300f),
                         radius = 1300f,
                     ),
                 )
                 .background(
                     Brush.radialGradient(
-                        colors = listOf(bgTintBottom, Color.Transparent),
+                        colors = listOf(effectiveBgTintBottom, Color.Transparent),
                         center = Offset(1100f, 1500f),
                         radius = 1200f,
                     ),
@@ -844,12 +881,11 @@ internal fun ZenoTourContent(
                                 onBgMuted = onBgMuted,
                             )
                         3 ->
-                            YouTubeFeaturesSetupPanel(
-                                cardBg = cardBg,
-                                cardBorder = cardBorder,
-                                accentColor = animatedAccentColor,
+                            YouTubeFeaturesGrid(
+                                isDark = isDarkSurface,
+                                cardBg = if (isDarkSurface) cardBg else Color.White,
+                                cardBorder = if (isDarkSurface) cardBorder else Color.Black.copy(alpha = 0.06f),
                                 onBg = onBg,
-                                onBgMuted = onBgMuted,
                                 motion = motion,
                             )
                         4 ->
@@ -910,35 +946,44 @@ internal fun ZenoTourContent(
                                     ZenoTour.markSeen(hostContext.applicationContext)
                                     onClose()
                                 },
-                                onBgMuted = onBgMuted,
+                                onBgMuted = if (pageIndex == 3) onBg else onBgMuted,
+                                showBackLabel = pageIndex != 3,
                             )
                             Spacer(Modifier.height(16.dp))
-                            Text(
-                                text = title,
-                                style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold),
-                                color = onBg,
-                                modifier =
-                                    Modifier.graphicsLayer {
-                                        if (motion.isActive) {
-                                            alpha = 1f - pageOffset * 0.45f
-                                        }
-                                        if (motion.allowsMovement) {
-                                            translationX = (pageIndex - pagerState.currentPage - pagerState.currentPageOffsetFraction) * 32f
-                                        }
-                                    },
-                            )
-                            Spacer(Modifier.height(12.dp))
-                            Text(
-                                text = body,
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = onBgMuted,
-                                modifier =
-                                    Modifier.graphicsLayer {
-                                        if (motion.isActive) {
-                                            alpha = 1f - pageOffset * 0.55f
-                                        }
-                                    },
-                            )
+                            if (pageIndex == 3) {
+                                YouTubePremiumHeroHeader(
+                                    onBg = onBg,
+                                    onBgMuted = onBgMuted,
+                                    motion = motion,
+                                )
+                            } else {
+                                Text(
+                                    text = title,
+                                    style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold),
+                                    color = onBg,
+                                    modifier =
+                                        Modifier.graphicsLayer {
+                                            if (motion.isActive) {
+                                                alpha = 1f - pageOffset * 0.45f
+                                            }
+                                            if (motion.allowsMovement) {
+                                                translationX = (pageIndex - pagerState.currentPage - pagerState.currentPageOffsetFraction) * 32f
+                                            }
+                                        },
+                                )
+                                Spacer(Modifier.height(12.dp))
+                                Text(
+                                    text = body,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = onBgMuted,
+                                    modifier =
+                                        Modifier.graphicsLayer {
+                                            if (motion.isActive) {
+                                                alpha = 1f - pageOffset * 0.55f
+                                            }
+                                        },
+                                )
+                            }
                             Spacer(Modifier.height(28.dp))
                             if (pageIndex == 2) {
                                 AdBlockActionButtons(
@@ -960,6 +1005,10 @@ internal fun ZenoTourContent(
                                     isDark = isDarkSurface,
                                     loading = pageIndex == SETUP_PAGE_COUNT - 1 && isLaunchingAuth,
                                     motion = motion,
+                                    containerColor = if (pageIndex == 3) Color(0xFFEC1F2D) else null,
+                                    contentColor = if (pageIndex == 3) Color.White else null,
+                                    shape = if (pageIndex == 3) RoundedCornerShape(999.dp) else RoundedCornerShape(12.dp),
+                                    height = if (pageIndex == 3) 54.dp else 50.dp,
                                     onClick = ::handleNextOrFinish,
                                 )
                             }
@@ -976,8 +1025,8 @@ internal fun ZenoTourContent(
                             SetupPageDots(
                                 current = pageIndex,
                                 count = SETUP_PAGE_COUNT,
-                                activeColor = animatedAccentColor,
-                                mutedColor = cardBorder,
+                                activeColor = if (pageIndex == 3) Color(0xFFEB4132) else animatedAccentColor,
+                                mutedColor = if (pageIndex == 3 && !isDarkSurface) Color(0xFFE7B6B1) else cardBorder,
                                 motion = motion,
                             )
                         }
@@ -1002,7 +1051,8 @@ internal fun ZenoTourContent(
                                 ZenoTour.markSeen(hostContext.applicationContext)
                                 onClose()
                             },
-                            onBgMuted = onBgMuted,
+                            onBgMuted = if (pageIndex == 3) onBg else onBgMuted,
+                            showBackLabel = pageIndex != 3,
                         )
                         Column(
                             modifier =
@@ -1011,34 +1061,44 @@ internal fun ZenoTourContent(
                                     .fillMaxWidth()
                                     .verticalScroll(rememberScrollState()),
                         ) {
-                        Spacer(Modifier.height(10.dp))
-                        Text(
-                            text = title,
-                            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
-                            color = onBg,
-                            modifier =
-                                Modifier.graphicsLayer {
-                                    if (motion.isActive) {
-                                        alpha = 1f - pageOffset * 0.45f
-                                    }
-                                    if (motion.allowsMovement) {
-                                        translationX = (pageIndex - pagerState.currentPage - pagerState.currentPageOffsetFraction) * 28f
-                                    }
-                                },
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            text = body,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = onBgMuted,
-                            modifier =
-                                Modifier.graphicsLayer {
-                                    if (motion.isActive) {
-                                        alpha = 1f - pageOffset * 0.55f
-                                    }
-                                },
-                        )
-                        Spacer(Modifier.height(22.dp))
+                        if (pageIndex == 3) {
+                            Spacer(Modifier.height(28.dp))
+                            YouTubePremiumHeroHeader(
+                                onBg = onBg,
+                                onBgMuted = onBgMuted,
+                                motion = motion,
+                            )
+                            Spacer(Modifier.height(34.dp))
+                        } else {
+                            Spacer(Modifier.height(10.dp))
+                            Text(
+                                text = title,
+                                style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+                                color = onBg,
+                                modifier =
+                                    Modifier.graphicsLayer {
+                                        if (motion.isActive) {
+                                            alpha = 1f - pageOffset * 0.45f
+                                        }
+                                        if (motion.allowsMovement) {
+                                            translationX = (pageIndex - pagerState.currentPage - pagerState.currentPageOffsetFraction) * 28f
+                                        }
+                                    },
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                text = body,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = onBgMuted,
+                                modifier =
+                                    Modifier.graphicsLayer {
+                                        if (motion.isActive) {
+                                            alpha = 1f - pageOffset * 0.55f
+                                        }
+                                    },
+                            )
+                            Spacer(Modifier.height(22.dp))
+                        }
                         interactivePanel()
                         Spacer(Modifier.height(16.dp))
                     }
@@ -1046,12 +1106,12 @@ internal fun ZenoTourContent(
                     SetupPageDots(
                         current = pageIndex,
                         count = SETUP_PAGE_COUNT,
-                        activeColor = animatedAccentColor,
-                        mutedColor = cardBorder,
+                        activeColor = if (pageIndex == 3) Color(0xFFEB4132) else animatedAccentColor,
+                        mutedColor = if (pageIndex == 3 && !isDarkSurface) Color(0xFFE7B6B1) else cardBorder,
                         motion = motion,
                         modifier = Modifier.align(Alignment.CenterHorizontally),
                     )
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(if (pageIndex == 3) 18.dp else 12.dp))
                     if (pageIndex == 2) {
                         AdBlockActionButtons(
                             installState = adBlockInstallState,
@@ -1072,6 +1132,10 @@ internal fun ZenoTourContent(
                             isDark = isDarkSurface,
                             loading = pageIndex == SETUP_PAGE_COUNT - 1 && isLaunchingAuth,
                             motion = motion,
+                            containerColor = if (pageIndex == 3) Color(0xFFEC1F2D) else null,
+                            contentColor = if (pageIndex == 3) Color.White else null,
+                            shape = if (pageIndex == 3) RoundedCornerShape(999.dp) else RoundedCornerShape(12.dp),
+                            height = if (pageIndex == 3) 54.dp else 50.dp,
                             onClick = ::handleNextOrFinish,
                         )
                     }
@@ -1108,6 +1172,7 @@ private fun SetupHeaderRow(
     onBack: () -> Unit,
     onSkip: () -> Unit,
     onBgMuted: Color,
+    showBackLabel: Boolean = true,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -1126,21 +1191,27 @@ private fun SetupHeaderRow(
                 Icon(
                     painter = painterResource(iconsR.drawable.mozac_ic_back_24),
                     contentDescription = stringResource(R.string.zeno_tour_back),
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier.size(if (showBackLabel) 18.dp else 22.dp),
                     tint = onBgMuted,
                 )
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    text = stringResource(R.string.zeno_tour_back),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = onBgMuted,
-                )
+                if (showBackLabel) {
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.zeno_tour_back),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = onBgMuted,
+                    )
+                }
             }
         } else {
             Spacer(Modifier.width(1.dp))
         }
         TextButton(onClick = onSkip) {
-            Text(text = stringResource(R.string.zeno_tour_skip), color = onBgMuted)
+            Text(
+                text = stringResource(R.string.zeno_tour_skip),
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium),
+                color = onBgMuted,
+            )
         }
     }
 }
@@ -1151,26 +1222,31 @@ private fun SetupPrimaryButton(
     isDark: Boolean,
     loading: Boolean = false,
     motion: OnboardingMotion = OnboardingMotion(AnimationLevel.Full, systemReduced = false),
+    containerColor: Color? = null,
+    contentColor: Color? = null,
+    shape: Shape = RoundedCornerShape(12.dp),
+    height: Dp = 50.dp,
     onClick: () -> Unit,
 ) {
-    val contentColor = if (isDark) Color(0xFF161518) else Color.White
+    val resolvedContainerColor = containerColor ?: if (isDark) Color(0xFFEDEDEF) else Color(0xFF1C1B1F)
+    val resolvedContentColor = contentColor ?: if (isDark) Color(0xFF161518) else Color.White
     val interactionSource = remember { MutableInteractionSource() }
     Button(
         onClick = onClick,
         enabled = !loading,
         interactionSource = interactionSource,
-        shape = RoundedCornerShape(12.dp),
+        shape = shape,
         colors =
             ButtonDefaults.buttonColors(
-                containerColor = if (isDark) Color(0xFFEDEDEF) else Color(0xFF1C1B1F),
-                contentColor = contentColor,
-                disabledContainerColor = if (isDark) Color(0xFFEDEDEF).copy(alpha = 0.7f) else Color(0xFF1C1B1F).copy(alpha = 0.7f),
-                disabledContentColor = contentColor,
+                containerColor = resolvedContainerColor,
+                contentColor = resolvedContentColor,
+                disabledContainerColor = resolvedContainerColor.copy(alpha = 0.7f),
+                disabledContentColor = resolvedContentColor,
             ),
         modifier =
             Modifier
                 .fillMaxWidth()
-                .height(50.dp)
+                .height(height)
                 .onboardingPressScale(interactionSource, motion),
     ) {
         AnimatedContent(
@@ -1188,12 +1264,12 @@ private fun SetupPrimaryButton(
                 CircularProgressIndicator(
                     modifier = Modifier.size(20.dp),
                     strokeWidth = 2.dp,
-                    color = contentColor,
+                    color = resolvedContentColor,
                 )
             } else {
                 Text(
                     text = label,
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium),
                 )
             }
         }
@@ -1930,10 +2006,7 @@ private fun SidebarAppsSetupPanel(
             ) {
                 rowApps.forEach { app ->
                     val selected = app.id in selectedIds
-                    val monochrome =
-                        app.iconRes == R.drawable.zeno_zen_logo_github ||
-                            app.iconRes == R.drawable.zeno_brand_notion ||
-                            app.iconRes == R.drawable.zeno_brand_chatgpt
+                    val monochrome = app.iconRes == R.drawable.zeno_zen_logo_github
                     val tileScale by animateFloatAsState(
                         targetValue = if (selected) 1.04f else 1f,
                         animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMedium),
@@ -2242,78 +2315,184 @@ private fun VerticalTabsTutorialPanel(
 
 private data class YouTubePerkItem(
     val titleRes: Int,
-    val subtitleRes: Int,
-    val iconRes: Int,
-    val tint: Color,
+    val containerLight: Color,
+    val containerDark: Color,
+    val iconTintLight: Color,
+    val iconTintDark: Color,
+    val icon: @Composable (Color) -> Unit,
 )
 
 @Composable
-private fun YouTubeFeaturesSetupPanel(
-    cardBg: Color,
-    cardBorder: Color,
-    accentColor: Color,
+private fun YouTubePremiumHeroHeader(
     onBg: Color,
     onBgMuted: Color,
     motion: OnboardingMotion,
 ) {
-    val brandRed = Color(0xFFFF3B30)
+    Column(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .onboardingEntrance(motion = motion, delayMs = 0, liftPx = 18f),
+        verticalArrangement = Arrangement.spacedBy(18.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            // YouTube logo badge
+            Box(
+                modifier =
+                    Modifier
+                        .size(width = 50.dp, height = 35.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Color(0xFFFF0000)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Canvas(modifier = Modifier.size(16.dp)) {
+                    val path =
+                        Path().apply {
+                            moveTo(size.width * 0.22f, size.height * 0.08f)
+                            lineTo(size.width * 0.92f, size.height * 0.5f)
+                            lineTo(size.width * 0.22f, size.height * 0.92f)
+                            close()
+                        }
+                    drawPath(path = path, color = Color.White)
+                }
+            }
+
+            // "YouTube" wordmark
+            Text(
+                text = "YouTube",
+                style =
+                    MaterialTheme.typography.displaySmall.copy(
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = (-1.4).sp,
+                        fontSize = 36.sp,
+                    ),
+                color = onBg,
+                maxLines = 1,
+            )
+
+            // "Premium" gradient badge
+            Box(
+                modifier =
+                    Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(
+                            Brush.horizontalGradient(
+                                colors = listOf(Color(0xFFF21B35), Color(0xFFC3102B)),
+                            ),
+                        )
+                        .padding(horizontal = 14.dp, vertical = 7.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = stringResource(R.string.zeno_setup_youtube_premium_badge),
+                    style =
+                        MaterialTheme.typography.titleSmall.copy(
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 15.sp,
+                        ),
+                    color = Color.White,
+                    maxLines = 1,
+                )
+            }
+        }
+
+        Text(
+            text = stringResource(R.string.zeno_setup_youtube_addons_subtitle),
+            style =
+                MaterialTheme.typography.titleLarge.copy(
+                    fontWeight = FontWeight.Normal,
+                    fontSize = 19.sp,
+                    lineHeight = 26.sp,
+                ),
+            color = onBgMuted,
+        )
+    }
+}
+
+@Composable
+private fun YouTubeFeaturesGrid(
+    isDark: Boolean,
+    cardBg: Color,
+    cardBorder: Color,
+    onBg: Color,
+    motion: OnboardingMotion,
+) {
     val perks =
-        remember(accentColor) {
+        remember {
             listOf(
                 YouTubePerkItem(
                     titleRes = R.string.zeno_setup_youtube_feat_adfree,
-                    subtitleRes = R.string.zeno_setup_youtube_feat_adfree_sub,
-                    iconRes = iconsR.drawable.mozac_ic_sparkle_24,
-                    tint = brandRed,
+                    containerLight = Color(0xFFFBE2E5),
+                    containerDark = Color(0xFF4A2026),
+                    iconTintLight = Color(0xFFD64556),
+                    iconTintDark = Color(0xFFFF7A8A),
+                    icon = { tint ->
+                        Icon(
+                            painter = painterResource(iconsR.drawable.mozac_ic_sparkle_24),
+                            contentDescription = null,
+                            tint = tint,
+                            modifier = Modifier.size(21.dp),
+                        )
+                    },
                 ),
                 YouTubePerkItem(
                     titleRes = R.string.zeno_setup_youtube_feat_bg,
-                    subtitleRes = R.string.zeno_setup_youtube_feat_bg_sub,
-                    iconRes = iconsR.drawable.mozac_ic_play_fill_24,
-                    tint = accentColor,
+                    containerLight = Color(0xFFFDE6DE),
+                    containerDark = Color(0xFF4A271F),
+                    iconTintLight = Color(0xFFD95A4E),
+                    iconTintDark = Color(0xFFFF8C7F),
+                    icon = { tint ->
+                        Icon(
+                            painter = painterResource(iconsR.drawable.mozac_ic_play_fill_24),
+                            contentDescription = null,
+                            tint = tint,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    },
                 ),
                 YouTubePerkItem(
                     titleRes = R.string.zeno_setup_youtube_feat_pip,
-                    subtitleRes = R.string.zeno_setup_youtube_feat_pip_sub,
-                    iconRes = iconsR.drawable.mozac_ic_device_desktop_24,
-                    tint = Color(0xFF34C759),
+                    containerLight = Color(0xFFD8F5E6),
+                    containerDark = Color(0xFF1B3E2E),
+                    iconTintLight = Color(0xFF1E9B5B),
+                    iconTintDark = Color(0xFF5AD793),
+                    icon = { tint -> PipFeatureIcon(tint = tint) },
                 ),
                 YouTubePerkItem(
                     titleRes = R.string.zeno_setup_youtube_feat_shorts,
-                    subtitleRes = R.string.zeno_setup_youtube_feat_shorts_sub,
-                    iconRes = iconsR.drawable.mozac_ic_eye_slash_24,
-                    tint = Color(0xFFFF9F0A),
+                    containerLight = Color(0xFFFCEFD2),
+                    containerDark = Color(0xFF44361A),
+                    iconTintLight = Color(0xFFD19628),
+                    iconTintDark = Color(0xFFFFC857),
+                    icon = { tint ->
+                        Icon(
+                            painter = painterResource(iconsR.drawable.mozac_ic_eye_slash_24),
+                            contentDescription = null,
+                            tint = tint,
+                            modifier = Modifier.size(21.dp),
+                        )
+                    },
                 ),
                 YouTubePerkItem(
                     titleRes = R.string.zeno_setup_youtube_feat_speed,
-                    subtitleRes = R.string.zeno_setup_youtube_feat_speed_sub,
-                    iconRes = iconsR.drawable.mozac_ic_arrow_clockwise_24,
-                    tint = Color(0xFF5E5CE6),
+                    containerLight = Color(0xFFE7E4FD),
+                    containerDark = Color(0xFF2B2752),
+                    iconTintLight = Color(0xFF5A52C7),
+                    iconTintDark = Color(0xFF9C95FF),
+                    icon = { tint -> SpeedFeatureIcon(tint = tint) },
                 ),
                 YouTubePerkItem(
                     titleRes = R.string.zeno_setup_youtube_feat_sponsor,
-                    subtitleRes = R.string.zeno_setup_youtube_feat_sponsor_sub,
-                    iconRes = iconsR.drawable.mozac_ic_extension_24,
-                    tint = Color(0xFF64D2FF),
+                    containerLight = Color(0xFFDDF1F8),
+                    containerDark = Color(0xFF1B3844),
+                    iconTintLight = Color(0xFF278BA8),
+                    iconTintDark = Color(0xFF63C5DF),
+                    icon = { tint -> SponsorSkipFeatureIcon(tint = tint) },
                 ),
             )
-        }
-
-    val pulseAlpha =
-        if (motion.allowsMovement) {
-            val infiniteTransition = rememberInfiniteTransition(label = "yt_hero_pulse")
-            infiniteTransition.animateFloat(
-                initialValue = 0.22f,
-                targetValue = 0.42f,
-                animationSpec =
-                    infiniteRepeatable(
-                        animation = tween(durationMillis = 2200, easing = LinearEasing),
-                        repeatMode = RepeatMode.Reverse,
-                    ),
-                label = "yt_hero_alpha",
-            ).value
-        } else {
-            0.28f
         }
 
     Column(
@@ -2321,171 +2500,152 @@ private fun YouTubeFeaturesSetupPanel(
             Modifier
                 .fillMaxWidth()
                 .widthIn(max = 460.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        // Hero banner
-        Box(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .onboardingEntrance(motion = motion, delayMs = 0, liftPx = 18f)
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(cardBg)
-                    .border(
-                        width = 1.dp,
-                        brush =
-                            Brush.linearGradient(
-                                colors =
-                                    listOf(
-                                        brandRed.copy(alpha = 0.45f),
-                                        accentColor.copy(alpha = 0.35f),
-                                        cardBorder,
-                                    ),
-                            ),
-                        shape = RoundedCornerShape(24.dp),
-                    )
-                    .padding(horizontal = 20.dp, vertical = 18.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                Box(
-                    modifier = Modifier.size(52.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Box(
-                        modifier =
-                            Modifier
-                                .fillMaxSize()
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(
-                                    Brush.radialGradient(
-                                        colors = listOf(brandRed.copy(alpha = pulseAlpha), Color.Transparent),
-                                    ),
-                                ),
-                    )
-                    Box(
-                        modifier =
-                            Modifier
-                                .size(44.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(brandRed),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            painter = painterResource(iconsR.drawable.mozac_ic_play_fill_24),
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(22.dp),
-                        )
-                    }
-                }
-
-                Column(modifier = Modifier.weight(1f)) {
-                    Box(
-                        modifier =
-                            Modifier
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(brandRed.copy(alpha = 0.16f))
-                                .border(1.dp, brandRed.copy(alpha = 0.4f), RoundedCornerShape(999.dp))
-                                .padding(horizontal = 10.dp, vertical = 3.dp),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.zeno_setup_youtube_free_badge),
-                            style =
-                                MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 0.8.sp,
-                                ),
-                            color = brandRed,
-                        )
-                    }
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = stringResource(R.string.zeno_setup_youtube_hero_label),
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                        color = onBg,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-        }
-
-        // 2x3 compact feature bento grid
         val rows = perks.chunked(2)
         rows.forEachIndexed { rowIndex, rowItems ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 rowItems.forEachIndexed { colIndex, perk ->
-                    val delay = 70 + (rowIndex * 2 + colIndex) * 45
+                    val delay = 60 + (rowIndex * 2 + colIndex) * 45
+                    val shape = RoundedCornerShape(22.dp)
+                    val iconContainer = if (isDark) perk.containerDark else perk.containerLight
+                    val iconTint = if (isDark) perk.iconTintDark else perk.iconTintLight
                     Column(
                         modifier =
                             Modifier
                                 .weight(1f)
+                                .height(114.dp)
                                 .onboardingEntrance(motion = motion, delayMs = delay, liftPx = 16f)
-                                .clip(RoundedCornerShape(18.dp))
+                                .shadow(
+                                    elevation = if (isDark) 0.dp else 4.dp,
+                                    shape = shape,
+                                    ambientColor = Color.Black.copy(alpha = 0.06f),
+                                    spotColor = Color.Black.copy(alpha = 0.06f),
+                                )
+                                .clip(shape)
                                 .background(cardBg)
-                                .border(1.dp, cardBorder, RoundedCornerShape(18.dp))
-                                .padding(horizontal = 14.dp, vertical = 14.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                .border(1.dp, cardBorder, shape)
+                                .padding(horizontal = 16.dp, vertical = 16.dp),
+                        verticalArrangement = Arrangement.SpaceBetween,
                     ) {
                         Box(
                             modifier =
                                 Modifier
-                                    .size(34.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(perk.tint.copy(alpha = 0.16f)),
+                                    .size(38.dp)
+                                    .clip(RoundedCornerShape(11.dp))
+                                    .background(iconContainer),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Icon(
-                                painter = painterResource(perk.iconRes),
-                                contentDescription = null,
-                                tint = perk.tint,
-                                modifier = Modifier.size(18.dp),
-                            )
+                            perk.icon(iconTint)
                         }
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(
-                                text = stringResource(perk.titleRes),
-                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                                color = onBg,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                text = stringResource(perk.subtitleRes),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = onBgMuted,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
+                        Text(
+                            text = stringResource(perk.titleRes),
+                            style =
+                                MaterialTheme.typography.titleSmall.copy(
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 15.sp,
+                                ),
+                            color = onBg,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
             }
         }
+    }
+}
 
-        // Minimal footer pill
-        Box(
-            modifier =
-                Modifier
-                    .onboardingEntrance(motion = motion, delayMs = 340, liftPx = 12f)
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(cardBg)
-                    .border(1.dp, cardBorder, RoundedCornerShape(999.dp))
-                    .padding(horizontal = 14.dp, vertical = 6.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.zeno_setup_youtube_footer),
-                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
-                color = onBgMuted,
-            )
-        }
+@Composable
+private fun PipFeatureIcon(tint: Color) {
+    Canvas(modifier = Modifier.size(20.dp)) {
+        val stroke = 1.9.dp.toPx()
+        drawRoundRect(
+            color = tint,
+            topLeft = Offset(size.width * 0.08f, size.height * 0.2f),
+            size = Size(size.width * 0.84f, size.height * 0.6f),
+            cornerRadius = CornerRadius(2.5.dp.toPx(), 2.5.dp.toPx()),
+            style = Stroke(width = stroke, join = StrokeJoin.Round),
+        )
+        drawRoundRect(
+            color = tint,
+            topLeft = Offset(size.width * 0.48f, size.height * 0.48f),
+            size = Size(size.width * 0.34f, size.height * 0.24f),
+            cornerRadius = CornerRadius(1.2.dp.toPx(), 1.2.dp.toPx()),
+        )
+    }
+}
+
+@Composable
+private fun SpeedFeatureIcon(tint: Color) {
+    Canvas(modifier = Modifier.size(20.dp)) {
+        val stroke = 1.9.dp.toPx()
+        drawArc(
+            color = tint,
+            startAngle = 150f,
+            sweepAngle = 240f,
+            useCenter = false,
+            topLeft = Offset(size.width * 0.12f, size.height * 0.16f),
+            size = Size(size.width * 0.76f, size.height * 0.76f),
+            style = Stroke(width = stroke, cap = StrokeCap.Round),
+        )
+        val center = Offset(size.width * 0.5f, size.height * 0.58f)
+        val needleEnd = Offset(size.width * 0.68f, size.height * 0.34f)
+        drawLine(
+            color = tint,
+            start = center,
+            end = needleEnd,
+            strokeWidth = stroke,
+            cap = StrokeCap.Round,
+        )
+        drawCircle(
+            color = tint,
+            radius = 2.dp.toPx(),
+            center = center,
+        )
+    }
+}
+
+@Composable
+private fun SponsorSkipFeatureIcon(tint: Color) {
+    Canvas(modifier = Modifier.size(20.dp)) {
+        val stroke = 1.75.dp.toPx()
+        val w = size.width
+        val h = size.height
+        val shield =
+            Path().apply {
+                moveTo(w * 0.5f, h * 0.08f)
+                lineTo(w * 0.86f, h * 0.22f)
+                lineTo(w * 0.86f, h * 0.52f)
+                cubicTo(w * 0.86f, h * 0.73f, w * 0.69f, h * 0.87f, w * 0.5f, h * 0.94f)
+                cubicTo(w * 0.31f, h * 0.87f, w * 0.14f, h * 0.73f, w * 0.14f, h * 0.52f)
+                lineTo(w * 0.14f, h * 0.22f)
+                close()
+            }
+        drawPath(
+            path = shield,
+            color = tint,
+            style = Stroke(width = stroke, join = StrokeJoin.Round),
+        )
+        // Small play triangle inside shield
+        val play =
+            Path().apply {
+                moveTo(w * 0.36f, h * 0.36f)
+                lineTo(w * 0.58f, h * 0.50f)
+                lineTo(w * 0.36f, h * 0.64f)
+                close()
+            }
+        drawPath(path = play, color = tint)
+        // Vertical skip bar
+        drawLine(
+            color = tint,
+            start = Offset(w * 0.64f, h * 0.37f),
+            end = Offset(w * 0.64f, h * 0.63f),
+            strokeWidth = 1.7.dp.toPx(),
+            cap = StrokeCap.Round,
+        )
     }
 }

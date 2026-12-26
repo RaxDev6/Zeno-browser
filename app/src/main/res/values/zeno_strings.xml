@@ -1046,4 +1046,18 @@
     <string name="zeno_handle_glassmorphism">Glassmorphism</string>
     <string name="zeno_handle_accent_glow">Accent glow</string>
     <string name="zeno_handle_reset">Reset handle to defaults</string>
+    <string name="zeno_group_sidebar_websites">Sidebar websites</string>
+    <string name="zeno_settings_sidebar_websites">Add websites to sidebar</string>
+    <string name="zeno_settings_sidebar_websites_summary_empty">Add website domains to pin them in your sidebar</string>
+    <string name="zeno_settings_sidebar_websites_summary_count">%1$d pinned in sidebar</string>
+    <string name="zeno_settings_sidebar_websites_add">Add website</string>
+    <string name="zeno_settings_sidebar_websites_hint_domain">Website domain (e.g. youtube.com)</string>
+    <string name="zeno_settings_sidebar_websites_hint_name">Display name (optional)</string>
+    <string name="zeno_settings_sidebar_websites_invalid">Enter a valid domain or URL</string>
+    <string name="zeno_settings_sidebar_websites_exists">Already in sidebar</string>
+    <string name="zeno_settings_sidebar_websites_full">Sidebar limit reached (%1$d websites)</string>
+    <string name="zeno_settings_sidebar_websites_added">Added %1$s to sidebar</string>
+    <string name="zeno_settings_sidebar_websites_remove">Remove</string>
+    <string name="zeno_settings_sidebar_websites_empty">No websites added yet.</string>
+    <string name="zeno_settings_sidebar_websites_done">Done</string>
 </resources>

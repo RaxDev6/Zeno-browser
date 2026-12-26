@@ -5,26 +5,26 @@
   const MIN_SPEED = 0.25;
   const MAX_SPEED = 4.0;
   const RATE_EPSILON = 0.02;
-  const PROGRAMMATIC_GUARD_MS = 220;
+  const GUARD_WINDOW_MS = 180;
   const SETTLE_VERIFY_MS = 280;
-  const MAX_RATE_RETRIES = 12;
-  const RETRY_COOLDOWN_MS = 1200;
-  const OBSERVER_DEBOUNCE_MS = 200;
-  const TRANSITION_REAPPLY_DELAYS_MS = [0, 180, 500, 1200];
+  const WATCHDOG_INTERVAL_MS = 800;
+  const OBSERVER_DEBOUNCE_MS = 160;
+  const TRANSITION_DELAYS_MS = [0, 160, 450, 1000];
 
   let targetSpeed = 1.0;
-  let userLockActive = false;
+  let lockActive = false;
+  let isZenoWriting = false;
   let verifyTimer = null;
   let scanTimer = null;
+  let watchdogTimer = null;
   let transitionTimers = [];
-  let isZenoApplying = false;
+  let pageHookInstalled = false;
+  let observerActive = false;
 
   const hookedMedia = new WeakSet();
-  const lastProgrammaticSetAt = new WeakMap();
-  const rateRetryState = new WeakMap();
-  const mediaSpeedMap = new WeakMap();
+  const lastWriteAt = new WeakMap();
   const pitchFallbackMedia = new WeakSet();
-  const directRejectCounts = new WeakMap();
+  const rejectCounts = new WeakMap();
 
   const hasWeakRef = typeof WeakRef === "function";
   const trackedMediaRefs = new Set();
@@ -32,7 +32,7 @@
   const pendingRoots = new Set();
 
   // Xray-backed native descriptors from the isolated content-script world.
-  // Bypass any JS wrapper installed by page scripts on HTMLMediaElement.
+  // Bypass any JS wrappers installed by page scripts or streaming players.
   const xrayRateDesc =
     typeof HTMLMediaElement !== "undefined"
       ? Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, "playbackRate")
@@ -45,12 +45,11 @@
   let pageRateGet = null;
   let pageRateSet = null;
   let pageDefaultRateSet = null;
-  let pageHookInstalled = false;
 
   function clampSpeed(speed) {
     const num = Number(speed);
     if (!Number.isFinite(num) || num <= 0) return null;
-    return Math.min(MAX_SPEED, Math.max(MIN_SPEED, num));
+    return Math.min(MAX_SPEED, Math.max(MIN_SPEED, Math.round(num * 100) / 100));
   }
 
   function isCustomSpeed(speed) {
@@ -66,7 +65,7 @@
   function addTrackedRef(set, item) {
     if (!item || typeof item !== "object") return;
     if (hasWeakRef) {
-      if (set.size > 64) {
+      if (set.size > 96) {
         for (const ref of set) {
           if (!ref.deref()) set.delete(ref);
         }
@@ -92,15 +91,22 @@
   }
 
   function trackMedia(el) {
-    if (el && typeof el === "object") {
-      addTrackedRef(trackedMediaRefs, el);
-    }
+    if (el && typeof el === "object") addTrackedRef(trackedMediaRefs, el);
   }
 
   function trackShadowRoot(root) {
-    if (root && typeof root === "object") {
-      addTrackedRef(trackedShadowRefs, root);
-    }
+    if (root && typeof root === "object") addTrackedRef(trackedShadowRefs, root);
+  }
+
+  function getShadowRoot(el) {
+    if (!el) return null;
+    try {
+      if (el.openOrClosedShadowRoot) return el.openOrClosedShadowRoot;
+    } catch (_err) {}
+    try {
+      if (el.shadowRoot) return el.shadowRoot;
+    } catch (_err) {}
+    return null;
   }
 
   function isMediaDrmProtected(el) {
@@ -173,19 +179,8 @@
     }
   }
 
-  function isWithinGuardWindow(el) {
-    const ts = lastProgrammaticSetAt.get(el) || 0;
-    return Date.now() - ts < PROGRAMMATIC_GUARD_MS;
-  }
-
-  function isLockActiveFor(el) {
-    if (!userLockActive) return false;
-    const desired = mediaSpeedMap.has(el) ? mediaSpeedMap.get(el) : targetSpeed;
-    return isCustomSpeed(desired);
-  }
-
-  function desiredRateFor(el) {
-    return mediaSpeedMap.has(el) ? mediaSpeedMap.get(el) : targetSpeed;
+  function withinGuard(el) {
+    return Date.now() - (lastWriteAt.get(el) || 0) < GUARD_WINDOW_MS;
   }
 
   function applyToMedia(el, desiredRate) {
@@ -195,67 +190,51 @@
 
     const useNoPitch = pitchFallbackMedia.has(el) && isCustomSpeed(rate);
     setPreservePitch(el, !useNoPitch);
-    mediaSpeedMap.set(el, rate);
 
-    const beforeRate = nativeGetRate(el);
-    if (typeof beforeRate !== "number") return false;
-    if (Math.abs(beforeRate - rate) <= RATE_EPSILON) {
-      directRejectCounts.delete(el);
+    const before = nativeGetRate(el);
+    if (typeof before === "number" && Math.abs(before - rate) <= RATE_EPSILON) {
+      rejectCounts.delete(el);
       return true;
     }
 
-    isZenoApplying = true;
+    isZenoWriting = true;
     try {
-      lastProgrammaticSetAt.set(el, Date.now());
+      lastWriteAt.set(el, Date.now());
       nativeSetRate(el, rate);
-      let afterRate = nativeGetRate(el);
+      let after = nativeGetRate(el);
 
-      if (
-        isCustomSpeed(rate) &&
-        Math.abs(afterRate - rate) > 0.05 &&
-        !pitchFallbackMedia.has(el)
-      ) {
+      // Some Widevine/MSE audio pipelines on Android reject pitch-corrected rates;
+      // retry once with preservesPitch disabled before marking unsupported.
+      if (isCustomSpeed(rate) && Math.abs(after - rate) > 0.05 && !pitchFallbackMedia.has(el)) {
         pitchFallbackMedia.add(el);
         setPreservePitch(el, false);
         nativeSetRate(el, rate);
-        afterRate = nativeGetRate(el);
-        if (Math.abs(afterRate - rate) > 0.05) {
+        after = nativeGetRate(el);
+        if (Math.abs(after - rate) > 0.05) {
           pitchFallbackMedia.delete(el);
           setPreservePitch(el, true);
         }
       }
 
-      const ok = Math.abs(afterRate - rate) <= 0.05;
+      const ok = Math.abs(after - rate) <= 0.05;
       if (ok) {
-        directRejectCounts.delete(el);
+        rejectCounts.delete(el);
       } else if (isCustomSpeed(rate)) {
-        directRejectCounts.set(el, (directRejectCounts.get(el) || 0) + 1);
+        rejectCounts.set(el, (rejectCounts.get(el) || 0) + 1);
       }
       return ok;
     } catch (_err) {
       if (isCustomSpeed(rate)) {
-        directRejectCounts.set(el, (directRejectCounts.get(el) || 0) + 1);
+        rejectCounts.set(el, (rejectCounts.get(el) || 0) + 1);
       }
       return false;
     } finally {
-      isZenoApplying = false;
+      isZenoWriting = false;
     }
   }
 
-  function getShadowRoot(el) {
-    if (!el) return null;
-    try {
-      if (el.openOrClosedShadowRoot) return el.openOrClosedShadowRoot;
-    } catch (_err) {}
-    try {
-      if (el.shadowRoot) return el.shadowRoot;
-    } catch (_err) {}
-    return null;
-  }
-
   function collectMediaInRoot(root, out, seen, visitedRoots, walkAll) {
-    if (!root || !root.querySelectorAll) return;
-    if (visitedRoots.has(root)) return;
+    if (!root || !root.querySelectorAll || visitedRoots.has(root)) return;
     visitedRoots.add(root);
 
     if (isMediaElement(root) && !seen.has(root)) {
@@ -294,9 +273,7 @@
           if (el.contentDocument) {
             collectMediaInRoot(el.contentDocument, out, seen, visitedRoots, true);
           }
-        } catch (_err) {
-          // Cross-origin iframes are handled by their own content script instance.
-        }
+        } catch (_err) {}
       }
     }
   }
@@ -304,14 +281,14 @@
   function getAllMedia(deepShadowScan) {
     const media = [];
     const seen = new Set();
-    const visitedRoots = new Set();
+    const visited = new Set();
 
-    collectMediaInRoot(document, media, seen, visitedRoots, Boolean(deepShadowScan));
+    collectMediaInRoot(document, media, seen, visited, Boolean(deepShadowScan));
 
     const extraShadows = [];
     collectTrackedRefs(trackedShadowRefs, extraShadows);
     for (const sr of extraShadows) {
-      collectMediaInRoot(sr, media, seen, visitedRoots, Boolean(deepShadowScan));
+      collectMediaInRoot(sr, media, seen, visited, Boolean(deepShadowScan));
     }
 
     const extraMedia = [];
@@ -398,20 +375,12 @@
     const matched = Math.abs(actualSpeed - requestedSpeed) <= 0.05;
     let applied = 0;
     for (const m of media) {
-      if (Math.abs(nativeGetRate(m) - requestedSpeed) <= 0.05) {
-        applied++;
-      }
+      if (Math.abs(nativeGetRate(m) - requestedSpeed) <= 0.05) applied++;
     }
 
     let reason = "";
     if (!matched) {
-      if (isDrm) {
-        reason = "drm_rejected";
-      } else if (primary.error) {
-        reason = "media_error";
-      } else {
-        reason = "rate_rejected";
-      }
+      reason = isDrm ? "drm_rejected" : (primary.error ? "media_error" : "rate_rejected");
     }
 
     sendStatus({
@@ -423,38 +392,11 @@
       supported: matched,
       isDrm,
       userInitiated: Boolean(userInitiated),
-      locked: userLockActive,
+      locked: lockActive,
       score,
       isFullscreen: score >= 10000,
       reason,
     });
-  }
-
-  function resetRetryState(el) {
-    rateRetryState.delete(el);
-  }
-
-  function scheduleEnforcementRetry(el, desired) {
-    const now = Date.now();
-    const state = rateRetryState.get(el) || { count: 0, cooldownUntil: 0 };
-    if (now < state.cooldownUntil) return false;
-
-    if (state.count < MAX_RATE_RETRIES) {
-      state.count += 1;
-      rateRetryState.set(el, state);
-      const delay = state.count <= 2 ? 0 : Math.min(200, state.count * 25);
-      setTimeout(() => {
-        if (isLockActiveFor(el)) {
-          applyToMedia(el, desired);
-        }
-      }, delay);
-      return true;
-    }
-
-    state.count = 0;
-    state.cooldownUntil = now + RETRY_COOLDOWN_MS;
-    rateRetryState.set(el, state);
-    return false;
   }
 
   function hookMedia(el) {
@@ -463,58 +405,54 @@
     if (hookedMedia.has(el)) return;
     hookedMedia.add(el);
 
-    const enforceAndReset = () => {
-      resetRetryState(el);
-      directRejectCounts.delete(el);
-      if (userLockActive && isCustomSpeed(targetSpeed)) {
-        mediaSpeedMap.set(el, targetSpeed);
+    const enforce = () => {
+      if (lockActive && isCustomSpeed(targetSpeed)) {
         applyToMedia(el, targetSpeed);
       } else {
         setPreservePitch(el, !pitchFallbackMedia.has(el));
       }
     };
 
-    const enforce = () => {
-      if (!isLockActiveFor(el)) {
-        setPreservePitch(el, !pitchFallbackMedia.has(el));
-        return;
-      }
-      applyToMedia(el, desiredRateFor(el));
-    };
+    const events = [
+      "loadedmetadata",
+      "loadeddata",
+      "canplay",
+      "canplaythrough",
+      "durationchange",
+      "play",
+      "playing",
+      "seeking",
+      "seeked",
+      "waiting",
+      "stalled",
+    ];
+    for (const ev of events) {
+      el.addEventListener(ev, enforce, { passive: true });
+    }
 
-    el.addEventListener("loadedmetadata", enforceAndReset, { passive: true });
-    el.addEventListener("loadeddata", enforceAndReset, { passive: true });
-    el.addEventListener("canplay", enforceAndReset, { passive: true });
-    el.addEventListener("durationchange", enforce, { passive: true });
-    el.addEventListener("seeked", enforceAndReset, { passive: true });
     el.addEventListener("emptied", () => {
-      resetRetryState(el);
-      directRejectCounts.delete(el);
+      rejectCounts.delete(el);
       pitchFallbackMedia.delete(el);
-      if (userLockActive && isCustomSpeed(targetSpeed)) {
-        mediaSpeedMap.set(el, targetSpeed);
-      }
+      enforce();
     }, { passive: true });
-    el.addEventListener("play", enforceAndReset, { passive: true });
-    el.addEventListener("playing", enforceAndReset, { passive: true });
 
     el.addEventListener("ratechange", () => {
-      if (isZenoApplying || isWithinGuardWindow(el)) return;
+      if (isZenoWriting || withinGuard(el)) return;
 
       const actual = nativeGetRate(el);
-      if (isLockActiveFor(el)) {
-        const desired = desiredRateFor(el);
-        if (Math.abs(actual - desired) > RATE_EPSILON) {
-          const retried = scheduleEnforcementRetry(el, desired);
-          const hardRejected = (directRejectCounts.get(el) || 0) >= 3;
-          if ((!retried || hardRejected) && !el.paused && el.readyState >= 2) {
+      if (lockActive && isCustomSpeed(targetSpeed)) {
+        if (Math.abs(actual - targetSpeed) > RATE_EPSILON) {
+          applyToMedia(el, targetSpeed);
+          const after = nativeGetRate(el);
+          const hardRejected = (rejectCounts.get(el) || 0) >= 4;
+          if (Math.abs(after - targetSpeed) > 0.05 && hardRejected && !el.paused && el.readyState >= 2) {
             const media = getAllMedia(false);
             if (pickPrimaryMedia(media) === el) {
               const isDrm = isMediaDrmProtected(el);
               const score = scoreMedia(el);
               sendStatus({
-                requestedSpeed: desired,
-                actualSpeed: actual,
+                requestedSpeed: targetSpeed,
+                actualSpeed: after,
                 applied: 0,
                 totalVideos: media.length,
                 totalMedia: media.length,
@@ -528,17 +466,14 @@
               });
             }
           }
-        } else {
-          resetRetryState(el);
         }
         return;
       }
 
-      // No Zeno lock is active: respect and mirror the website's own player control changes.
+      // Unlocked: mirror website's own speed control change back to Zeno UI.
       const media = getAllMedia(false);
       if (pickPrimaryMedia(media) === el) {
         const score = scoreMedia(el);
-        mediaSpeedMap.set(el, actual);
         sendStatus({
           requestedSpeed: actual,
           actualSpeed: actual,
@@ -556,10 +491,8 @@
       }
     }, { passive: true });
 
-    if (userLockActive && isCustomSpeed(targetSpeed)) {
+    if (lockActive && isCustomSpeed(targetSpeed)) {
       applyToMedia(el, targetSpeed);
-    } else {
-      setPreservePitch(el, !pitchFallbackMedia.has(el));
     }
   }
 
@@ -585,22 +518,29 @@
     return { applied, totalMedia: media.length, actualSpeed, isDrm, score };
   }
 
-  // CSP-safe page-world prototype interceptor using Gecko's wrappedJSObject + exportFunction.
-  // Installed lazily only when a user selects a non-1x speed on this tab.
+  /**
+   * Installed eagerly at document_start using Gecko's wrappedJSObject + exportFunction
+   * so streaming players (Zee5, Shaka, Dash.js, YouTube) cannot bypass or overwrite our
+   * playbackRate lock by caching native descriptors early.
+   */
   function installPageWorldInterceptor() {
     if (pageHookInstalled) return;
     if (typeof exportFunction !== "function") return;
     const pageWin = window.wrappedJSObject;
-    if (!pageWin || pageWin.__zenoMediaPageHookInstalled) return;
+    if (!pageWin) return;
 
     try {
+      if (pageWin.__zenoMediaPageHookInstalled) {
+        pageHookInstalled = true;
+        return;
+      }
       pageWin.__zenoMediaPageHookInstalled = true;
       pageHookInstalled = true;
     } catch (_err) {
       return;
     }
 
-    const hookRateProperty = (propName, saveRefs, isDefaultRate) => {
+    const hookRateProp = (propName, saveRefs, isDefault) => {
       try {
         const mediaProto = pageWin.HTMLMediaElement && pageWin.HTMLMediaElement.prototype;
         if (!mediaProto) return;
@@ -619,19 +559,18 @@
 
         const wrappedSet = exportFunction(function (value) {
           const numeric = Number(value);
-          if (!isZenoApplying && Number.isFinite(numeric) && numeric > 0) {
+          if (!isZenoWriting && Number.isFinite(numeric) && numeric > 0) {
             trackMedia(this);
-            if (userLockActive && isCustomSpeed(targetSpeed)) {
-              const locked = clampSpeed(desiredRateFor(this)) || targetSpeed;
-              if (isCustomSpeed(locked) && Math.abs(numeric - locked) > RATE_EPSILON) {
+            if (lockActive && isCustomSpeed(targetSpeed)) {
+              if (Math.abs(numeric - targetSpeed) > RATE_EPSILON) {
                 try {
-                  if (!isDefaultRate) {
-                    const currentActual = origDesc.get.call(this);
-                    if (Math.abs(currentActual - locked) > RATE_EPSILON) {
-                      origDesc.set.call(this, locked);
+                  if (!isDefault) {
+                    const actual = origDesc.get.call(this);
+                    if (Math.abs(actual - targetSpeed) > RATE_EPSILON) {
+                      origDesc.set.call(this, targetSpeed);
                     }
                   } else {
-                    origDesc.set.call(this, locked);
+                    origDesc.set.call(this, targetSpeed);
                   }
                 } catch (_err) {}
                 return;
@@ -643,16 +582,26 @@
           } catch (_err) {}
         }, pageWin);
 
-        const newDesc = new pageWin.Object();
-        newDesc.configurable = true;
-        newDesc.enumerable = origDesc.enumerable !== false;
-        newDesc.get = wrappedGet;
-        newDesc.set = wrappedSet;
-        pageWin.Object.defineProperty(mediaProto, propName, newDesc);
+        const descriptorObj =
+          typeof cloneInto === "function"
+            ? cloneInto(
+                {
+                  configurable: true,
+                  enumerable: origDesc.enumerable !== false,
+                },
+                pageWin,
+              )
+            : new pageWin.Object();
+        descriptorObj.configurable = true;
+        descriptorObj.enumerable = origDesc.enumerable !== false;
+        descriptorObj.get = wrappedGet;
+        descriptorObj.set = wrappedSet;
+
+        pageWin.Object.defineProperty(mediaProto, propName, descriptorObj);
       } catch (_err) {}
     };
 
-    hookRateProperty(
+    hookRateProp(
       "playbackRate",
       (g, s) => {
         pageRateGet = g;
@@ -660,7 +609,7 @@
       },
       false,
     );
-    hookRateProperty(
+    hookRateProp(
       "defaultPlaybackRate",
       (_g, s) => {
         pageDefaultRateSet = s;
@@ -676,8 +625,8 @@
           try {
             if (isMediaElement(this)) {
               hookMedia(this);
-              if (userLockActive && isCustomSpeed(targetSpeed)) {
-                applyToMedia(this, desiredRateFor(this));
+              if (lockActive && isCustomSpeed(targetSpeed)) {
+                applyToMedia(this, targetSpeed);
               }
             }
           } catch (_err) {}
@@ -686,8 +635,8 @@
             if (result && typeof result.then === "function") {
               result.then(
                 exportFunction(() => {
-                  if (userLockActive && isCustomSpeed(targetSpeed)) {
-                    applyToMedia(this, desiredRateFor(this));
+                  if (lockActive && isCustomSpeed(targetSpeed)) {
+                    applyToMedia(this, targetSpeed);
                   }
                 }, pageWin),
                 exportFunction(() => {}, pageWin),
@@ -738,7 +687,7 @@
 
   function flushPendingRoots() {
     scanTimer = null;
-    if (!userLockActive || !isCustomSpeed(targetSpeed)) {
+    if (!lockActive || !isCustomSpeed(targetSpeed)) {
       pendingRoots.clear();
       return;
     }
@@ -756,7 +705,7 @@
   }
 
   function schedulePendingRootScan(node) {
-    if (!node || !userLockActive || !isCustomSpeed(targetSpeed)) return;
+    if (!node || !lockActive || !isCustomSpeed(targetSpeed)) return;
     pendingRoots.add(node);
     if (scanTimer === null) {
       scanTimer = setTimeout(flushPendingRoots, OBSERVER_DEBOUNCE_MS);
@@ -767,30 +716,26 @@
     const target = event && event.target;
     if (isMediaElement(target)) {
       hookMedia(target);
-      if (userLockActive && isCustomSpeed(targetSpeed)) {
-        applyToMedia(target, desiredRateFor(target));
+      if (lockActive && isCustomSpeed(targetSpeed)) {
+        applyToMedia(target, targetSpeed);
       }
     }
   }
 
   function clearTransitionTimers() {
-    for (const id of transitionTimers) {
-      clearTimeout(id);
-    }
+    for (const id of transitionTimers) clearTimeout(id);
     transitionTimers = [];
   }
 
   function reapplyAfterTransition() {
-    if (!userLockActive || !isCustomSpeed(targetSpeed)) return;
+    if (!lockActive || !isCustomSpeed(targetSpeed)) return;
     clearTransitionTimers();
-    for (const delay of TRANSITION_REAPPLY_DELAYS_MS) {
+    for (const delay of TRANSITION_DELAYS_MS) {
       const id = setTimeout(() => {
-        if (!userLockActive || !isCustomSpeed(targetSpeed)) return;
+        if (!lockActive || !isCustomSpeed(targetSpeed)) return;
         const media = getAllMedia(delay === 0);
         for (const m of media) {
-          resetRetryState(m);
-          directRejectCounts.delete(m);
-          mediaSpeedMap.set(m, targetSpeed);
+          rejectCounts.delete(m);
           hookMedia(m);
           applyToMedia(m, targetSpeed);
         }
@@ -799,20 +744,34 @@
     }
   }
 
-  document.addEventListener("loadedmetadata", onMediaEventCapture, true);
-  document.addEventListener("loadeddata", onMediaEventCapture, true);
-  document.addEventListener("canplay", onMediaEventCapture, true);
-  document.addEventListener("play", onMediaEventCapture, true);
-  document.addEventListener("playing", onMediaEventCapture, true);
-  document.addEventListener("fullscreenchange", reapplyAfterTransition, true);
-  document.addEventListener("webkitfullscreenchange", reapplyAfterTransition, true);
-  document.addEventListener("mozfullscreenchange", reapplyAfterTransition, true);
-  // Handle YouTube and general SPA navigation events cleanly with zero polling.
-  document.addEventListener("yt-navigate-finish", reapplyAfterTransition, true);
-  window.addEventListener("popstate", reapplyAfterTransition, true);
+  function startWatchdog() {
+    if (watchdogTimer !== null) return;
+    watchdogTimer = setInterval(() => {
+      if (!lockActive || !isCustomSpeed(targetSpeed)) {
+        stopWatchdog();
+        return;
+      }
+      const media = getAllMedia(false);
+      for (const m of media) {
+        if (!m.paused && !m.ended) {
+          const actual = nativeGetRate(m);
+          if (Math.abs(actual - targetSpeed) > RATE_EPSILON) {
+            applyToMedia(m, targetSpeed);
+          }
+        }
+      }
+    }, WATCHDOG_INTERVAL_MS);
+  }
+
+  function stopWatchdog() {
+    if (watchdogTimer !== null) {
+      clearInterval(watchdogTimer);
+      watchdogTimer = null;
+    }
+  }
 
   const observer = new MutationObserver((mutations) => {
-    if (!userLockActive || !isCustomSpeed(targetSpeed)) return;
+    if (!lockActive || !isCustomSpeed(targetSpeed)) return;
     for (let i = 0; i < mutations.length; i++) {
       const added = mutations[i].addedNodes;
       if (!added || added.length === 0) continue;
@@ -829,7 +788,6 @@
           trackShadowRoot(sr);
           schedulePendingRootScan(sr);
         }
-        // Only queue elements that actually have child elements (avoid leaf text/span churn).
         if (node.firstElementChild) {
           schedulePendingRootScan(node);
         }
@@ -837,7 +795,6 @@
     }
   });
 
-  let observerActive = false;
   function startObserver() {
     if (observerActive || !document.documentElement) return;
     observer.observe(document.documentElement, { childList: true, subtree: true });
@@ -872,33 +829,33 @@
     }
 
     targetSpeed = clamped;
-    userLockActive = isCustomSpeed(targetSpeed);
+    lockActive = isCustomSpeed(targetSpeed);
 
-    if (userLockActive) {
+    if (lockActive) {
       installPageWorldInterceptor();
       startObserver();
+      startWatchdog();
     } else {
       stopObserver();
+      stopWatchdog();
     }
 
     const media = getAllMedia(true);
     for (const m of media) {
-      resetRetryState(m);
-      directRejectCounts.delete(m);
-      if (!userLockActive) {
+      rejectCounts.delete(m);
+      if (!lockActive) {
         pitchFallbackMedia.delete(m);
         setPreservePitch(m, true);
       }
-      mediaSpeedMap.set(m, targetSpeed);
     }
 
     const result = applyAll(targetSpeed, false);
 
-    if (userLockActive) {
+    if (lockActive) {
       clearTransitionTimers();
       for (const delay of [150, 450]) {
         const id = setTimeout(() => {
-          if (!userLockActive || !isCustomSpeed(targetSpeed)) return;
+          if (!lockActive || !isCustomSpeed(targetSpeed)) return;
           applyAll(targetSpeed, false);
         }, delay);
         transitionTimers.push(id);
@@ -931,12 +888,27 @@
     };
   }
 
+  // Install the page-world hook immediately at document_start before streaming players
+  // can cache the native HTMLMediaElement.prototype.playbackRate descriptor.
+  installPageWorldInterceptor();
+
+  document.addEventListener("loadedmetadata", onMediaEventCapture, true);
+  document.addEventListener("loadeddata", onMediaEventCapture, true);
+  document.addEventListener("canplay", onMediaEventCapture, true);
+  document.addEventListener("play", onMediaEventCapture, true);
+  document.addEventListener("playing", onMediaEventCapture, true);
+  document.addEventListener("fullscreenchange", reapplyAfterTransition, true);
+  document.addEventListener("webkitfullscreenchange", reapplyAfterTransition, true);
+  document.addEventListener("mozfullscreenchange", reapplyAfterTransition, true);
+  document.addEventListener("yt-navigate-finish", reapplyAfterTransition, true);
+  window.addEventListener("popstate", reapplyAfterTransition, true);
+  window.addEventListener("hashchange", reapplyAfterTransition, true);
+
   window.__zenoMediaControlsSetSpeed = setSpeed;
 
   browser.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     if (msg && msg.type === "setPlaybackSpeed") {
-      const result = setSpeed(msg.speed, Boolean(msg.userInitiated));
-      sendResponse(result);
+      sendResponse(setSpeed(msg.speed, Boolean(msg.userInitiated)));
     }
   });
 
@@ -944,25 +916,22 @@
     if (resp && typeof resp.speed === "number") {
       const clamped = clampSpeed(resp.speed);
       if (clamped !== null && isCustomSpeed(clamped)) {
-        targetSpeed = clamped;
-        userLockActive = Boolean(resp.locked);
-        if (userLockActive) {
-          setSpeed(targetSpeed, false);
-        }
+        setSpeed(clamped, false);
       }
     }
   }).catch(() => {});
 
-  function initForCurrentSpeed() {
-    if (userLockActive && isCustomSpeed(targetSpeed)) {
-      installPageWorldInterceptor();
+  function initOnDomReady() {
+    if (lockActive && isCustomSpeed(targetSpeed)) {
       applyAll(targetSpeed, true);
       startObserver();
+      startWatchdog();
     }
   }
 
   function cleanupOnUnload() {
     stopObserver();
+    stopWatchdog();
     clearTransitionTimers();
     if (verifyTimer) {
       clearTimeout(verifyTimer);
@@ -982,6 +951,7 @@
     document.removeEventListener("mozfullscreenchange", reapplyAfterTransition, true);
     document.removeEventListener("yt-navigate-finish", reapplyAfterTransition, true);
     window.removeEventListener("popstate", reapplyAfterTransition, true);
+    window.removeEventListener("hashchange", reapplyAfterTransition, true);
     trackedMediaRefs.clear();
     trackedShadowRefs.clear();
     pendingRoots.clear();
@@ -991,8 +961,8 @@
   window.addEventListener("beforeunload", cleanupOnUnload, { passive: true });
 
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", initForCurrentSpeed, { once: true });
+    document.addEventListener("DOMContentLoaded", initOnDomReady, { once: true });
   } else {
-    initForCurrentSpeed();
+    initOnDomReady();
   }
 })();
