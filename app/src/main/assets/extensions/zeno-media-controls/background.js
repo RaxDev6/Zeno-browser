@@ -67,6 +67,11 @@ function handleNativeMessage(msg) {
     return;
   }
 
+  if (type === "setPipVideoMode") {
+    applyPipVideoModeToActiveTab(Boolean(msg.enabled));
+    return;
+  }
+
   if (typeof msg.speed === "number") {
     const next = clampSpeed(msg.speed);
     if (next === null) return;
@@ -314,6 +319,127 @@ function applySpeedToTab(tabId, speed, userInitiated) {
         forwardBestFallbackResult(tabId, results, userInitiated);
       }).catch(() => {});
     });
+}
+
+function buildPipVideoModeScript(enabled) {
+  if (!enabled) {
+    return `(() => {
+      const style = document.getElementById("zeno-pip-clean-style");
+      if (style && style.parentNode) style.parentNode.removeChild(style);
+      document.querySelectorAll(".zeno-pip-active-video").forEach((el) => {
+        el.classList.remove("zeno-pip-active-video");
+      });
+      document.querySelectorAll(".zeno-pip-ancestor").forEach((el) => {
+        el.classList.remove("zeno-pip-ancestor");
+      });
+      return { ok: true, enabled: false };
+    })();`;
+  }
+  return `(() => {
+    const videos = Array.from(document.querySelectorAll("video"));
+    if (videos.length === 0) return { ok: false, reason: "no_video" };
+    const fsEl = document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement;
+    let best = null;
+    let bestScore = -1;
+    for (const v of videos) {
+      const rect = v.getBoundingClientRect ? v.getBoundingClientRect() : { width: 0, height: 0 };
+      const area = Math.max(0, rect.width) * Math.max(0, rect.height);
+      let score = 0;
+      if (fsEl && (fsEl === v || (fsEl.contains && fsEl.contains(v)))) score += 1000000;
+      if (!v.paused && !v.ended && v.readyState > 0) score += 100000;
+      if (v.mediaKeys) score += 50000;
+      if (area > 0) score += Math.min(40000, area / 100);
+      if (v.videoWidth > 0 && v.videoHeight > 0) score += 1000;
+      if (score > bestScore) {
+        bestScore = score;
+        best = v;
+      }
+    }
+    if (!best) return { ok: false, reason: "no_best_video" };
+
+    document.querySelectorAll(".zeno-pip-active-video").forEach((el) => {
+      el.classList.remove("zeno-pip-active-video");
+    });
+    document.querySelectorAll(".zeno-pip-ancestor").forEach((el) => {
+      el.classList.remove("zeno-pip-ancestor");
+    });
+
+    best.classList.add("zeno-pip-active-video");
+    let node = best.parentElement;
+    while (node && node !== document.documentElement) {
+      node.classList.add("zeno-pip-ancestor");
+      node = node.parentElement;
+    }
+
+    let style = document.getElementById("zeno-pip-clean-style");
+    if (!style) {
+      style = document.createElement("style");
+      style.id = "zeno-pip-clean-style";
+      (document.head || document.documentElement).appendChild(style);
+    }
+    style.textContent = \`
+      html, body {
+        overflow: hidden !important;
+        background: #000 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        width: 100vw !important;
+        height: 100vh !important;
+      }
+      body * {
+        visibility: hidden !important;
+      }
+      .zeno-pip-ancestor {
+        transform: none !important;
+        filter: none !important;
+        perspective: none !important;
+        contain: none !important;
+        overflow: visible !important;
+        z-index: auto !important;
+        clip-path: none !important;
+        mask: none !important;
+      }
+      video.zeno-pip-active-video {
+        visibility: visible !important;
+        opacity: 1 !important;
+        position: fixed !important;
+        top: 0 !important;
+        left: 0 !important;
+        right: 0 !important;
+        bottom: 0 !important;
+        inset: 0 !important;
+        width: 100vw !important;
+        height: 100vh !important;
+        max-width: 100vw !important;
+        max-height: 100vh !important;
+        min-width: 100vw !important;
+        min-height: 100vh !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        object-fit: contain !important;
+        background: #000 !important;
+        z-index: 2147483647 !important;
+        transform: none !important;
+      }
+    \`;
+    return { ok: true, enabled: true };
+  })();`;
+}
+
+function applyPipVideoModeToActiveTab(enabled) {
+  browser.tabs.query({ active: true }).then((tabs) => {
+    if (!Array.isArray(tabs) || tabs.length === 0) return;
+    const code = buildPipVideoModeScript(enabled);
+    for (const tab of tabs) {
+      if (typeof tab.id === "number") {
+        browser.tabs.executeScript(tab.id, {
+          allFrames: true,
+          matchAboutBlank: true,
+          code,
+        }).catch(() => {});
+      }
+    }
+  }).catch(() => {});
 }
 
 function applySpeedToActiveTab(speed, userInitiated) {

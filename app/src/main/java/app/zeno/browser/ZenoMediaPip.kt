@@ -16,6 +16,9 @@ import android.util.Rational
 import android.widget.Toast
 import java.util.Collections
 import java.util.WeakHashMap
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import mozilla.components.browser.state.selector.findTabOrCustomTabOrSelectedTab
 import mozilla.components.browser.state.state.SessionState
 import mozilla.components.browser.state.state.TabSessionState
@@ -68,6 +71,11 @@ object ZenoMediaPip {
     @Volatile
     private var lastPipState = false
 
+    private val _isInPipFlow = MutableStateFlow(false)
+
+    /** Observable Picture-in-Picture state so UI hosts (e.g. SidebarHost) hide chrome during PiP. */
+    val isInPipFlow: StateFlow<Boolean> = _isInPipFlow.asStateFlow()
+
     /** True while any Zeno activity is currently displaying in Picture-in-Picture mode. */
     val isInPictureInPicture: Boolean
         get() =
@@ -85,29 +93,38 @@ object ZenoMediaPip {
         isInPipMode: Boolean,
         activity: Activity? = null,
     ) {
-        synchronized(pipActivitiesLock) {
-            if (activity != null) {
-                if (isInPipMode && !activity.isDestroyed && !activity.isFinishing) {
-                    pipActivities.add(activity)
+        val active =
+            synchronized(pipActivitiesLock) {
+                if (activity != null) {
+                    if (isInPipMode && !activity.isDestroyed && !activity.isFinishing) {
+                        pipActivities.add(activity)
+                    } else {
+                        pipActivities.remove(activity)
+                    }
+                    lastPipState = pipActivities.isNotEmpty()
                 } else {
-                    pipActivities.remove(activity)
+                    lastPipState = isInPipMode
+                    if (!isInPipMode) {
+                        pipActivities.clear()
+                    }
                 }
-                lastPipState = pipActivities.isNotEmpty()
-            } else {
-                lastPipState = isInPipMode
-                if (!isInPipMode) {
-                    pipActivities.clear()
-                }
+                lastPipState
             }
+        _isInPipFlow.value = active
+        if (activity != null && !activity.isDestroyed) {
+            ZenoMediaControlsFeature.setPipVideoMode(activity, isInPipMode)
         }
     }
 
     /** Clears tracking if an Activity is destroyed while in PiP. */
     fun onActivityDestroyed(activity: Activity) {
-        synchronized(pipActivitiesLock) {
-            pipActivities.remove(activity)
-            lastPipState = pipActivities.isNotEmpty()
-        }
+        val active =
+            synchronized(pipActivitiesLock) {
+                pipActivities.remove(activity)
+                lastPipState = pipActivities.isNotEmpty()
+                lastPipState
+            }
+        _isInPipFlow.value = active
     }
 
     /** Returns true when the tab has active media or is on a supported video site. */
@@ -223,9 +240,12 @@ object ZenoMediaPip {
         if (!isPipAllowed(activity)) return false
         val session = store.state.findTabOrCustomTabOrSelectedTab(customTabSessionId) ?: return false
         if (!isActivelyPlaying(session)) return false
+        ZenoMediaControlsFeature.setPipVideoMode(activity, true)
         return runCatching {
             val params = buildPipParams(session, autoEnterEnabled = false)
             activity.enterPictureInPictureMode(params)
+        }.onFailure {
+            ZenoMediaControlsFeature.setPipVideoMode(activity, false)
         }.getOrDefault(false)
     }
 
@@ -242,12 +262,14 @@ object ZenoMediaPip {
             return false
         }
         val session = store?.state?.findTabOrCustomTabOrSelectedTab(customTabSessionId)
+        ZenoMediaControlsFeature.setPipVideoMode(activity, true)
         val entered =
             runCatching {
                 val params = buildPipParams(session, autoEnterEnabled = false)
                 activity.enterPictureInPictureMode(params)
             }.getOrDefault(false)
         if (!entered) {
+            ZenoMediaControlsFeature.setPipVideoMode(activity, false)
             Toast.makeText(activity, R.string.zeno_pip_unavailable, Toast.LENGTH_SHORT).show()
         }
         return entered

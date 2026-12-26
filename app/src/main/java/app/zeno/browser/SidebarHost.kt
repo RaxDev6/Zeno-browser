@@ -273,13 +273,17 @@ object SidebarHost {
         val sidebarParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT)
         frame.addView(sidebar, sidebarParams)
         parent.addView(frame, index)
-        // Hide the Sidebar and frame exclusively during landscape web/video fullscreen.
+        // Hide the Sidebar and frame during landscape web/video fullscreen or Picture-in-Picture.
         activity.lifecycleScope.launch {
-            SidebarFullScreen.landscapeFullScreen.collect { active ->
-                landscapeFullScreen = active
-                sidebar.visibility = if (active) View.GONE else View.VISIBLE
-                applyFrame()
-            }
+            kotlinx.coroutines.flow.combine(
+                SidebarFullScreen.landscapeFullScreen,
+                ZenoMediaPip.isInPipFlow,
+            ) { fullScreen, inPip -> fullScreen || inPip }
+                .collect { active ->
+                    landscapeFullScreen = active
+                    sidebar.visibility = if (active) View.GONE else View.VISIBLE
+                    applyFrame()
+                }
         }
         // The Sidebar's side (Zeno Settings): it docks there, and the content's frame leaves room.
         activity.lifecycleScope.launch {
