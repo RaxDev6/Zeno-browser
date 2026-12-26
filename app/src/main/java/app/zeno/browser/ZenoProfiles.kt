@@ -14,7 +14,7 @@ import org.mozilla.fenix.ext.components
 /**
  * Browser Profiles for Zeno on Android.
  *
- * Each profile maps to a dedicated GeckoView [contextId] (except `"default"`, which uses `null`
+ * Each profile maps to a dedicated GeckoView [contextId] (except `"personal"`, which uses `null`
  * to keep compatibility with existing tabs), isolating cookies, site storage, IndexedDB, and tabs.
  */
 data class ZenoProfile(
@@ -22,21 +22,20 @@ data class ZenoProfile(
     val name: String,
     val emoji: String,
 ) {
-    /** GeckoView session contextId for cookie/storage isolation; null for the Default profile. */
+    /** GeckoView session contextId for cookie/storage isolation; null for the default Personal profile. */
     val geckoContextId: String?
         get() = if (id == DEFAULT_ID) null else "zeno-profile-$id"
 
     companion object {
-        const val DEFAULT_ID = "default"
+        const val DEFAULT_ID = "personal"
     }
 }
 
 object ZenoProfiles {
     private val defaultProfiles =
         listOf(
-            ZenoProfile(ZenoProfile.DEFAULT_ID, "Default", "🌀"),
+            ZenoProfile(ZenoProfile.DEFAULT_ID, "Personal", "🏠"),
             ZenoProfile("work", "Work", "💼"),
-            ZenoProfile("personal", "Personal", "🏠"),
         )
 
     fun list(context: Context): List<ZenoProfile> {
@@ -116,6 +115,13 @@ object ZenoProfiles {
         val current = list(context)
         save(context, current + profile)
         return profile
+    }
+
+    fun rename(context: Context, profileId: String, newName: String) {
+        val cleanName = newName.trim()
+        if (cleanName.isEmpty()) return
+        val updated = list(context).map { if (it.id == profileId) it.copy(name = cleanName) else it }
+        save(context, updated)
     }
 
     fun delete(context: Context, profileId: String) {

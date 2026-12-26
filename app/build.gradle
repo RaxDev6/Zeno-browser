@@ -860,18 +860,21 @@ def getSupportedLocales() {
 
 // ZENO-HOOK: package the lightweight :shell template APK into assets for on-device shell generation.
 abstract class CopyShellTemplateApk extends DefaultTask {
-    @InputFile
+    @InputDirectory
     @PathSensitive(PathSensitivity.NONE)
-    abstract RegularFileProperty getTemplateApk()
+    abstract DirectoryProperty getTemplateApkDir()
 
     @OutputDirectory
     abstract DirectoryProperty getOutputDir()
 
     @TaskAction
     void copyTemplate() {
-        def src = templateApk.get().asFile
+        def dir = templateApkDir.get().asFile
+        def unsignedApk = new File(dir, "shell-release-unsigned.apk")
+        def signedApk = new File(dir, "shell-release.apk")
+        def src = signedApk.exists() ? signedApk : unsignedApk
         if (!src.exists()) {
-            throw new GradleException("Shell template APK not found at ${src.absolutePath}")
+            throw new GradleException("Shell template APK not found in ${dir.absolutePath}")
         }
         def outDir = outputDir.get().asFile
         outDir.mkdirs()
@@ -886,7 +889,7 @@ abstract class CopyShellTemplateApk extends DefaultTask {
 
 def copyShellTemplateApk = tasks.register("copyShellTemplateApk", CopyShellTemplateApk) {
     dependsOn(":shell:assembleRelease")
-    templateApk.set(project(":shell").layout.buildDirectory.file("outputs/apk/release/shell-release-unsigned.apk"))
+    templateApkDir.set(project(":shell").layout.buildDirectory.dir("outputs/apk/release"))
     outputDir.set(layout.buildDirectory.dir("generated/shellAssets"))
 }
 

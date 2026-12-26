@@ -138,8 +138,78 @@ object ZenoSettingsDialogs {
             .setNeutralButton(R.string.zeno_profiles_new) { _, _ ->
                 showCreateProfileDialog(context, onUpdated)
             }
+            .setPositiveButton(R.string.zeno_profiles_manage) { _, _ ->
+                showManageProfilesDialog(context, onUpdated)
+            }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
+    }
+
+    private fun showManageProfilesDialog(
+        context: Context,
+        onUpdated: () -> Unit,
+    ) {
+        val profiles = ZenoProfiles.list(context)
+        val labels =
+            profiles.map { p ->
+                val badge =
+                    if (p.id == app.zeno.browser.ZenoProfile.DEFAULT_ID) {
+                        " (${context.getString(R.string.zeno_profiles_default_badge)})"
+                    } else {
+                        ""
+                    }
+                "${p.emoji} ${p.name}$badge"
+            }.toTypedArray()
+
+        MaterialAlertDialogBuilder(context)
+            .setTitle(R.string.zeno_profiles_manage)
+            .setItems(labels) { _, index ->
+                showEditProfileDialog(context, profiles[index], onUpdated)
+            }
+            .setNeutralButton(R.string.zeno_profiles_new) { _, _ ->
+                showCreateProfileDialog(context, onUpdated)
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun showEditProfileDialog(
+        context: Context,
+        profile: app.zeno.browser.ZenoProfile,
+        onUpdated: () -> Unit,
+    ) {
+        val input =
+            EditText(context).apply {
+                setText(profile.name)
+                hint = context.getString(R.string.zeno_space_name)
+                inputType = InputType.TYPE_CLASS_TEXT
+                setSelection(text.length)
+            }
+        val pad = (20 * context.resources.displayMetrics.density).toInt()
+        val wrapper =
+            LinearLayout(context).apply {
+                setPadding(pad, pad / 2, pad, 0)
+                addView(input, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+            }
+        val builder =
+            MaterialAlertDialogBuilder(context)
+                .setTitle("${profile.emoji} ${profile.name}")
+                .setView(wrapper)
+                .setPositiveButton(R.string.zeno_space_save) { _, _ ->
+                    val name = input.text.toString().trim()
+                    if (name.isNotEmpty()) {
+                        ZenoProfiles.rename(context, profile.id, name)
+                        onUpdated()
+                    }
+                }
+                .setNegativeButton(android.R.string.cancel, null)
+        if (profile.id != app.zeno.browser.ZenoProfile.DEFAULT_ID) {
+            builder.setNeutralButton(R.string.zeno_profiles_delete) { _, _ ->
+                ZenoProfiles.delete(context, profile.id)
+                onUpdated()
+            }
+        }
+        builder.show()
     }
 
     private fun showCreateProfileDialog(

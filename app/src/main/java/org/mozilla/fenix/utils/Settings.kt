@@ -3844,7 +3844,7 @@ class Settings(
     var zenoActiveProfileId by
         stringPreference(
             key = appContext.getPreferenceKey(R.string.pref_key_zeno_active_profile),
-            default = "default",
+            default = "personal",
         )
 
     /** JSON array of configured Zeno browser profiles. */

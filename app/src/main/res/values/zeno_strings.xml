@@ -586,6 +586,8 @@
     <string name="zeno_setup_adblock_title">Ad-free browsing with uBlock Origin</string>
     <string name="zeno_setup_youtube_title">YouTube, unlocked.</string>
     <string name="zeno_setup_youtube_body">All the perks. None of the price.</string>
+    <string name="zeno_setup_youtube_premium_badge">Premium</string>
+    <string name="zeno_setup_youtube_addons_subtitle">Experience these features using\nadd-ons</string>
     <string name="zeno_setup_youtube_free_badge">100% FREE</string>
     <string name="zeno_setup_youtube_hero_label">Skip the subscription.</string>
     <string name="zeno_setup_youtube_feat_adfree">Ad-Free</string>
@@ -655,6 +657,9 @@
     <string name="zeno_profiles_active">Active: %1$s</string>
     <string name="zeno_profiles_new">Create profile</string>
     <string name="zeno_profiles_switch">Switched to %1$s profile</string>
+    <string name="zeno_profiles_manage">Manage</string>
+    <string name="zeno_profiles_delete">Delete</string>
+    <string name="zeno_profiles_default_badge">Default</string>
 
     <!-- Minimal Zen Homepage, Forced Dark Web, and About -->
     <string name="zeno_minimal_homepage_title">Minimal Zen homepage</string>
