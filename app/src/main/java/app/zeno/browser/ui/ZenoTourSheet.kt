@@ -151,7 +151,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 import mozilla.components.ui.icons.R as iconsR
 
-private const val SETUP_PAGE_COUNT = 6
+private const val SETUP_PAGE_COUNT = 7
 
 /**
  * Lightweight, GPU-friendly motion helper for the onboarding flow.
@@ -735,13 +735,16 @@ internal fun ZenoTourContent(
                 ensureUBlockOriginEnabledAndProceed()
             }
             3 -> {
-                saveSelectedSidebarApps()
                 goToPage(4)
             }
             4 -> {
+                saveSelectedSidebarApps()
                 goToPage(5)
             }
             5 -> {
+                goToPage(6)
+            }
+            6 -> {
                 if (!fxaStartFresh && fxaAccount == null) {
                     launchFirefoxSignIn()
                 } else {
@@ -841,6 +844,15 @@ internal fun ZenoTourContent(
                                 onBgMuted = onBgMuted,
                             )
                         3 ->
+                            YouTubeFeaturesSetupPanel(
+                                cardBg = cardBg,
+                                cardBorder = cardBorder,
+                                accentColor = animatedAccentColor,
+                                onBg = onBg,
+                                onBgMuted = onBgMuted,
+                                motion = motion,
+                            )
+                        4 ->
                             SidebarAppsSetupPanel(
                                 selectedIds = selectedAppIds,
                                 cardBg = cardBg,
@@ -854,7 +866,7 @@ internal fun ZenoTourContent(
                                     }
                                 },
                             )
-                        4 ->
+                        5 ->
                             VerticalTabsTutorialPanel(
                                 cardBg = cardBg,
                                 cardBorder = cardBorder,
@@ -951,10 +963,10 @@ internal fun ZenoTourContent(
                                     onClick = ::handleNextOrFinish,
                                 )
                             }
-                            if (pageIndex == 3) {
+                            if (pageIndex == 4) {
                                 Spacer(Modifier.height(8.dp))
                                 TextButton(
-                                    onClick = { goToPage(4) },
+                                    onClick = { goToPage(5) },
                                     modifier = Modifier.align(Alignment.CenterHorizontally),
                                 ) {
                                     Text(stringResource(R.string.zeno_setup_apps_skip), color = onBgMuted)
@@ -1063,9 +1075,9 @@ internal fun ZenoTourContent(
                             onClick = ::handleNextOrFinish,
                         )
                     }
-                    if (pageIndex == 3) {
+                    if (pageIndex == 4) {
                         TextButton(
-                            onClick = { goToPage(4) },
+                            onClick = { goToPage(5) },
                             modifier = Modifier.align(Alignment.CenterHorizontally),
                         ) {
                             Text(stringResource(R.string.zeno_setup_apps_skip), color = onBgMuted)
@@ -1084,8 +1096,9 @@ private fun stepCopy(index: Int): Pair<String, String> =
         0 -> stringResource(R.string.zeno_setup_colors_title) to stringResource(R.string.zeno_setup_colors_body)
         1 -> stringResource(R.string.zeno_setup_search_title) to stringResource(R.string.zeno_setup_search_body)
         2 -> stringResource(R.string.zeno_setup_adblock_title) to stringResource(R.string.zeno_setup_adblock_body)
-        3 -> stringResource(R.string.zeno_setup_apps_title) to stringResource(R.string.zeno_setup_apps_body)
-        4 -> stringResource(R.string.zeno_setup_vertical_tabs_title) to stringResource(R.string.zeno_setup_vertical_tabs_body)
+        3 -> stringResource(R.string.zeno_setup_youtube_title) to stringResource(R.string.zeno_setup_youtube_body)
+        4 -> stringResource(R.string.zeno_setup_apps_title) to stringResource(R.string.zeno_setup_apps_body)
+        5 -> stringResource(R.string.zeno_setup_vertical_tabs_title) to stringResource(R.string.zeno_setup_vertical_tabs_body)
         else -> stringResource(R.string.zeno_setup_fxa_title) to stringResource(R.string.zeno_setup_fxa_body)
     }
 
@@ -2224,5 +2237,255 @@ private fun VerticalTabsTutorialPanel(
             textAlign = TextAlign.Center,
             fontWeight = if (hasTriedOpen && hasTriedClose) FontWeight.SemiBold else FontWeight.Normal,
         )
+    }
+}
+
+private data class YouTubePerkItem(
+    val titleRes: Int,
+    val subtitleRes: Int,
+    val iconRes: Int,
+    val tint: Color,
+)
+
+@Composable
+private fun YouTubeFeaturesSetupPanel(
+    cardBg: Color,
+    cardBorder: Color,
+    accentColor: Color,
+    onBg: Color,
+    onBgMuted: Color,
+    motion: OnboardingMotion,
+) {
+    val brandRed = Color(0xFFFF3B30)
+    val perks =
+        remember(accentColor) {
+            listOf(
+                YouTubePerkItem(
+                    titleRes = R.string.zeno_setup_youtube_feat_adfree,
+                    subtitleRes = R.string.zeno_setup_youtube_feat_adfree_sub,
+                    iconRes = iconsR.drawable.mozac_ic_sparkle_24,
+                    tint = brandRed,
+                ),
+                YouTubePerkItem(
+                    titleRes = R.string.zeno_setup_youtube_feat_bg,
+                    subtitleRes = R.string.zeno_setup_youtube_feat_bg_sub,
+                    iconRes = iconsR.drawable.mozac_ic_play_fill_24,
+                    tint = accentColor,
+                ),
+                YouTubePerkItem(
+                    titleRes = R.string.zeno_setup_youtube_feat_pip,
+                    subtitleRes = R.string.zeno_setup_youtube_feat_pip_sub,
+                    iconRes = iconsR.drawable.mozac_ic_device_desktop_24,
+                    tint = Color(0xFF34C759),
+                ),
+                YouTubePerkItem(
+                    titleRes = R.string.zeno_setup_youtube_feat_shorts,
+                    subtitleRes = R.string.zeno_setup_youtube_feat_shorts_sub,
+                    iconRes = iconsR.drawable.mozac_ic_eye_slash_24,
+                    tint = Color(0xFFFF9F0A),
+                ),
+                YouTubePerkItem(
+                    titleRes = R.string.zeno_setup_youtube_feat_speed,
+                    subtitleRes = R.string.zeno_setup_youtube_feat_speed_sub,
+                    iconRes = iconsR.drawable.mozac_ic_arrow_clockwise_24,
+                    tint = Color(0xFF5E5CE6),
+                ),
+                YouTubePerkItem(
+                    titleRes = R.string.zeno_setup_youtube_feat_sponsor,
+                    subtitleRes = R.string.zeno_setup_youtube_feat_sponsor_sub,
+                    iconRes = iconsR.drawable.mozac_ic_extension_24,
+                    tint = Color(0xFF64D2FF),
+                ),
+            )
+        }
+
+    val pulseAlpha =
+        if (motion.allowsMovement) {
+            val infiniteTransition = rememberInfiniteTransition(label = "yt_hero_pulse")
+            infiniteTransition.animateFloat(
+                initialValue = 0.22f,
+                targetValue = 0.42f,
+                animationSpec =
+                    infiniteRepeatable(
+                        animation = tween(durationMillis = 2200, easing = LinearEasing),
+                        repeatMode = RepeatMode.Reverse,
+                    ),
+                label = "yt_hero_alpha",
+            ).value
+        } else {
+            0.28f
+        }
+
+    Column(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .widthIn(max = 460.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        // Hero banner
+        Box(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .onboardingEntrance(motion = motion, delayMs = 0, liftPx = 18f)
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(cardBg)
+                    .border(
+                        width = 1.dp,
+                        brush =
+                            Brush.linearGradient(
+                                colors =
+                                    listOf(
+                                        brandRed.copy(alpha = 0.45f),
+                                        accentColor.copy(alpha = 0.35f),
+                                        cardBorder,
+                                    ),
+                            ),
+                        shape = RoundedCornerShape(24.dp),
+                    )
+                    .padding(horizontal = 20.dp, vertical = 18.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Box(
+                    modifier = Modifier.size(52.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(
+                        modifier =
+                            Modifier
+                                .fillMaxSize()
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(
+                                    Brush.radialGradient(
+                                        colors = listOf(brandRed.copy(alpha = pulseAlpha), Color.Transparent),
+                                    ),
+                                ),
+                    )
+                    Box(
+                        modifier =
+                            Modifier
+                                .size(44.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(brandRed),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            painter = painterResource(iconsR.drawable.mozac_ic_play_fill_24),
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+                }
+
+                Column(modifier = Modifier.weight(1f)) {
+                    Box(
+                        modifier =
+                            Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(brandRed.copy(alpha = 0.16f))
+                                .border(1.dp, brandRed.copy(alpha = 0.4f), RoundedCornerShape(999.dp))
+                                .padding(horizontal = 10.dp, vertical = 3.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.zeno_setup_youtube_free_badge),
+                            style =
+                                MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 0.8.sp,
+                                ),
+                            color = brandRed,
+                        )
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = stringResource(R.string.zeno_setup_youtube_hero_label),
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        color = onBg,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+
+        // 2x3 compact feature bento grid
+        val rows = perks.chunked(2)
+        rows.forEachIndexed { rowIndex, rowItems ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                rowItems.forEachIndexed { colIndex, perk ->
+                    val delay = 70 + (rowIndex * 2 + colIndex) * 45
+                    Column(
+                        modifier =
+                            Modifier
+                                .weight(1f)
+                                .onboardingEntrance(motion = motion, delayMs = delay, liftPx = 16f)
+                                .clip(RoundedCornerShape(18.dp))
+                                .background(cardBg)
+                                .border(1.dp, cardBorder, RoundedCornerShape(18.dp))
+                                .padding(horizontal = 14.dp, vertical = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Box(
+                            modifier =
+                                Modifier
+                                    .size(34.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(perk.tint.copy(alpha = 0.16f)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                painter = painterResource(perk.iconRes),
+                                contentDescription = null,
+                                tint = perk.tint,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = stringResource(perk.titleRes),
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = onBg,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = stringResource(perk.subtitleRes),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = onBgMuted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Minimal footer pill
+        Box(
+            modifier =
+                Modifier
+                    .onboardingEntrance(motion = motion, delayMs = 340, liftPx = 12f)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(cardBg)
+                    .border(1.dp, cardBorder, RoundedCornerShape(999.dp))
+                    .padding(horizontal = 14.dp, vertical = 6.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.zeno_setup_youtube_footer),
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+                color = onBgMuted,
+            )
+        }
     }
 }

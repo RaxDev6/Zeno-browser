@@ -6,31 +6,37 @@ package org.mozilla.fenix.browser.applinks
 
 import android.app.Dialog
 import android.content.DialogInterface
-import android.content.pm.PackageManager
 import android.graphics.drawable.Drawable
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,36 +45,38 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
-import androidx.core.net.toUri
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat.Type.systemBars
 import androidx.fragment.compose.content
+import androidx.navigation.fragment.findNavController
+import app.zeno.browser.settings.DomainAppLinkPreferences
 import com.google.accompanist.drawablepainter.rememberDrawablePainter
 import com.google.android.material.R as materialR
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
-import mozilla.components.compose.base.button.FilledButton
 import mozilla.components.compose.base.theme.PreviewThemeProvider
 import mozilla.components.compose.base.theme.Theme
-import mozilla.components.feature.app.links.R as AppLinksR
 import mozilla.components.feature.app.links.RedirectDialogFragment
 import mozilla.components.ui.icons.R as iconsR
 import org.mozilla.fenix.R
-import org.mozilla.fenix.components.menu.compose.ExpandableMenuItemAnimation
+import org.mozilla.fenix.ext.components
 import org.mozilla.fenix.ext.runIfFragmentIsAttached
 import org.mozilla.fenix.theme.FirefoxTheme
 
-/** Dialog fragment that prompts the user to confirm opening a link in an external app. */
+/** Compact bottom sheet chooser for opening a supported link in an external app or in Zeno. */
 class AppLinksPromptFragment : RedirectDialogFragment() {
 
     private val appName: String
@@ -94,18 +102,6 @@ class AppLinksPromptFragment : RedirectDialogFragment() {
 
     private val packageName: String
         get() = requireArguments().getString(KEY_PACKAGE_NAME, "")
-
-    private fun loadAppIcon(packageName: String): Drawable? {
-        if (packageName.isEmpty()) {
-            return null
-        }
-
-        return try {
-            requireContext().packageManager.getApplicationIcon(packageName)
-        } catch (e: PackageManager.NameNotFoundException) {
-            null
-        }
-    }
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog =
         (super.onCreateDialog(savedInstanceState) as BottomSheetDialog).apply {
@@ -137,33 +133,69 @@ class AppLinksPromptFragment : RedirectDialogFragment() {
         container: ViewGroup?,
         savedInstanceState: Bundle?,
     ) = content {
-        val appIcon = loadAppIcon(packageName)
+        val ctx = LocalContext.current
+        val appIcon = remember(packageName) {
+            DomainAppLinkPreferences.getAppIcon(ctx, packageName)
+        }
+        val resolvedExternalAppLabel = remember(packageName, dialogTitle) {
+            DomainAppLinkPreferences.getAppLabel(ctx, packageName)
+                ?: dialogTitle
+                    .removePrefix("Open this link in ")
+                    .removePrefix("Open in ")
+                    .removeSuffix("?")
+                    .trim()
+        }
+        val targetDomain = remember(destinationUrl, firefoxUrl, sourceUrl) {
+            listOfNotNull(destinationUrl, firefoxUrl, sourceUrl)
+                .firstNotNullOfOrNull { candidate ->
+                    candidate.takeIf { it.isNotEmpty() }?.let {
+                        DomainAppLinkPreferences.extractDomain(it)
+                    }
+                }
+                .orEmpty()
+        }
+
         FirefoxTheme {
-            val config =
-                AppLinkRedirectConfig(
-                    appName = appName,
-                    title = dialogTitle,
-                    message = dialogMessage,
-                    appIcon = appIcon,
-                    sourceUrl = sourceUrl,
-                    destinationUrl = destinationUrl,
-                    firefoxUrl = firefoxUrl,
-                    packageName = packageName,
-                    showCheckbox = showCheckbox,
-                )
-            AppLinkRedirectBottomSheetContent(
+            val config = AppLinkChooserConfig(
+                externalAppName = resolvedExternalAppLabel,
+                appIcon = appIcon,
+                showSetAsDefault = showCheckbox && targetDomain.isNotEmpty(),
+                packageName = packageName,
+            )
+
+            AppLinkChooserBottomSheetContent(
                 config = config,
-                onOpenInApp = {
-                    onConfirmRedirect(false)
+                onConfirm = { choice, setAsDefault ->
+                    when (choice) {
+                        LinkOpenTarget.EXTERNAL_APP -> {
+                            if (setAsDefault && targetDomain.isNotEmpty()) {
+                                ctx.components.settings.saveAlwaysOpenDomainPreference(
+                                    urlOrDomain = targetDomain,
+                                    packageName = packageName,
+                                    appName = resolvedExternalAppLabel,
+                                )
+                            }
+                            onConfirmRedirect(false)
+                        }
+                        LinkOpenTarget.ZENO -> {
+                            if (setAsDefault && targetDomain.isNotEmpty()) {
+                                ctx.components.settings.saveOpenInZenoDomainPreference(targetDomain)
+                            }
+                            onCancelRedirect()
+                        }
+                    }
                     dismiss()
                 },
-                onAlwaysOpenInApp = {
-                    onConfirmRedirect(true)
+                onManagePreferences = {
+                    val scrollKey = getString(R.string.pref_key_open_links_default_apps_category)
+                    val navArgs = Bundle().apply {
+                        putString("preference_to_scroll_to", scrollKey)
+                    }
                     dismiss()
-                },
-                onOpenInZeno = {
-                    onCancelRedirect()
-                    dismiss()
+                    runCatching {
+                        val navController = parentFragment?.findNavController() ?: findNavController()
+                        navController.navigate(R.id.openLinksInAppsFragment, navArgs)
+                    }
                 },
             )
         }
@@ -193,487 +225,330 @@ class AppLinksPromptFragment : RedirectDialogFragment() {
             packageName: String = "",
         ): AppLinksPromptFragment {
             return AppLinksPromptFragment().apply {
-                arguments =
-                    Bundle().apply {
-                        putString(KEY_APP_NAME, appName)
-                        putString(KEY_TITLE, title)
-                        putString(KEY_MESSAGE, message)
-                        putBoolean(KEY_SHOW_CHECKBOX, showCheckbox)
-                        putString(KEY_SOURCE_URL, sourceUrl)
-                        putString(KEY_DESTINATION_URL, destinationUrl)
-                        putString(KEY_FIREFOX_URL, firefoxUrl)
-                        putString(KEY_UNIQUE_IDENTIFIER, uniqueIdentifier)
-                        putString(KEY_PACKAGE_NAME, packageName)
-                    }
+                arguments = Bundle().apply {
+                    putString(KEY_APP_NAME, appName)
+                    putString(KEY_TITLE, title)
+                    putString(KEY_MESSAGE, message)
+                    putBoolean(KEY_SHOW_CHECKBOX, showCheckbox)
+                    putString(KEY_SOURCE_URL, sourceUrl)
+                    putString(KEY_DESTINATION_URL, destinationUrl)
+                    putString(KEY_FIREFOX_URL, firefoxUrl)
+                    putString(KEY_UNIQUE_IDENTIFIER, uniqueIdentifier)
+                    putString(KEY_PACKAGE_NAME, packageName)
+                }
             }
         }
     }
 }
 
-private const val WWW_PREFIX = "www."
+private enum class LinkOpenTarget {
+    EXTERNAL_APP,
+    ZENO,
+}
 
-private data class AppLinkRedirectConfig(
-    val appName: String,
-    val title: String,
-    val message: String,
+private data class AppLinkChooserConfig(
+    val externalAppName: String,
     val appIcon: Drawable?,
-    val sourceUrl: String,
-    val destinationUrl: String,
-    val firefoxUrl: String?,
+    val showSetAsDefault: Boolean,
     val packageName: String,
-    val showCheckbox: Boolean,
 )
 
+private val ZenoCreamBackgroundColor = Color(0xFFF2F0E3)
+
 @Composable
-private fun AppLinkRedirectBottomSheetContent(
-    config: AppLinkRedirectConfig,
-    onOpenInApp: () -> Unit,
-    onAlwaysOpenInApp: () -> Unit,
-    onOpenInZeno: () -> Unit,
-    initialDetailsExpanded: Boolean = false,
+private fun AppLinkChooserBottomSheetContent(
+    config: AppLinkChooserConfig,
+    onConfirm: (LinkOpenTarget, Boolean) -> Unit,
+    onManagePreferences: () -> Unit,
 ) {
-    val sourceDomain =
-        if (config.sourceUrl.isNotEmpty()) {
-            // Strip "www." per design. Other prefixes are kept as they carry meaningful context.
-            config.sourceUrl.toUri().host?.removePrefix(WWW_PREFIX) ?: ""
-        } else {
-            ""
-        }
+    var selectedTarget by remember { mutableStateOf(LinkOpenTarget.EXTERNAL_APP) }
+    var setAsDefault by remember { mutableStateOf(false) }
 
-    val targetDomain =
-        remember(config.destinationUrl, config.firefoxUrl, config.sourceUrl) {
-            listOfNotNull(config.destinationUrl, config.firefoxUrl, config.sourceUrl)
-                .firstNotNullOfOrNull { candidate ->
-                    candidate.takeIf { it.isNotEmpty() }?.let {
-                        app.zeno.browser.settings.DomainAppLinkPreferences.extractDomain(it)
-                    }
-                }
-                .orEmpty()
-        }
-
-    val maxScrollableHeight =
-        with(LocalDensity.current) {
-            (LocalWindowInfo.current.containerSize.height * 0.6f).toDp()
-        }
-
-    Column(
-        modifier =
-            Modifier.background(
-                    color = MaterialTheme.colorScheme.surface,
-                    shape = MaterialTheme.shapes.large,
-                )
-                .padding(top = 8.dp)
-                .fillMaxWidth()
-    ) {
-        AppHeader(
-            title = config.title,
-            url = targetDomain.ifEmpty { sourceDomain },
-            appIcon = config.appIcon,
-        )
-
-        Column(
-            modifier =
-                Modifier.heightIn(max = maxScrollableHeight)
-                    .verticalScroll(rememberScrollState())
-                    .padding(
-                        start = 16.dp,
-                        top = 8.dp,
-                        end = 16.dp,
-                        bottom = 12.dp,
-                    ),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            AppLinkDetailsSection(config, initialExpanded = initialDetailsExpanded)
-
-            SmartLinkChoiceButtons(
-                appName = config.appName,
-                targetAppLabel = config.title.removePrefix("Open in ").ifBlank { config.packageName },
-                domain = targetDomain,
-                showAlwaysOption = config.showCheckbox,
-                onOpenInZeno = onOpenInZeno,
-                onOpenInApp = onOpenInApp,
-                onAlwaysOpenInApp = onAlwaysOpenInApp,
-            )
-        }
+    val resolvedAppLabel = config.externalAppName.ifBlank {
+        stringResource(R.string.preferences_open_links_choose_app)
     }
-}
-
-@Composable
-private fun SmartLinkChoiceButtons(
-    appName: String,
-    targetAppLabel: String,
-    domain: String,
-    showAlwaysOption: Boolean,
-    onOpenInZeno: () -> Unit,
-    onOpenInApp: () -> Unit,
-    onAlwaysOpenInApp: () -> Unit,
-) {
-    val resolvedAppLabel = targetAppLabel.ifBlank { stringResource(R.string.preferences_open_links_choose_app) }
 
     Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(
+                color = MaterialTheme.colorScheme.surface,
+                shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            )
+            .padding(horizontal = 16.dp)
+            .padding(top = 10.dp, bottom = 16.dp),
     ) {
-        FilledButton(
-            text = stringResource(R.string.applinks_smart_open_in_app, resolvedAppLabel),
-            onClick = onOpenInApp,
-            modifier = Modifier.fillMaxWidth(),
+        // Subtle drag handle
+        Box(
+            modifier = Modifier
+                .align(Alignment.CenterHorizontally)
+                .padding(bottom = 14.dp)
+                .size(width = 36.dp, height = 4.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)),
         )
 
-        if (showAlwaysOption) {
+        // Option 1: Open in [App Name]
+        ChooserOptionRow(
+            title = stringResource(R.string.applinks_smart_open_in_app, resolvedAppLabel),
+            subtitle = stringResource(R.string.applinks_smart_any_app_supported),
+            isSelected = selectedTarget == LinkOpenTarget.EXTERNAL_APP,
+            icon = {
+                ExternalAppIconBadge(appIcon = config.appIcon)
+            },
+            onClick = { selectedTarget = LinkOpenTarget.EXTERNAL_APP },
+        )
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        // Option 2: Open in Zeno
+        ChooserOptionRow(
+            title = stringResource(R.string.applinks_smart_open_in_zeno),
+            subtitle = null,
+            isSelected = selectedTarget == LinkOpenTarget.ZENO,
+            icon = {
+                ZenoCreamIconBadge()
+            },
+            onClick = { selectedTarget = LinkOpenTarget.ZENO },
+        )
+
+        if (config.showSetAsDefault) {
+            HorizontalDivider(
+                modifier = Modifier.padding(top = 14.dp, bottom = 6.dp),
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+            )
+
             Row(
-                modifier =
-                    Modifier.fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                        .clickable(onClick = onAlwaysOpenInApp)
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable(role = Role.Checkbox) { setAsDefault = !setAsDefault }
+                    .padding(horizontal = 4.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text =
-                            if (domain.isNotEmpty()) {
-                                stringResource(R.string.applinks_smart_always_open_domain, domain, resolvedAppLabel)
-                            } else {
-                                stringResource(R.string.applinks_smart_always_open_this_app)
-                            },
-                        style = FirefoxTheme.typography.subtitle2,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    if (domain.isNotEmpty()) {
-                        Text(
-                            text = stringResource(R.string.applinks_smart_saved_for_domain, domain),
-                            style = FirefoxTheme.typography.caption,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
+                Checkbox(
+                    checked = setAsDefault,
+                    onCheckedChange = { setAsDefault = it },
+                    modifier = Modifier.size(24.dp),
+                    colors = CheckboxDefaults.colors(
+                        checkedColor = MaterialTheme.colorScheme.primary,
+                        checkmarkColor = MaterialTheme.colorScheme.onPrimary,
+                        uncheckedColor = MaterialTheme.colorScheme.outline,
+                    ),
+                )
+                Spacer(modifier = Modifier.width(12.dp))
+                Text(
+                    text = stringResource(R.string.applinks_smart_set_as_default),
+                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
             }
         }
 
-        TextButton(
-            onClick = onOpenInZeno,
+        HorizontalDivider(
+            modifier = Modifier.padding(top = if (config.showSetAsDefault) 6.dp else 14.dp, bottom = 10.dp),
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+        )
+
+        Row(
             modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text(
-                text = stringResource(R.string.applinks_smart_open_in_zeno),
-                style = FirefoxTheme.typography.button,
-                color = MaterialTheme.colorScheme.secondary,
-            )
+            Row(
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable(onClick = onManagePreferences)
+                    .padding(horizontal = 6.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    painter = painterResource(iconsR.drawable.mozac_ic_settings_24),
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = stringResource(R.string.applinks_smart_manage_app_preferences),
+                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(modifier = Modifier.width(2.dp))
+                Icon(
+                    painter = painterResource(iconsR.drawable.mozac_ic_chevron_right_20),
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            Spacer(modifier = Modifier.width(8.dp))
+
+            Button(
+                onClick = { onConfirm(selectedTarget, setAsDefault) },
+                shape = CircleShape,
+                contentPadding = PaddingValues(horizontal = 22.dp, vertical = 10.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                ),
+            ) {
+                Text(
+                    text = stringResource(R.string.applinks_smart_open),
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun AppLinkItem(
-    label: String,
-    afterIconPainter: Painter,
+private fun ChooserOptionRow(
+    title: String,
+    subtitle: String?,
+    isSelected: Boolean,
+    icon: @Composable () -> Unit,
     onClick: () -> Unit,
 ) {
+    val containerColor = if (isSelected) {
+        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerLow
+    }
+
     Row(
-        modifier =
-            Modifier.fillMaxWidth()
-                .background(color = MaterialTheme.colorScheme.surfaceContainerHigh)
-                .clickable(onClick = onClick)
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(containerColor)
+            .clickable(role = Role.RadioButton, onClick = onClick)
+            .semantics { selected = isSelected }
+            .padding(horizontal = 14.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text = label,
-            style = FirefoxTheme.typography.body1,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-        Icon(
-            painter = afterIconPainter,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurface,
-        )
-    }
-}
+        icon()
 
-@Composable
-private fun AppLinkDetailsSection(config: AppLinkRedirectConfig, initialExpanded: Boolean = false) {
-    val hasDetails =
-        config.sourceUrl.isNotEmpty() || config.destinationUrl.isNotEmpty() || config.packageName.isNotEmpty()
+        Spacer(modifier = Modifier.width(14.dp))
 
-    if (!hasDetails) return
-
-    var isExpanded by remember { mutableStateOf(initialExpanded) }
-
-    Column(
-        modifier = Modifier.clip(shape = RoundedCornerShape(28.dp)),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        AppLinkItem(
-            label =
-                stringResource(
-                    if (isExpanded) {
-                        AppLinksR.string.mozac_feature_applinks_hide_details
-                    } else {
-                        AppLinksR.string.mozac_feature_applinks_view_details
-                    }
-                ),
-            afterIconPainter =
-                painterResource(
-                    if (isExpanded) {
-                        iconsR.drawable.mozac_ic_chevron_up_24
-                    } else {
-                        iconsR.drawable.mozac_ic_chevron_down_24
-                    }
-                ),
-            onClick = { isExpanded = !isExpanded },
-        )
-
-        ExpandableMenuItemAnimation(isExpanded = isExpanded) {
-            AppLinkDetailItems(config)
-        }
-    }
-}
-
-@Composable
-private fun AppLinkDetailItems(config: AppLinkRedirectConfig) {
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        if (config.sourceUrl.isNotEmpty()) {
-            AppLinkDetailItem(
-                label = stringResource(AppLinksR.string.mozac_feature_applinks_source_url),
-                description = config.sourceUrl,
-                maxDescriptionLines = 10,
-            )
-        }
-
-        if (config.destinationUrl.isNotEmpty()) {
-            AppLinkDetailItem(
-                label = stringResource(AppLinksR.string.mozac_feature_applinks_destination_url),
-                description = config.destinationUrl,
-                maxDescriptionLines = 3,
-            )
-        }
-
-        AppLinkDetailItem(
-            label =
-                stringResource(
-                    AppLinksR.string.mozac_feature_applinks_firefox_url,
-                    config.appName,
-                ),
-            description = config.firefoxUrl ?: stringResource(AppLinksR.string.mozac_feature_applinks_none),
-            maxDescriptionLines = 3,
-        )
-
-        if (config.packageName.isNotEmpty()) {
-            AppLinkDetailItem(
-                label = stringResource(AppLinksR.string.mozac_feature_applinks_unique_identifier),
-                description = config.packageName,
-            )
-        }
-    }
-}
-
-@Composable
-private fun AppLinkDetailItem(
-    label: String,
-    description: String,
-    maxDescriptionLines: Int = 1,
-) {
-    Column(
-        modifier =
-            Modifier.fillMaxWidth()
-                .clip(shape = MaterialTheme.shapes.extraSmall)
-                .background(color = MaterialTheme.colorScheme.surfaceContainerHigh)
-                .padding(
-                    horizontal = 16.dp,
-                    vertical = 8.dp,
-                )
-    ) {
-        Text(
-            text = label,
-            color = MaterialTheme.colorScheme.onSurface,
-            style = FirefoxTheme.typography.subtitle2,
-        )
-        Text(
-            text = description,
-            color = MaterialTheme.colorScheme.secondary,
-            overflow = TextOverflow.Ellipsis,
-            maxLines = maxDescriptionLines,
-            style = FirefoxTheme.typography.body2,
-        )
-    }
-}
-
-@Composable
-private fun AppLinkCheckboxSection(
-    isChecked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-) {
-    Row(
-        modifier = Modifier.padding(horizontal = FirefoxTheme.layout.space.dynamic200),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Checkbox(
-            checked = isChecked,
-            onCheckedChange = onCheckedChange,
-        )
-
-        Text(
-            text = stringResource(AppLinksR.string.mozac_feature_applinks_confirm_dialog_checkbox_label),
-            style = FirefoxTheme.typography.body1,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-    }
-}
-
-@Composable
-private fun AppLinkActionButtons(
-    appName: String,
-    onConfirm: () -> Unit,
-    onCancel: () -> Unit,
-) {
-    Row(
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth(),
-        horizontalArrangement = Arrangement.End,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        TextButton(onClick = onCancel) {
-            Text(
-                text = stringResource(R.string.applinks_prompt_negative_button, appName),
-                style = FirefoxTheme.typography.button,
-                color = MaterialTheme.colorScheme.secondary,
-            )
-        }
-
-        Spacer(modifier = Modifier.size(8.dp))
-
-        FilledButton(
-            text = stringResource(AppLinksR.string.mozac_feature_applinks_confirm_dialog_confirm_2),
-            onClick = onConfirm,
-        )
-    }
-}
-
-@Composable
-private fun AppHeader(
-    title: String,
-    url: String,
-    appIcon: Drawable?,
-) {
-    Row(
-        modifier =
-            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp).semantics(mergeDescendants = true) {},
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier =
-                Modifier.size(32.dp)
-                    .clip(RoundedCornerShape(4.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (appIcon != null) {
-                Icon(
-                    painter = rememberDrawablePainter(appIcon),
-                    contentDescription = null,
-                    modifier = Modifier.size(24.dp),
-                    tint = null,
-                )
-            } else {
-                Icon(
-                    painter = painterResource(iconsR.drawable.mozac_ic_globe_24),
-                    contentDescription = null,
-                    modifier = Modifier.size(24.dp),
-                    tint = MaterialTheme.colorScheme.onSurface,
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.size(8.dp))
-
-        Column {
+        Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                style = FirefoxTheme.typography.headline7,
+                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
                 color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
-            if (url.isNotEmpty()) {
+            if (!subtitle.isNullOrBlank()) {
+                Spacer(modifier = Modifier.height(1.dp))
                 Text(
-                    text = stringResource(AppLinksR.string.mozac_feature_applinks_link_from, url),
-                    style = FirefoxTheme.typography.caption,
-                    color = MaterialTheme.colorScheme.secondary,
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
+        }
+
+        Spacer(modifier = Modifier.width(12.dp))
+
+        SelectionTickBadge(isSelected = isSelected)
+    }
+}
+
+@Composable
+private fun ExternalAppIconBadge(appIcon: Drawable?) {
+    Box(
+        modifier = Modifier
+            .size(40.dp)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (appIcon != null) {
+            Image(
+                painter = rememberDrawablePainter(appIcon),
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop,
+            )
+        } else {
+            Icon(
+                painter = painterResource(iconsR.drawable.mozac_ic_globe_24),
+                contentDescription = null,
+                modifier = Modifier.size(22.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
 
-@Preview
 @Composable
-private fun AppLinkRedirectBottomSheetPreview(@PreviewParameter(PreviewThemeProvider::class) theme: Theme) {
-    FirefoxTheme(theme) {
-        AppLinkRedirectBottomSheetContent(
-            config =
-                AppLinkRedirectConfig(
-                    appName = "Firefox",
-                    title = "Open in YouTube",
-                    message = "Would you like to leave Firefox to view this content?",
-                    appIcon = null,
-                    sourceUrl = "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
-                    destinationUrl = "youtube://watch?v=dQw4w9WgXcQ",
-                    firefoxUrl = "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
-                    packageName = "com.google.android.youtube",
-                    showCheckbox = false,
+private fun ZenoCreamIconBadge() {
+    Box(
+        modifier = Modifier
+            .size(40.dp)
+            .clip(CircleShape)
+            .background(ZenoCreamBackgroundColor),
+        contentAlignment = Alignment.Center,
+    ) {
+        Image(
+            painter = painterResource(R.drawable.zeno_ic_launcher_rings_coral),
+            contentDescription = null,
+            modifier = Modifier.size(34.dp),
+            contentScale = ContentScale.Fit,
+        )
+    }
+}
+
+@Composable
+private fun SelectionTickBadge(isSelected: Boolean) {
+    if (isSelected) {
+        Box(
+            modifier = Modifier
+                .size(24.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primary),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                painter = painterResource(iconsR.drawable.mozac_ic_checkmark_16),
+                contentDescription = null,
+                modifier = Modifier.size(14.dp),
+                tint = MaterialTheme.colorScheme.onPrimary,
+            )
+        }
+    } else {
+        Box(
+            modifier = Modifier
+                .size(24.dp)
+                .clip(CircleShape)
+                .border(
+                    width = 1.5.dp,
+                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f),
+                    shape = CircleShape,
                 ),
-            onOpenInApp = {},
-            onAlwaysOpenInApp = {},
-            onOpenInZeno = {},
         )
     }
 }
 
 @Preview
 @Composable
-private fun AppLinkRedirectBottomSheetWithCheckboxPreview(@PreviewParameter(PreviewThemeProvider::class) theme: Theme) {
+private fun AppLinkChooserBottomSheetPreview(@PreviewParameter(PreviewThemeProvider::class) theme: Theme) {
     FirefoxTheme(theme) {
-        AppLinkRedirectBottomSheetContent(
-            config =
-                AppLinkRedirectConfig(
-                    appName = "Firefox",
-                    title = "Open in YouTube",
-                    message = "Would you like to leave Firefox to view this content?",
-                    appIcon = null,
-                    sourceUrl = "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
-                    destinationUrl = "youtube://watch?v=dQw4w9WgXcQ",
-                    firefoxUrl = null,
-                    packageName = "com.google.android.youtube",
-                    showCheckbox = true,
-                ),
-            onOpenInApp = {},
-            onAlwaysOpenInApp = {},
-            onOpenInZeno = {},
-        )
-    }
-}
-
-@Preview
-@Composable
-private fun AppLinkRedirectBottomSheetExpandedPreview(@PreviewParameter(PreviewThemeProvider::class) theme: Theme) {
-    FirefoxTheme(theme) {
-        AppLinkRedirectBottomSheetContent(
-            config =
-                AppLinkRedirectConfig(
-                    appName = "Firefox",
-                    title = "Open in YouTube",
-                    message = "Would you like to leave Firefox to view this content?",
-                    appIcon = null,
-                    sourceUrl = "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
-                    destinationUrl = "youtube://watch?v=dQw4w9WgXcQ",
-                    firefoxUrl = "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
-                    packageName = "com.google.android.youtube",
-                    showCheckbox = true,
-                ),
-            onOpenInApp = {},
-            onAlwaysOpenInApp = {},
-            onOpenInZeno = {},
-            initialDetailsExpanded = true,
+        AppLinkChooserBottomSheetContent(
+            config = AppLinkChooserConfig(
+                externalAppName = "YouTube",
+                appIcon = null,
+                showSetAsDefault = true,
+                packageName = "com.google.android.youtube",
+            ),
+            onConfirm = { _, _ -> },
+            onManagePreferences = {},
         )
     }
 }

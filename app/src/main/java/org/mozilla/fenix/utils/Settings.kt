@@ -2216,6 +2216,7 @@ class Settings(
     /**
      * Per-domain aware check for whether a specific [url] may be opened in an external app.
      * Returns `true` to allow app-link handling, `false` to keep in Zeno, or `null` to defer to global setting.
+     * Automatically removes stale preferences whose target app has been uninstalled.
      */
     fun shouldOpenSpecificUrlInApp(url: String): Boolean? {
         val pref = app.zeno.browser.settings.DomainAppLinkPreferences.findForUrl(preferences, url) ?: return null
@@ -2224,7 +2225,8 @@ class Settings(
                 if (pref.packageName.isNotEmpty() &&
                     !app.zeno.browser.settings.DomainAppLinkPreferences.isAppInstalled(appContext, pref.packageName)
                 ) {
-                    false
+                    app.zeno.browser.settings.DomainAppLinkPreferences.remove(preferences, pref.domain)
+                    null
                 } else {
                     true
                 }
@@ -2236,6 +2238,7 @@ class Settings(
 
     /**
      * Per-domain aware check for whether the user should be prompted before opening [url] in [packageName].
+     * Automatically removes stale preferences whose target app has been uninstalled.
      */
     fun shouldPromptForUrl(url: String, packageName: String): Boolean {
         val pref = app.zeno.browser.settings.DomainAppLinkPreferences.findForUrl(preferences, url)
@@ -2245,8 +2248,12 @@ class Settings(
             app.zeno.browser.settings.DomainLinkAction.ALWAYS_OPEN_IN_APP -> {
                 val installed = pref.packageName.isEmpty() ||
                     app.zeno.browser.settings.DomainAppLinkPreferences.isAppInstalled(appContext, pref.packageName)
+                if (!installed) {
+                    app.zeno.browser.settings.DomainAppLinkPreferences.remove(preferences, pref.domain)
+                    return shouldPromptOpenLinksInApp()
+                }
                 // Bypass prompt only when the preferred app is installed and matches (or no specific pkg pinned).
-                !(installed && (pref.packageName.isEmpty() || pref.packageName == packageName))
+                !(pref.packageName.isEmpty() || pref.packageName == packageName)
             }
             app.zeno.browser.settings.DomainLinkAction.OPEN_IN_ZENO -> false
             app.zeno.browser.settings.DomainLinkAction.ASK -> true
@@ -2254,8 +2261,11 @@ class Settings(
     }
 
     /** Saves a per-domain "Always open in this app" preference without modifying the global setting. */
-    fun saveAlwaysOpenDomainPreference(url: String, packageName: String, appName: String) {
-        val domain = app.zeno.browser.settings.DomainAppLinkPreferences.extractDomain(url) ?: return
+    fun saveAlwaysOpenDomainPreference(urlOrDomain: String, packageName: String, appName: String) {
+        val domain = app.zeno.browser.settings.DomainAppLinkPreferences.extractDomain(urlOrDomain)
+            ?: app.zeno.browser.settings.DomainAppLinkPreferences.normalizeDomain(urlOrDomain)
+                .takeIf { it.isNotEmpty() }
+            ?: return
         val resolvedName = appName.ifBlank {
             app.zeno.browser.settings.DomainAppLinkPreferences.getAppLabel(appContext, packageName)
                 ?: packageName
@@ -2267,6 +2277,23 @@ class Settings(
                 packageName = packageName,
                 appName = resolvedName,
                 action = app.zeno.browser.settings.DomainLinkAction.ALWAYS_OPEN_IN_APP,
+            ),
+        )
+    }
+
+    /** Saves a per-domain "Open in Zeno" preference without modifying the global setting. */
+    fun saveOpenInZenoDomainPreference(urlOrDomain: String) {
+        val domain = app.zeno.browser.settings.DomainAppLinkPreferences.extractDomain(urlOrDomain)
+            ?: app.zeno.browser.settings.DomainAppLinkPreferences.normalizeDomain(urlOrDomain)
+                .takeIf { it.isNotEmpty() }
+            ?: return
+        app.zeno.browser.settings.DomainAppLinkPreferences.save(
+            preferences,
+            app.zeno.browser.settings.DomainAppLinkPreference(
+                domain = domain,
+                packageName = "",
+                appName = appContext.getString(R.string.app_name),
+                action = app.zeno.browser.settings.DomainLinkAction.OPEN_IN_ZENO,
             ),
         )
     }

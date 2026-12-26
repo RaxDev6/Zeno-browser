@@ -163,6 +163,26 @@ object DomainAppLinkPreferences {
     }
 
     /**
+     * Removes any [DomainLinkAction.ALWAYS_OPEN_IN_APP] preferences whose target package is no longer
+     * installed or enabled on the device. Returns the number of stale preferences removed.
+     */
+    fun pruneUninstalledApps(context: Context, prefs: SharedPreferences): Int {
+        val current = getAll(prefs)
+        if (current.isEmpty()) return 0
+
+        val retained = current.filter { pref ->
+            pref.action != DomainLinkAction.ALWAYS_OPEN_IN_APP ||
+                pref.packageName.isEmpty() ||
+                isAppInstalled(context, pref.packageName)
+        }
+        val removedCount = current.size - retained.size
+        if (removedCount > 0) {
+            persist(prefs, retained)
+        }
+        return removedCount
+    }
+
+    /**
      * Finds the best matching preference for the given URL.
      * Matches exact normalized domain first, then parent domain (e.g. `music.youtube.com` -> `youtube.com`).
      */

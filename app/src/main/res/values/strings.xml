@@ -963,6 +963,10 @@
     <string name="applinks_smart_always_open_this_app">Always open in this app</string>
     <string name="applinks_smart_saved_for_domain">Saved for %1$s only — global setting unchanged</string>
     <string name="applinks_smart_app_unavailable_fallback">%1$s is unavailable — opening in Zeno</string>
+    <string name="applinks_smart_any_app_supported">(Any app) supported</string>
+    <string name="applinks_smart_set_as_default">Set as default</string>
+    <string name="applinks_smart_manage_app_preferences">Manage app preferences</string>
+    <string name="applinks_smart_open">Open</string>
     <!-- Smart Download Manager settings -->
     <string name="preferences_category_download_manager">Download manager</string>
     <string name="preferences_download_manager_zeno">Zeno Download Manager</string>

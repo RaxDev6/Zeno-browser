@@ -43,18 +43,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.shape.CircleShape
 import androidx.core.graphics.drawable.toBitmap
 import androidx.preference.PreferenceManager
 import app.zeno.browser.settings.DomainAppLinkPreference
 import app.zeno.browser.settings.DomainAppLinkPreferences
 import app.zeno.browser.settings.DomainLinkAction
 import app.zeno.browser.settings.ResolvedLinkApp
+import com.google.accompanist.drawablepainter.rememberDrawablePainter
 import mozilla.components.compose.base.button.RadioButton
 import mozilla.components.ui.icons.R as iconsR
 import org.mozilla.fenix.R
@@ -81,7 +85,10 @@ constructor(
     override fun Content() {
         val ctx = LocalContext.current
         val prefs = remember(ctx) { PreferenceManager.getDefaultSharedPreferences(ctx) }
-        val items = remember(refreshToken, prefs) { DomainAppLinkPreferences.getAll(prefs) }
+        val items = remember(refreshToken, prefs) {
+            DomainAppLinkPreferences.pruneUninstalledApps(ctx, prefs)
+            DomainAppLinkPreferences.getAll(prefs)
+        }
         var editingItem by remember { mutableStateOf<DomainAppLinkPreference?>(null) }
         var showAddDialog by remember { mutableStateOf(false) }
 
@@ -251,23 +258,41 @@ private fun DomainPreferenceRow(
         Box(
             modifier =
                 Modifier.size(36.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                    .clip(CircleShape)
+                    .background(
+                        if (preference.action == DomainLinkAction.OPEN_IN_ZENO) {
+                            Color(0xFFF2F0E3)
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerHigh
+                        },
+                    ),
             contentAlignment = Alignment.Center,
         ) {
-            if (appIcon != null) {
-                Image(
-                    bitmap = remember(appIcon) { appIcon.toBitmap().asImageBitmap() },
-                    contentDescription = null,
-                    modifier = Modifier.size(28.dp),
-                )
-            } else {
-                Icon(
-                    painter = painterResource(iconsR.drawable.mozac_ic_globe_24),
-                    contentDescription = null,
-                    modifier = Modifier.size(22.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            when {
+                preference.action == DomainLinkAction.OPEN_IN_ZENO -> {
+                    Image(
+                        painter = painterResource(R.drawable.zeno_ic_launcher_rings_coral),
+                        contentDescription = null,
+                        modifier = Modifier.size(30.dp),
+                        contentScale = ContentScale.Fit,
+                    )
+                }
+                appIcon != null -> {
+                    Image(
+                        painter = rememberDrawablePainter(appIcon),
+                        contentDescription = null,
+                        modifier = Modifier.size(36.dp),
+                        contentScale = ContentScale.Crop,
+                    )
+                }
+                else -> {
+                    Icon(
+                        painter = painterResource(iconsR.drawable.mozac_ic_globe_24),
+                        contentDescription = null,
+                        modifier = Modifier.size(22.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
 
