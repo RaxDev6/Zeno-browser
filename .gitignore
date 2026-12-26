@@ -98,6 +98,9 @@ venv/
 results/
 test_artifacts/
 /build/test-tools/google-cloud-sdk/
+
+# Kotlin compiler session files
+.kotlin/
 /build/test-tools/*.jar
 /build/test-tools/*.gz
 
