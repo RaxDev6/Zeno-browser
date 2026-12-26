@@ -967,6 +967,19 @@
     <string name="zeno_playback_speed_custom">Custom</string>
     <string name="zeno_playback_speed_custom_title">Custom playback speed</string>
     <string name="zeno_playback_speed_custom_apply">Apply</string>
+    <string name="zeno_playback_speed_custom_hint">0.25 – 4.0</string>
+    <string name="zeno_playback_speed_presets_title">Fullscreen speed options</string>
+    <string name="zeno_playback_speed_presets_summary">Add, remove, or reorder the speeds shown in the fullscreen selector. 1.0x is always kept as default.</string>
+    <string name="zeno_playback_speed_add_preset">Add speed</string>
+    <string name="zeno_playback_speed_reset_default">Reset to default</string>
+    <string name="zeno_playback_speed_move_up">Move up</string>
+    <string name="zeno_playback_speed_move_down">Move down</string>
+    <string name="zeno_playback_speed_remove">Remove</string>
+    <string name="zeno_playback_speed_site_title">Per-website speeds</string>
+    <string name="zeno_playback_speed_site_summary">Save a custom playback speed for specific websites.</string>
+    <string name="zeno_playback_speed_site_empty">No website-specific speeds saved.</string>
+    <string name="zeno_playback_speed_site_add">Add site rule</string>
+    <string name="zeno_playback_speed_site_host_hint">Website (e.g. youtube.com)</string>
     <string name="zeno_playback_speed_drm_status_note">Protected (DRM) player restricted playback rate; actual speed is %1$s.</string>
     <string name="zeno_playback_speed_status_note">This player kept playback speed at %1$s.</string>
     <!-- Sidebar Handle Customization -->

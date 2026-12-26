@@ -961,6 +961,35 @@
     }
   }
 
+  function cleanupOnUnload() {
+    stopObserver();
+    clearTransitionTimers();
+    if (verifyTimer) {
+      clearTimeout(verifyTimer);
+      verifyTimer = null;
+    }
+    if (scanTimer) {
+      clearTimeout(scanTimer);
+      scanTimer = null;
+    }
+    document.removeEventListener("loadedmetadata", onMediaEventCapture, true);
+    document.removeEventListener("loadeddata", onMediaEventCapture, true);
+    document.removeEventListener("canplay", onMediaEventCapture, true);
+    document.removeEventListener("play", onMediaEventCapture, true);
+    document.removeEventListener("playing", onMediaEventCapture, true);
+    document.removeEventListener("fullscreenchange", reapplyAfterTransition, true);
+    document.removeEventListener("webkitfullscreenchange", reapplyAfterTransition, true);
+    document.removeEventListener("mozfullscreenchange", reapplyAfterTransition, true);
+    document.removeEventListener("yt-navigate-finish", reapplyAfterTransition, true);
+    window.removeEventListener("popstate", reapplyAfterTransition, true);
+    trackedMediaRefs.clear();
+    trackedShadowRefs.clear();
+    pendingRoots.clear();
+  }
+
+  window.addEventListener("pagehide", cleanupOnUnload, { passive: true });
+  window.addEventListener("beforeunload", cleanupOnUnload, { passive: true });
+
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", initForCurrentSpeed, { once: true });
   } else {

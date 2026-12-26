@@ -46,7 +46,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import app.zeno.browser.ZenoMediaControlsFeature
+import app.zeno.browser.PlaybackSpeedController
 import kotlin.math.abs
 import kotlin.math.round
 import mozilla.components.ui.icons.R as iconsR
@@ -68,9 +68,10 @@ internal fun ZenoMediaSettingsCard(
 ) {
     if (LocalInspectionMode.current) return
     val context = LocalContext.current
-    LaunchedEffect(context) { ZenoMediaControlsFeature.ensureLoaded(context) }
+    LaunchedEffect(context) { PlaybackSpeedController.ensureLoaded(context) }
 
-    val currentSpeed by ZenoMediaControlsFeature.currentSpeed.collectAsState()
+    val currentSpeed by PlaybackSpeedController.currentSpeed.collectAsState()
+    val enabledSpeeds by PlaybackSpeedController.enabledSpeedOptions.collectAsState()
     var speedExpanded by remember { mutableStateOf(false) }
     var showCustomDialog by remember { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
@@ -84,7 +85,7 @@ internal fun ZenoMediaSettingsCard(
             text = {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        text = ZenoMediaControlsFeature.formatSpeed(sliderValue),
+                        text = PlaybackSpeedController.formatSpeed(sliderValue),
                         style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
                         color = colors.primary,
                     )
@@ -94,16 +95,16 @@ internal fun ZenoMediaSettingsCard(
                         onValueChange = { raw ->
                             sliderValue =
                                 (round(raw * 20f) / 20f)
-                                    .coerceIn(ZenoMediaControlsFeature.MIN_SPEED, ZenoMediaControlsFeature.MAX_SPEED)
+                                    .coerceIn(PlaybackSpeedController.MIN_SPEED, PlaybackSpeedController.MAX_SPEED)
                         },
-                        valueRange = ZenoMediaControlsFeature.MIN_SPEED..ZenoMediaControlsFeature.MAX_SPEED,
+                        valueRange = PlaybackSpeedController.MIN_SPEED..PlaybackSpeedController.MAX_SPEED,
                     )
                 }
             },
             confirmButton = {
                 TextButton(
                     onClick = {
-                        ZenoMediaControlsFeature.setPlaybackSpeed(
+                        PlaybackSpeedController.setPlaybackSpeed(
                             context = context,
                             speed = sliderValue,
                             saveAsDefault = false,
@@ -147,7 +148,7 @@ internal fun ZenoMediaSettingsCard(
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
-                                text = ZenoMediaControlsFeature.formatSpeed(currentSpeed),
+                                text = PlaybackSpeedController.formatSpeed(currentSpeed),
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = if (isCustomSpeed) FontWeight.SemiBold else FontWeight.Normal,
                                 color = if (isCustomSpeed) colors.onPrimaryContainer else colors.onSurface,
@@ -186,7 +187,7 @@ internal fun ZenoMediaSettingsCard(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        ZenoMediaControlsFeature.SUPPORTED_SPEEDS.forEach { speed ->
+                        enabledSpeeds.forEach { speed ->
                             val selected = abs(speed - currentSpeed) < 0.001f
                             Box(
                                 modifier =
@@ -207,7 +208,7 @@ internal fun ZenoMediaSettingsCard(
                                             },
                                         )
                                         .clickable(role = Role.Button) {
-                                            ZenoMediaControlsFeature.setPlaybackSpeed(
+                                            PlaybackSpeedController.setPlaybackSpeed(
                                                 context = context,
                                                 speed = speed,
                                                 saveAsDefault = false,
@@ -217,7 +218,7 @@ internal fun ZenoMediaSettingsCard(
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(
-                                    text = ZenoMediaControlsFeature.formatSpeed(speed),
+                                    text = PlaybackSpeedController.formatSpeed(speed),
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                                     color = if (selected) colors.onPrimaryContainer else colors.onSurface,
@@ -226,7 +227,7 @@ internal fun ZenoMediaSettingsCard(
                         }
 
                         val isNonPreset =
-                            ZenoMediaControlsFeature.SUPPORTED_SPEEDS.none { abs(it - currentSpeed) < 0.001f }
+                            enabledSpeeds.none { abs(it - currentSpeed) < 0.001f }
                         Box(
                             modifier =
                                 Modifier
@@ -252,7 +253,7 @@ internal fun ZenoMediaSettingsCard(
                             Text(
                                 text =
                                     if (isNonPreset) {
-                                        "${stringResource(R.string.zeno_playback_speed_custom)} (${ZenoMediaControlsFeature.formatSpeed(currentSpeed)})"
+                                        "${stringResource(R.string.zeno_playback_speed_custom)} (${PlaybackSpeedController.formatSpeed(currentSpeed)})"
                                     } else {
                                         stringResource(R.string.zeno_playback_speed_custom)
                                     },

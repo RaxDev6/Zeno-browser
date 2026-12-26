@@ -17,12 +17,14 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.widget.EditText
 import android.widget.HorizontalScrollView
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
+import android.text.InputType
 import androidx.coordinatorlayout.widget.CoordinatorLayout
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CoroutineScope
@@ -56,8 +58,6 @@ object FullscreenOrientationLockOverlay {
     private const val TAG_CONTAINER = "zeno_fullscreen_media_overlay"
     private const val TAG_LEGACY_BUTTON = "zeno_fullscreen_orientation_lock"
 
-    private val FULLSCREEN_SPEEDS = ZenoMediaControlsFeature.SUPPORTED_SPEEDS
-
     private val COLOR_BG_IDLE = Color.argb(150, 24, 24, 28)
     private val COLOR_BG_ACTIVE = Color.argb(215, 232, 121, 165) // soft Zeno rose tint
     private val COLOR_PANEL_BG = Color.argb(215, 20, 20, 24)
@@ -66,6 +66,7 @@ object FullscreenOrientationLockOverlay {
     private val handler = Handler(Looper.getMainLooper())
     private val overlayScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var statusJob: Job? = null
+    private var optionsJob: Job? = null
     private var hideRunnable: Runnable? = null
     private var locked = false
     private var speedPickerOpen = false
@@ -95,7 +96,7 @@ object FullscreenOrientationLockOverlay {
             return
         }
 
-        ZenoMediaControlsFeature.ensureLoaded(activity)
+        PlaybackSpeedController.ensureLoaded(activity)
         activeSessionId = sessionId
         onPipClickAction = onPipClick
         hiddenForPip = activity.isInPictureInPictureMode
@@ -109,8 +110,8 @@ object FullscreenOrientationLockOverlay {
         containerRef = WeakReference(container)
 
         updateOrientationAppearance(orientationButtonRef?.get())
-        updateSpeedAppearance(ZenoMediaControlsFeature.getSpeedForTab(activeSessionId))
-        ZenoMediaControlsFeature.reapplyCurrentSpeed(activity, activeSessionId)
+        updateSpeedAppearance(PlaybackSpeedController.getSpeedForTab(activeSessionId))
+        PlaybackSpeedController.reapplyCurrentSpeed(activity, activeSessionId)
         if (!hiddenForPip) {
             showTemporarily(container)
         } else {
@@ -121,8 +122,17 @@ object FullscreenOrientationLockOverlay {
         statusJob?.cancel()
         statusJob =
             overlayScope.launch {
-                ZenoMediaControlsFeature.currentSpeed.collect { speed ->
+                PlaybackSpeedController.currentSpeed.collect { speed ->
                     updateSpeedAppearance(speed)
+                }
+            }
+
+        optionsJob?.cancel()
+        optionsJob =
+            overlayScope.launch {
+                PlaybackSpeedController.enabledSpeedOptions.collect { options ->
+                    rebuildSpeedChips(activity, options)
+                    updateSpeedAppearance(PlaybackSpeedController.currentSpeed.value)
                 }
             }
 
@@ -143,7 +153,7 @@ object FullscreenOrientationLockOverlay {
                             }
                         } else {
                             // Refresh speed label in case it was changed from the 3-dot menu or site controls.
-                            updateSpeedAppearance(ZenoMediaControlsFeature.currentSpeed.value)
+                            updateSpeedAppearance(PlaybackSpeedController.currentSpeed.value)
                             showTemporarily(overlay)
                         }
                     }
@@ -163,7 +173,7 @@ object FullscreenOrientationLockOverlay {
             container.alpha = 0f
             container.visibility = View.GONE
         } else {
-            updateSpeedAppearance(ZenoMediaControlsFeature.currentSpeed.value)
+            updateSpeedAppearance(PlaybackSpeedController.currentSpeed.value)
             showTemporarily(container)
         }
     }
@@ -177,6 +187,8 @@ object FullscreenOrientationLockOverlay {
         cancelAutoHide()
         statusJob?.cancel()
         statusJob = null
+        optionsJob?.cancel()
+        optionsJob = null
         speedPickerOpen = false
         hiddenForPip = false
         activeSessionId = null
@@ -347,49 +359,39 @@ object FullscreenOrientationLockOverlay {
         return root
     }
 
-    private fun createSpeedPanel(
+    private fun rebuildSpeedChips(
         activity: Activity,
+        enabledSpeeds: List<Float>,
+    ) {
+        val scroll = speedPanelRef?.get() ?: return
+        val row = scroll.getChildAt(0) as? LinearLayout ?: return
+        val density = activity.resources.displayMetrics.density
+        populateSpeedRow(activity, row, density, enabledSpeeds)
+    }
+
+    private fun populateSpeedRow(
+        activity: Activity,
+        row: LinearLayout,
         density: Float,
-    ): HorizontalScrollView {
-        val scroll =
-            HorizontalScrollView(activity).apply {
-                isHorizontalScrollBarEnabled = false
-                overScrollMode = View.OVER_SCROLL_NEVER
-                visibility = View.GONE
-                alpha = 0f
-                background =
-                    GradientDrawable().apply {
-                        shape = GradientDrawable.RECTANGLE
-                        cornerRadius = 22f * density
-                        setColor(COLOR_PANEL_BG)
-                    }
-            }
-
-        val row =
-            LinearLayout(activity).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                val hPad = (6 * density).toInt()
-                val vPad = (4 * density).toInt()
-                setPadding(hPad, vPad, hPad, vPad)
-            }
-
+        enabledSpeeds: List<Float>,
+    ) {
+        row.removeAllViews()
         speedChipViews.clear()
         val chipHPad = (10 * density).toInt()
         val chipVPad = (8 * density).toInt()
         val chipGap = (2 * density).toInt()
 
-        FULLSCREEN_SPEEDS.forEachIndexed { index, speed ->
+        enabledSpeeds.forEachIndexed { index, speed ->
             val chip =
                 TextView(activity).apply {
-                    text = ZenoMediaControlsFeature.formatSpeed(speed)
+                    text = PlaybackSpeedController.formatSpeed(speed)
                     gravity = Gravity.CENTER
                     setTextColor(Color.WHITE)
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
                     includeFontPadding = false
                     setPadding(chipHPad, chipVPad, chipHPad, chipVPad)
                     setOnClickListener {
-                        ZenoMediaControlsFeature.setPlaybackSpeed(
+                        PlaybackSpeedController.setPlaybackSpeed(
                             context = it.context,
                             speed = speed,
                             saveAsDefault = false,
@@ -434,26 +436,68 @@ object FullscreenOrientationLockOverlay {
                 marginStart = chipGap
             },
         )
+    }
+
+    private fun createSpeedPanel(
+        activity: Activity,
+        density: Float,
+    ): HorizontalScrollView {
+        val scroll =
+            HorizontalScrollView(activity).apply {
+                isHorizontalScrollBarEnabled = false
+                overScrollMode = View.OVER_SCROLL_NEVER
+                visibility = View.GONE
+                alpha = 0f
+                background =
+                    GradientDrawable().apply {
+                        shape = GradientDrawable.RECTANGLE
+                        cornerRadius = 22f * density
+                        setColor(COLOR_PANEL_BG)
+                    }
+            }
+
+        val row =
+            LinearLayout(activity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                val hPad = (6 * density).toInt()
+                val vPad = (4 * density).toInt()
+                setPadding(hPad, vPad, hPad, vPad)
+            }
+
+        populateSpeedRow(
+            activity = activity,
+            row = row,
+            density = density,
+            enabledSpeeds = PlaybackSpeedController.enabledSpeedOptions.value,
+        )
 
         scroll.addView(row)
         return scroll
     }
 
     private fun showCustomSpeedDialog(activity: Activity) {
-        val current = ZenoMediaControlsFeature.currentSpeed.value
-        val stepCount = ((ZenoMediaControlsFeature.MAX_SPEED - ZenoMediaControlsFeature.MIN_SPEED) / 0.05f).toInt()
-        val initialProgress = ((current - ZenoMediaControlsFeature.MIN_SPEED) / 0.05f).toInt().coerceIn(0, stepCount)
+        val current = PlaybackSpeedController.currentSpeed.value
+        val stepCount = ((PlaybackSpeedController.MAX_SPEED - PlaybackSpeedController.MIN_SPEED) / 0.05f).toInt()
+        val initialProgress = ((current - PlaybackSpeedController.MIN_SPEED) / 0.05f).toInt().coerceIn(0, stepCount)
         val density = activity.resources.displayMetrics.density
         val pad = (20 * density).toInt()
 
         val label =
             TextView(activity).apply {
-                text = ZenoMediaControlsFeature.formatSpeed(current)
+                text = PlaybackSpeedController.formatSpeed(current)
                 gravity = Gravity.CENTER
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
                 typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             }
         var selectedSpeed = current
+        val input =
+            EditText(activity).apply {
+                inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+                hint = "0.25 - 4.0"
+                setText("%.2f".format(current).trimEnd('0').trimEnd('.'))
+                gravity = Gravity.CENTER
+            }
         val seekBar =
             SeekBar(activity).apply {
                 max = stepCount
@@ -462,9 +506,12 @@ object FullscreenOrientationLockOverlay {
                     object : SeekBar.OnSeekBarChangeListener {
                         override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
                             selectedSpeed =
-                                (ZenoMediaControlsFeature.MIN_SPEED + progress * 0.05f)
-                                    .coerceIn(ZenoMediaControlsFeature.MIN_SPEED, ZenoMediaControlsFeature.MAX_SPEED)
-                            label.text = ZenoMediaControlsFeature.formatSpeed(selectedSpeed)
+                                (PlaybackSpeedController.MIN_SPEED + progress * 0.05f)
+                                    .coerceIn(PlaybackSpeedController.MIN_SPEED, PlaybackSpeedController.MAX_SPEED)
+                            label.text = PlaybackSpeedController.formatSpeed(selectedSpeed)
+                            if (fromUser) {
+                                input.setText("%.2f".format(selectedSpeed).trimEnd('0').trimEnd('.'))
+                            }
                         }
 
                         override fun onStartTrackingTouch(sb: SeekBar?) = Unit
@@ -485,19 +532,33 @@ object FullscreenOrientationLockOverlay {
                         LinearLayout.LayoutParams.WRAP_CONTENT,
                     ).apply { topMargin = (12 * density).toInt() },
                 )
+                addView(
+                    input,
+                    LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                    ).apply { topMargin = (8 * density).toInt() },
+                )
             }
         if (activity.isFinishing || activity.isDestroyed) return
         AlertDialog.Builder(activity)
             .setTitle(R.string.zeno_playback_speed_custom_title)
             .setView(content)
             .setPositiveButton(R.string.zeno_playback_speed_custom_apply) { _, _ ->
-                ZenoMediaControlsFeature.setPlaybackSpeed(
+                val typed = input.text?.toString()?.toFloatOrNull()
+                val finalSpeed =
+                    if (typed != null) {
+                        PlaybackSpeedController.normalizeSpeed(typed)
+                    } else {
+                        selectedSpeed
+                    }
+                PlaybackSpeedController.setPlaybackSpeed(
                     context = activity,
-                    speed = selectedSpeed,
+                    speed = finalSpeed,
                     saveAsDefault = false,
                     tabId = activeSessionId,
                 )
-                updateSpeedAppearance(selectedSpeed)
+                updateSpeedAppearance(finalSpeed)
                 containerRef?.get()?.let(::showTemporarily)
             }
             .setNegativeButton(R.string.zeno_cancel) { _, _ ->
@@ -535,7 +596,7 @@ object FullscreenOrientationLockOverlay {
     private fun updateSpeedAppearance(speed: Float) {
         val isCustomSpeed = abs(speed - 1.0f) > 0.001f
         speedButtonRef?.get()?.let { btn ->
-            btn.text = ZenoMediaControlsFeature.formatSpeed(speed)
+            btn.text = PlaybackSpeedController.formatSpeed(speed)
             btn.background =
                 GradientDrawable().apply {
                     shape = GradientDrawable.OVAL
@@ -567,7 +628,7 @@ object FullscreenOrientationLockOverlay {
     private fun showSpeedPicker(container: LinearLayout) {
         speedPickerOpen = true
         cancelAutoHide()
-        updateSpeedAppearance(ZenoMediaControlsFeature.currentSpeed.value)
+        updateSpeedAppearance(PlaybackSpeedController.currentSpeed.value)
 
         container.animate().cancel()
         if (container.visibility != View.VISIBLE) {
