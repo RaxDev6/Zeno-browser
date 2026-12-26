@@ -32,7 +32,11 @@ import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
+import androidx.recyclerview.widget.ConcatAdapter
 import androidx.recyclerview.widget.LinearLayoutManager
+import app.zeno.browser.RecommendedExtensionEntry
+import app.zeno.browser.ZenoRecommendedExtensions
+import app.zeno.browser.addons.RecommendedExtensionsAdapter
 import com.google.android.material.R as materialR
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Dispatchers.IO
@@ -71,6 +75,12 @@ class AddonsManagementFragment : Fragment(R.layout.fragment_add_ons_management),
     private var addons: List<Addon> = emptyList()
 
     private var adapter: AddonsManagerAdapter? = null
+
+    private var recommendedAdapter: RecommendedExtensionsAdapter? = null
+
+    private var currentSearchQuery: String = ""
+
+    private var installingRecommendedId: String? = null
 
     private var addonImportFilePicker: ActivityResultLauncher<Intent>? = null
 
@@ -186,6 +196,7 @@ class AddonsManagementFragment : Fragment(R.layout.fragment_add_ons_management),
             return false
         }
 
+        currentSearchQuery = addonSearchText
         val searchedAddons = arrayListOf<Addon>()
         addons.forEach { addon ->
             val names = addon.translatableName
@@ -211,8 +222,15 @@ class AddonsManagementFragment : Fragment(R.layout.fragment_add_ons_management),
 
     private fun updateUI(searchedAddons: List<Addon>) {
         adapter?.updateAddons(searchedAddons)
+        val filteredRecommended = ZenoRecommendedExtensions.filterYouTubeExtensions(currentSearchQuery)
+        val installedIds = addons.filter { it.isInstalled() }.mapTo(HashSet()) { it.id }
+        recommendedAdapter?.submitState(
+            entries = filteredRecommended,
+            installedIds = installedIds,
+            installingId = installingRecommendedId,
+        )
 
-        if (searchedAddons.isEmpty()) {
+        if (searchedAddons.isEmpty() && filteredRecommended.isEmpty()) {
             binding?.addOnsEmptyMessage?.visibility = View.VISIBLE
             binding?.addOnsList?.visibility = View.GONE
         } else {
@@ -236,6 +254,7 @@ class AddonsManagementFragment : Fragment(R.layout.fragment_add_ons_management),
         super.onDestroyView()
         // letting go of the resources to avoid memory leak.
         adapter = null
+        recommendedAdapter = null
         binding = null
     }
 
@@ -265,9 +284,16 @@ class AddonsManagementFragment : Fragment(R.layout.fragment_add_ons_management),
                 logger.info("AddonsManagementFragment asking for addons")
 
                 addons = requireContext().components.addonManager.getAddons()
+                ZenoRecommendedExtensions.updateGlobalSpeedInstalledState(addons)
+                val filteredRecommended = ZenoRecommendedExtensions.filterYouTubeExtensions(currentSearchQuery)
+                val installedIds = addons.filter { it.isInstalled() }.mapTo(HashSet()) { it.id }
                 lifecycleScope.launch(Dispatchers.Main) {
                     runIfFragmentIsAttached {
                         if (!shouldRefresh) {
+                            recommendedAdapter = RecommendedExtensionsAdapter(
+                                onViewExtensionClicked = { entry -> openExternalListing(entry.listingUrl) },
+                                onInstallExtensionClicked = ::installRecommendedExtension,
+                            )
                             adapter =
                                 AddonsManagerAdapter(
                                     addonsManagerDelegate = managementView,
@@ -276,10 +302,17 @@ class AddonsManagementFragment : Fragment(R.layout.fragment_add_ons_management),
                                     store = requireComponents.core.store,
                                 )
                         }
+                        recommendedAdapter?.submitState(
+                            entries = filteredRecommended,
+                            installedIds = installedIds,
+                            installingId = installingRecommendedId,
+                        )
                         binding?.addOnsProgressBar?.isVisible = false
                         binding?.addOnsEmptyMessage?.isVisible = false
 
-                        recyclerView?.adapter = adapter
+                        val concatAdapter =
+                            listOfNotNull(recommendedAdapter, adapter).let { ConcatAdapter(it) }
+                        recyclerView?.adapter = concatAdapter
                         recyclerView?.accessibilityDelegate =
                             object : View.AccessibilityDelegate() {
                                 override fun onInitializeAccessibilityNodeInfo(
@@ -288,11 +321,11 @@ class AddonsManagementFragment : Fragment(R.layout.fragment_add_ons_management),
                                 ) {
                                     super.onInitializeAccessibilityNodeInfo(host, info)
 
-                                    adapter?.let {
+                                    recyclerView.adapter?.let { listAdapter ->
                                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                                             info.collectionInfo =
                                                 AccessibilityNodeInfo.CollectionInfo(
-                                                    it.itemCount,
+                                                    listAdapter.itemCount,
                                                     1,
                                                     false,
                                                 )
@@ -300,7 +333,7 @@ class AddonsManagementFragment : Fragment(R.layout.fragment_add_ons_management),
                                             @Suppress("DEPRECATION")
                                             info.collectionInfo =
                                                 AccessibilityNodeInfo.CollectionInfo.obtain(
-                                                    it.itemCount,
+                                                    listAdapter.itemCount,
                                                     1,
                                                     false,
                                                 )
@@ -394,11 +427,93 @@ class AddonsManagementFragment : Fragment(R.layout.fragment_add_ons_management),
         }
     }
 
-    private fun openAMO() {
+    private fun installRecommendedExtension(entry: RecommendedExtensionEntry) {
+        if (!entry.canDirectInstall) {
+            openExternalListing(entry.listingUrl)
+            return
+        }
+        if (installingRecommendedId != null) return
+
+        installingRecommendedId = entry.id
+        refreshRecommendedState()
+
+        lifecycleScope.launch(IO) {
+            val liveAddon =
+                runCatching {
+                    requireContext().components.addonsProvider.getAddonByID(entry.id)
+                }.getOrNull()
+
+            lifecycleScope.launch(Dispatchers.Main) {
+                runIfFragmentIsAttached {
+                    val downloadUrl = liveAddon?.downloadUrl.orEmpty()
+                    if (downloadUrl.isBlank()) {
+                        installingRecommendedId = null
+                        refreshRecommendedState()
+                        binding?.let {
+                            showSnackBar(
+                                it.root,
+                                getString(R.string.zeno_recommended_extension_opening_listing),
+                            )
+                        }
+                        openExternalListing(entry.listingUrl)
+                        return@runIfFragmentIsAttached
+                    }
+
+                    provideAddonManager().installAddon(
+                        url = downloadUrl,
+                        installationMethod = InstallationMethod.MANAGER,
+                        onSuccess = { installedAddon ->
+                            lifecycleScope.launch(IO) {
+                                addons =
+                                    runCatching { requireContext().components.addonManager.getAddons() }
+                                        .getOrDefault(addons)
+                                ZenoRecommendedExtensions.updateGlobalSpeedInstalledState(addons)
+                                lifecycleScope.launch(Dispatchers.Main) {
+                                    runIfFragmentIsAttached {
+                                        installingRecommendedId = null
+                                        adapter?.updateAddon(installedAddon)
+                                        refreshRecommendedState()
+                                    }
+                                }
+                            }
+                        },
+                        onError = { _ ->
+                            runIfFragmentIsAttached {
+                                installingRecommendedId = null
+                                refreshRecommendedState()
+                                binding?.let {
+                                    showSnackBar(
+                                        it.root,
+                                        getString(R.string.zeno_recommended_extension_opening_listing),
+                                    )
+                                }
+                                openExternalListing(entry.listingUrl)
+                            }
+                        },
+                    )
+                }
+            }
+        }
+    }
+
+    private fun refreshRecommendedState() {
+        val installedIds = addons.filter { it.isInstalled() }.mapTo(HashSet()) { it.id }
+        recommendedAdapter?.submitState(
+            entries = ZenoRecommendedExtensions.filterYouTubeExtensions(currentSearchQuery),
+            installedIds = installedIds,
+            installingId = installingRecommendedId,
+        )
+    }
+
+    private fun openExternalListing(url: String) {
         findNavController().openToBrowser()
         requireComponents.useCases.fenixBrowserUseCases.loadUrlOrSearch(
-            searchTermOrURL = AMO_HOMEPAGE_FOR_ANDROID,
+            searchTermOrURL = url,
             newTab = true,
         )
+    }
+
+    private fun openAMO() {
+        openExternalListing(AMO_HOMEPAGE_FOR_ANDROID)
     }
 }

@@ -6,6 +6,7 @@ package org.mozilla.fenix.addons
 
 import android.content.Context
 import androidx.appcompat.content.res.AppCompatResources
+import app.zeno.browser.ZenoRecommendedExtensions
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -128,6 +129,7 @@ class ExtensionsMenuItemProvider(
             }
 
         val installed = addons.filter { it.isInstalled() }
+        ZenoRecommendedExtensions.updateGlobalSpeedInstalledState(addons)
 
         extensions.update {
             it.copy(
@@ -137,7 +139,10 @@ class ExtensionsMenuItemProvider(
                 recommended =
                     when (installed.isEmpty()) {
                         true ->
-                            addons.shuffled().take(NUMBER_OF_RECOMMENDED_ADDONS_TO_SHOW).map { addon ->
+                            ZenoRecommendedExtensions.prependGlobalSpeedIfMissing(
+                                recommendedAddons = addons.shuffled(),
+                                maxItems = NUMBER_OF_RECOMMENDED_ADDONS_TO_SHOW,
+                            ).map { addon ->
                                 addon.toMenuAddon()
                             }
                         else -> emptyList()
@@ -166,7 +171,16 @@ class ExtensionsMenuItemProvider(
             is MenuAction.InstallAddon -> installAddon(event.addon, event.addonName, menu)
 
             is MenuAction.Navigate.AddonDetails ->
-                menu.navigate(NavGraphDirections.actionGlobalAddonDetailsFragment(addon = event.addon))
+                if (ZenoRecommendedExtensions.shouldOpenListingExternally(event.addon)) {
+                    menu.dismiss()
+                    fenixBrowserUseCases.loadUrlOrSearch(
+                        searchTermOrURL = ZenoRecommendedExtensions.GLOBAL_SPEED_LISTING_URL,
+                        newTab = true,
+                        private = appStore.state.mode.isPrivate,
+                    )
+                } else {
+                    menu.navigate(NavGraphDirections.actionGlobalAddonDetailsFragment(addon = event.addon))
+                }
 
             is MenuAction.Navigate.InstalledAddonDetails ->
                 menu.navigate(NavGraphDirections.actionGlobalToInstalledAddonDetailsFragment(addon = event.addon))
@@ -191,6 +205,16 @@ class ExtensionsMenuItemProvider(
 
     private fun installAddon(addon: Addon, addonName: String?, menu: MenuHost) {
         if (addon.isInstalled()) return
+
+        if (ZenoRecommendedExtensions.shouldOpenListingExternally(addon)) {
+            menu.dismiss()
+            fenixBrowserUseCases.loadUrlOrSearch(
+                searchTermOrURL = ZenoRecommendedExtensions.GLOBAL_SPEED_LISTING_URL,
+                newTab = true,
+                private = appStore.state.mode.isPrivate,
+            )
+            return
+        }
 
         menu.dismiss()
 
@@ -382,14 +406,31 @@ private fun WebExtensionMenuAction.toMenuItem(ownedBy: Addon?) =
 private fun MenuAddon.toRecommendedItem() =
     StandardMenuItem(
         title = Text.String(name),
-        summary = menuSummary,
+        summary =
+            if (ZenoRecommendedExtensions.isGlobalSpeedAddon(addon)) {
+                val author = addon.author?.name?.takeIf { it.isNotBlank() } ?: ZenoRecommendedExtensions.GLOBAL_SPEED_AUTHOR
+                val desc = summary?.takeIf { it.isNotBlank() } ?: ZenoRecommendedExtensions.GLOBAL_SPEED_SUMMARY
+                MenuItemSummary(text = Text.String("$author • $desc"))
+            } else {
+                menuSummary
+            },
         icon = addon.menuIcon,
+        badge =
+            if (ZenoRecommendedExtensions.isGlobalSpeedAddon(addon)) {
+                MenuItemBadge(text = Text.Resource(R.string.phone_feature_recommended))
+            } else {
+                null
+            },
         onClickEvent = MenuAction.Navigate.AddonDetails(addon),
         actionButton =
             MenuItemActionButton(
                 icon = iconsR.drawable.mozac_ic_plus_24,
                 contentDescription =
-                    Text.Resource(R.string.browser_menu_extension_plus_icon_content_description_2, listOf(name)),
+                    if (ZenoRecommendedExtensions.shouldOpenListingExternally(addon)) {
+                        Text.Resource(R.string.zeno_recommended_extension_view_action)
+                    } else {
+                        Text.Resource(R.string.browser_menu_extension_plus_icon_content_description_2, listOf(name))
+                    },
                 onClickEvent = MenuAction.InstallAddon(addon = addon, addonName = name),
                 showDivider = true,
             ),

@@ -324,6 +324,30 @@
     <!-- Extensions management fragment -->
     <!-- Text displayed when there are no extensions to be shown -->
     <string name="extensions_management_no_extensions">No extensions here</string>
+    <!-- Header label for Zeno's recommended extensions section -->
+    <string name="zeno_recommended_extensions_header">Recommended extensions</string>
+    <!-- Category label for YouTube and video experience extensions -->
+    <string name="zeno_recommended_category_youtube_video">YouTube &amp; Video Experience</string>
+    <!-- Short description explaining optional YouTube & Video extensions are separate from built-in controls -->
+    <string name="zeno_recommended_youtube_subtitle">Optional Firefox extensions from addons.mozilla.org. Separate from Zeno\'s built-in playback speed controls.</string>
+    <!-- Button label to open an extension's official Firefox Add-ons listing -->
+    <string name="zeno_recommended_extension_view_action">View Listing</string>
+    <!-- Button label to install a verified compatible extension -->
+    <string name="zeno_recommended_extension_install_action">Install</string>
+    <!-- Label shown when a recommended extension is actually installed -->
+    <string name="zeno_recommended_extension_installed">Installed</string>
+    <!-- Compatibility badge for extensions declaring Firefox for Android support on AMO -->
+    <string name="zeno_extension_compat_compatible">Compatible</string>
+    <!-- Compatibility badge for extensions without declared Firefox for Android support on AMO -->
+    <string name="zeno_extension_compat_unverified">Unverified</string>
+    <!-- Compatibility badge for unsupported extensions -->
+    <string name="zeno_extension_compat_unsupported">Unsupported</string>
+    <!-- Note shown for extensions without declared Android compatibility on AMO -->
+    <string name="zeno_extension_compat_unverified_note">Android compatibility is not listed on AMO (Desktop Firefox %1$s+). Direct install disabled.</string>
+    <!-- Developer attribution label for a recommended extension -->
+    <string name="zeno_recommended_extension_by_author">By %1$s</string>
+    <!-- Toast/snackbar when direct install could not resolve a package and falls back to AMO -->
+    <string name="zeno_recommended_extension_opening_listing">Opening official Firefox Add-ons listing…</string>
 
     <!-- Browser Toolbar -->
     <!-- Content description for the translate page toolbar button that opens the translations dialog when no translation has occurred. -->

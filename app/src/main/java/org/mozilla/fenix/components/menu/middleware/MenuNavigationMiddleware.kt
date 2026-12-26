@@ -6,6 +6,7 @@ package org.mozilla.fenix.components.menu.middleware
 
 import androidx.navigation.NavController
 import androidx.navigation.NavOptions
+import app.zeno.browser.ZenoRecommendedExtensions
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -288,12 +289,20 @@ class MenuNavigationMiddleware(
                     )
 
                 is MenuAction.Navigate.AddonDetails ->
-                    navController.nav(
-                        R.id.menuDialogFragment,
-                        MenuDialogFragmentDirections.actionMenuDialogFragmenToAddonDetailsFragment(
-                            addon = action.addon
-                        ),
-                    )
+                    if (ZenoRecommendedExtensions.shouldOpenListingExternally(action.addon)) {
+                        store.emitEvent(
+                            NavigationEvent.OpenToBrowser(
+                                BrowserNavigationParams(url = ZenoRecommendedExtensions.GLOBAL_SPEED_LISTING_URL)
+                            )
+                        )
+                    } else {
+                        navController.nav(
+                            R.id.menuDialogFragment,
+                            MenuDialogFragmentDirections.actionMenuDialogFragmenToAddonDetailsFragment(
+                                addon = action.addon
+                            ),
+                        )
+                    }
 
                 is MenuAction.Navigate.WebCompatReporter -> {
                     val session = currentState.browserMenuState?.selectedTab
