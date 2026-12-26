@@ -8,8 +8,11 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.provider.Settings
 import android.speech.RecognizerIntent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -65,6 +68,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
@@ -84,10 +88,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.zeno.browser.AnimationLevel
+import app.zeno.browser.PreferencesSidebarModeStore
 import app.zeno.browser.ZenoFavoriteSite
 import app.zeno.browser.ZenoHomeSitesStore
 import app.zeno.browser.ZenoHomeWidget
 import app.zeno.browser.ZenoProfiles
+import app.zeno.browser.ZenoTour
+import app.zeno.browser.theme.ZenoMotion
 import app.zeno.browser.news.GoogleNewsArticleCard
 import app.zeno.browser.news.GoogleNewsEmptyCard
 import app.zeno.browser.news.GoogleNewsErrorCard
@@ -257,6 +265,34 @@ fun ZenMinimalHomepage(
     val colors = MaterialTheme.colorScheme
     val isDark = colors.onSurface.luminance() > 0.5f
 
+    // One-time staggered entrance right after first-installation setup completes.
+    // Never repeats on normal app launches, and skips immediately when animations are off.
+    val shouldAnimateFirstHome =
+        remember(context) {
+            val modeStore = PreferencesSidebarModeStore.get(context)
+            val animEnabled = modeStore.animations.value != AnimationLevel.Off
+            val sysReduced =
+                runCatching {
+                    val cr = context.contentResolver ?: return@runCatching false
+                    Settings.Global.getFloat(cr, Settings.Global.TRANSITION_ANIMATION_SCALE, 1f) == 0f ||
+                        Settings.Global.getFloat(cr, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f ||
+                        Settings.Global.getFloat(cr, Settings.Global.WINDOW_ANIMATION_SCALE, 1f) == 0f
+                }.getOrDefault(false)
+            ZenoTour.consumeJustCompletedSetup(context) && animEnabled && !sysReduced
+        }
+    val headerEntrance = remember { Animatable(if (shouldAnimateFirstHome) 0f else 1f) }
+    val heroEntrance = remember { Animatable(if (shouldAnimateFirstHome) 0f else 1f) }
+    val searchEntrance = remember { Animatable(if (shouldAnimateFirstHome) 0f else 1f) }
+    val sitesEntrance = remember { Animatable(if (shouldAnimateFirstHome) 0f else 1f) }
+    LaunchedEffect(shouldAnimateFirstHome) {
+        if (shouldAnimateFirstHome) {
+            launch { headerEntrance.animateTo(1f, tween(220, delayMillis = 0, easing = ZenoMotion.EaseOutStrong)) }
+            launch { heroEntrance.animateTo(1f, tween(260, delayMillis = 45, easing = ZenoMotion.EaseOutStrong)) }
+            launch { searchEntrance.animateTo(1f, tween(260, delayMillis = 90, easing = ZenoMotion.EaseOutStrong)) }
+            launch { sitesEntrance.animateTo(1f, tween(280, delayMillis = 140, easing = ZenoMotion.EaseOutStrong)) }
+        }
+    }
+
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
@@ -268,7 +304,13 @@ fun ZenMinimalHomepage(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .graphicsLayer {
+                                alpha = headerEntrance.value
+                                translationY = (1f - headerEntrance.value) * 14f
+                            },
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -322,34 +364,53 @@ fun ZenMinimalHomepage(
 
         Spacer(Modifier.height(4.dp))
 
-        Image(
-            painter = painterResource(R.drawable.ic_wordmark_logo),
-            contentDescription = stringResource(R.string.app_name),
-            modifier = Modifier.size(56.dp),
-        )
-        Spacer(Modifier.height(12.dp))
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier =
+                Modifier.graphicsLayer {
+                    alpha = heroEntrance.value
+                    translationY = (1f - heroEntrance.value) * 18f
+                },
+        ) {
+            Image(
+                painter = painterResource(R.drawable.ic_wordmark_logo),
+                contentDescription = stringResource(R.string.app_name),
+                modifier = Modifier.size(56.dp),
+            )
+            Spacer(Modifier.height(12.dp))
 
-        Text(
-            text = timeText,
-            style = MaterialTheme.typography.displaySmall.copy(
-                fontWeight = FontWeight.Light,
-                letterSpacing = (-1).sp,
-            ),
-            color = colors.onSurface,
-        )
-        Text(
-            text = dateText,
-            style = MaterialTheme.typography.bodyMedium,
-            color = colors.onSurfaceVariant,
-        )
+            Text(
+                text = timeText,
+                style = MaterialTheme.typography.displaySmall.copy(
+                    fontWeight = FontWeight.Light,
+                    letterSpacing = (-1).sp,
+                ),
+                color = colors.onSurface,
+            )
+            Text(
+                text = dateText,
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.onSurfaceVariant,
+            )
+        }
 
         Spacer(Modifier.height(24.dp))
 
-        // Homepage widgets (Google Search bar replaces the legacy AI Mode pill)
-        val hasGoogleSearchWidget = ZenoHomeWidget.GOOGLE_SEARCH in selectedWidgets
-        val pillWidgets = selectedWidgets.filterNot { it == ZenoHomeWidget.GOOGLE_SEARCH }
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .graphicsLayer {
+                        alpha = searchEntrance.value
+                        translationY = (1f - searchEntrance.value) * 20f
+                    },
+        ) {
+            // Homepage widgets (Google Search bar replaces the legacy AI Mode pill)
+            val hasGoogleSearchWidget = ZenoHomeWidget.GOOGLE_SEARCH in selectedWidgets
+            val pillWidgets = selectedWidgets.filterNot { it == ZenoHomeWidget.GOOGLE_SEARCH }
 
-        if (hasGoogleSearchWidget) {
+            if (hasGoogleSearchWidget) {
             val canUseVoice = remember(context) {
                 Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
                     .resolveActivity(context.packageManager) != null
@@ -438,8 +499,19 @@ fun ZenMinimalHomepage(
         }
 
         Spacer(Modifier.height(22.dp))
+        }
 
         // 1. Favorites Section (always FIRST)
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .graphicsLayer {
+                        alpha = sitesEntrance.value
+                        translationY = (1f - sitesEntrance.value) * 24f
+                    },
+        ) {
         AnimatedVisibility(
             visible = showFavorites,
             enter = fadeIn() + expandVertically(),
@@ -597,6 +669,7 @@ fun ZenMinimalHomepage(
         }
 
                 Spacer(Modifier.height(24.dp))
+            }
             }
         }
     }

@@ -10,9 +10,6 @@
     <path
         android:fillColor="#F2F0E3"
         android:pathData="M98.405,24.93a90,90 0,1 1,0 180a90,90 0,1 1,0 -180z" />
-    <path
-        android:fillColor="#161519"
-        android:pathData="M98.405,42.93a72,72 0,1 1,0 144a72,72 0,1 1,0 -144z" />
     <group
         android:translateX="55.405"
         android:translateY="71.93"

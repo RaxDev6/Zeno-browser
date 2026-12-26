@@ -6,23 +6,38 @@ package app.zeno.browser.ui
 
 import android.app.Activity
 import android.app.Dialog
+import android.content.Context
 import android.content.DialogInterface
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.os.Bundle
+import android.provider.Settings
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -65,6 +80,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -83,6 +99,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
@@ -117,20 +134,117 @@ import org.mozilla.fenix.ext.components
 import org.mozilla.fenix.ext.requireComponents
 import org.mozilla.fenix.gecko.GeckoProvider
 import org.mozilla.fenix.theme.FirefoxTheme
+import app.zeno.browser.AnimationLevel
 import app.zeno.browser.Essentials
 import app.zeno.browser.PreferencesEssentialsRepository
 import app.zeno.browser.PreferencesSidebarModeStore
 import app.zeno.browser.SidebarMode
+import app.zeno.browser.SidebarModeStore
 import app.zeno.browser.SidebarTier
 import app.zeno.browser.Spaces
 import app.zeno.browser.ZenoTour
 import app.zeno.browser.theme.SpaceAccents
+import app.zeno.browser.theme.ZenoMotion
 import kotlin.math.PI
+import kotlin.math.absoluteValue
 import kotlin.math.cos
 import kotlin.math.sin
 import mozilla.components.ui.icons.R as iconsR
 
 private const val SETUP_PAGE_COUNT = 6
+
+/**
+ * Lightweight, GPU-friendly motion helper for the onboarding flow.
+ * Respects Zeno's Animations setting (Full / Reduced / Off) and Android's system
+ * reduced-motion accessibility scales — when off, every transition is instant.
+ */
+private data class OnboardingMotion(
+    val level: AnimationLevel,
+    val systemReduced: Boolean,
+) {
+    val isActive: Boolean
+        get() = level != AnimationLevel.Off && !systemReduced
+
+    val allowsMovement: Boolean
+        get() = level == AnimationLevel.Full && !systemReduced
+
+    fun <T> fadeSpec(durationMs: Int = 200): FiniteAnimationSpec<T> =
+        when {
+            !isActive -> snap()
+            level == AnimationLevel.Reduced -> tween(minOf(durationMs, 140), easing = ZenoMotion.EaseOutStrong)
+            else -> tween(durationMs, easing = ZenoMotion.EaseOutStrong)
+        }
+
+    fun <T> moveSpec(durationMs: Int = 260, delayMs: Int = 0): FiniteAnimationSpec<T> =
+        if (allowsMovement) tween(durationMs, delayMillis = delayMs, easing = ZenoMotion.EaseOutStrong) else snap()
+
+    fun <T> springSpec(
+        dampingRatio: Float = Spring.DampingRatioNoBouncy,
+        stiffness: Float = ZenoMotion.SETTLE_STIFFNESS,
+    ): FiniteAnimationSpec<T> =
+        if (allowsMovement) spring(dampingRatio = dampingRatio, stiffness = stiffness) else snap()
+}
+
+@Composable
+private fun rememberOnboardingMotion(modeStore: SidebarModeStore): OnboardingMotion {
+    val context = LocalContext.current
+    val level by modeStore.animations.flow.collectAsState()
+    val systemReduced =
+        remember(context) {
+            runCatching {
+                val cr = context.contentResolver ?: return@runCatching false
+                Settings.Global.getFloat(cr, Settings.Global.TRANSITION_ANIMATION_SCALE, 1f) == 0f ||
+                    Settings.Global.getFloat(cr, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f ||
+                    Settings.Global.getFloat(cr, Settings.Global.WINDOW_ANIMATION_SCALE, 1f) == 0f
+            }.getOrDefault(false)
+        }
+    return remember(level, systemReduced) { OnboardingMotion(level, systemReduced) }
+}
+
+@Composable
+private fun Modifier.onboardingPressScale(
+    interactionSource: MutableInteractionSource,
+    motion: OnboardingMotion,
+    pressedScale: Float = 0.96f,
+): Modifier {
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed && motion.allowsMovement) pressedScale else 1f,
+        animationSpec = motion.springSpec(dampingRatio = 0.85f, stiffness = Spring.StiffnessMedium),
+        label = "onboarding_press_scale",
+    )
+    return graphicsLayer {
+        scaleX = scale
+        scaleY = scale
+    }
+}
+
+@Composable
+private fun Modifier.onboardingEntrance(
+    motion: OnboardingMotion,
+    delayMs: Int = 0,
+    liftPx: Float = 22f,
+    durationMs: Int = 260,
+): Modifier {
+    val animate = motion.isActive
+    val progress = remember { Animatable(if (animate) 0f else 1f) }
+    LaunchedEffect(Unit) {
+        if (animate && progress.value < 1f) {
+            progress.animateTo(
+                targetValue = 1f,
+                animationSpec = motion.moveSpec(durationMs = durationMs, delayMs = delayMs),
+            )
+        } else {
+            progress.snapTo(1f)
+        }
+    }
+    return graphicsLayer {
+        alpha = progress.value
+        if (motion.allowsMovement) {
+            translationY = (1f - progress.value) * liftPx
+        }
+    }
+}
 
 /** Full-screen Zen-inspired setup experience shown on first launch or from Zeno Settings. */
 class ZenoTourSheet : DialogFragment() {
@@ -240,10 +354,42 @@ internal fun ZenoTourContent(
     val components = remember(hostContext) { runCatching { hostContext.components }.getOrNull() }
     val scope = rememberCoroutineScope()
 
-    val pagerState = rememberPagerState(pageCount = { SETUP_PAGE_COUNT })
+    val modeStore = remember(hostContext) { PreferencesSidebarModeStore.get(hostContext) }
+    val motion = rememberOnboardingMotion(modeStore)
+    val initialStep =
+        remember(hostContext) {
+            ZenoTour.savedStep(hostContext).coerceIn(0, SETUP_PAGE_COUNT - 1)
+        }
+    val pagerState = rememberPagerState(initialPage = initialStep, pageCount = { SETUP_PAGE_COUNT })
+
+    // Persist progress so setup resumes where the user left off if interrupted.
+    LaunchedEffect(pagerState.currentPage) {
+        ZenoTour.saveStep(hostContext, pagerState.currentPage)
+    }
+
+    // Track visited pages so navigating backward never restarts entrance animations.
+    val visitedPages = remember { mutableStateListOf<Int>().apply { add(initialStep) } }
+    LaunchedEffect(pagerState.currentPage) {
+        if (pagerState.currentPage !in visitedPages) {
+            visitedPages.add(pagerState.currentPage)
+        }
+    }
+
+    fun goToPage(target: Int) {
+        val clamped = target.coerceIn(0, SETUP_PAGE_COUNT - 1)
+        scope.launch {
+            if (motion.isActive) {
+                pagerState.animateScrollToPage(
+                    page = clamped,
+                    animationSpec = motion.springSpec(stiffness = ZenoMotion.SETTLE_STIFFNESS),
+                )
+            } else {
+                pagerState.scrollToPage(clamped)
+            }
+        }
+    }
 
     // Step 0: Space colors & theme
-    val modeStore = remember(hostContext) { PreferencesSidebarModeStore.get(hostContext) }
     var selectedAccentKey by remember { mutableStateOf(modeStore.accent.value) }
     var accentIntensity by remember { mutableFloatStateOf(0.55f) }
     var themeChoice by remember {
@@ -336,7 +482,7 @@ internal fun ZenoTourContent(
         }
     val animatedAccentColor by animateColorAsState(
         targetValue = if (isDarkSurface) activeAccent.dark else activeAccent.light,
-        animationSpec = tween(durationMillis = 350),
+        animationSpec = motion.fadeSpec(320),
         label = "setup_accent",
     )
 
@@ -396,10 +542,10 @@ internal fun ZenoTourContent(
             .edit()
             .putBoolean(GeckoProvider.PREF_UBLOCK_REMOVED_BY_USER, false)
             .apply()
-        if (adBlockInstallState == AdBlockInstallState.Installed) {
-            scope.launch { pagerState.animateScrollToPage(3) }
-            return
-        }
+            if (adBlockInstallState == AdBlockInstallState.Installed) {
+                goToPage(3)
+                return
+            }
         adBlockInstallState = AdBlockInstallState.Installing
         scope.launch {
             runCatching {
@@ -560,6 +706,7 @@ internal fun ZenoTourContent(
         if (modeStore.chosenMode.value == null) {
             modeStore.chosenMode.set(SidebarMode.AutoHide)
         }
+        ZenoTour.markJustCompletedSetup(hostContext.applicationContext)
         ZenoTour.markSeen(hostContext.applicationContext)
         onAuthLaunchStarted()
         val authFeature = components?.services?.accountsAuthFeature
@@ -582,17 +729,17 @@ internal fun ZenoTourContent(
                 if (chosenEngine != null) {
                     components?.useCases?.searchUseCases?.selectSearchEngine?.invoke(chosenEngine)
                 }
-                scope.launch { pagerState.animateScrollToPage(2) }
+                goToPage(2)
             }
             2 -> {
                 ensureUBlockOriginEnabledAndProceed()
             }
             3 -> {
                 saveSelectedSidebarApps()
-                scope.launch { pagerState.animateScrollToPage(4) }
+                goToPage(4)
             }
             4 -> {
-                scope.launch { pagerState.animateScrollToPage(5) }
+                goToPage(5)
             }
             5 -> {
                 if (!fxaStartFresh && fxaAccount == null) {
@@ -601,12 +748,13 @@ internal fun ZenoTourContent(
                     if (modeStore.chosenMode.value == null) {
                         modeStore.chosenMode.set(SidebarMode.AutoHide)
                     }
+                    ZenoTour.markJustCompletedSetup(hostContext.applicationContext)
                     ZenoTour.markSeen(hostContext.applicationContext)
                     onClose()
                 }
             }
             else -> {
-                scope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) }
+                goToPage(pagerState.currentPage + 1)
             }
         }
     }
@@ -645,6 +793,7 @@ internal fun ZenoTourContent(
                 userScrollEnabled = false,
                 modifier = Modifier.fillMaxSize().clipToBounds(),
             ) { pageIndex ->
+                val pageOffset = ((pagerState.currentPage - pageIndex) + pagerState.currentPageOffsetFraction).absoluteValue.coerceIn(0f, 1f)
                 val (title, body) = stepCopy(pageIndex)
                 val primaryLabel =
                     when {
@@ -743,8 +892,9 @@ internal fun ZenoTourContent(
                         ) {
                             SetupHeaderRow(
                                 showBack = pageIndex > 0,
-                                onBack = { scope.launch { pagerState.animateScrollToPage(pageIndex - 1) } },
+                                onBack = { goToPage(pageIndex - 1) },
                                 onSkip = {
+                                    ZenoTour.markJustCompletedSetup(hostContext.applicationContext)
                                     ZenoTour.markSeen(hostContext.applicationContext)
                                     onClose()
                                 },
@@ -755,12 +905,27 @@ internal fun ZenoTourContent(
                                 text = title,
                                 style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold),
                                 color = onBg,
+                                modifier =
+                                    Modifier.graphicsLayer {
+                                        if (motion.isActive) {
+                                            alpha = 1f - pageOffset * 0.45f
+                                        }
+                                        if (motion.allowsMovement) {
+                                            translationX = (pageIndex - pagerState.currentPage - pagerState.currentPageOffsetFraction) * 32f
+                                        }
+                                    },
                             )
                             Spacer(Modifier.height(12.dp))
                             Text(
                                 text = body,
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = onBgMuted,
+                                modifier =
+                                    Modifier.graphicsLayer {
+                                        if (motion.isActive) {
+                                            alpha = 1f - pageOffset * 0.55f
+                                        }
+                                    },
                             )
                             Spacer(Modifier.height(28.dp))
                             if (pageIndex == 2) {
@@ -771,7 +936,7 @@ internal fun ZenoTourContent(
                                     onContinue = ::ensureUBlockOriginEnabledAndProceed,
                                     onRemoveOrNext = {
                                         if (adBlockInstallState == AdBlockInstallState.Removed) {
-                                            scope.launch { pagerState.animateScrollToPage(3) }
+                                            goToPage(3)
                                         } else {
                                             removeOrDisableUBlockOrigin()
                                         }
@@ -782,13 +947,14 @@ internal fun ZenoTourContent(
                                     label = primaryLabel,
                                     isDark = isDarkSurface,
                                     loading = pageIndex == SETUP_PAGE_COUNT - 1 && isLaunchingAuth,
+                                    motion = motion,
                                     onClick = ::handleNextOrFinish,
                                 )
                             }
                             if (pageIndex == 3) {
                                 Spacer(Modifier.height(8.dp))
                                 TextButton(
-                                    onClick = { scope.launch { pagerState.animateScrollToPage(4) } },
+                                    onClick = { goToPage(4) },
                                     modifier = Modifier.align(Alignment.CenterHorizontally),
                                 ) {
                                     Text(stringResource(R.string.zeno_setup_apps_skip), color = onBgMuted)
@@ -800,6 +966,7 @@ internal fun ZenoTourContent(
                                 count = SETUP_PAGE_COUNT,
                                 activeColor = animatedAccentColor,
                                 mutedColor = cardBorder,
+                                motion = motion,
                             )
                         }
                         Box(
@@ -832,61 +999,78 @@ internal fun ZenoTourContent(
                                     .fillMaxWidth()
                                     .verticalScroll(rememberScrollState()),
                         ) {
-                            Spacer(Modifier.height(10.dp))
-                            Text(
-                                text = title,
-                                style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
-                                color = onBg,
-                            )
-                            Spacer(Modifier.height(8.dp))
-                            Text(
-                                text = body,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = onBgMuted,
-                            )
-                            Spacer(Modifier.height(22.dp))
-                            interactivePanel()
-                            Spacer(Modifier.height(16.dp))
-                        }
-                        Spacer(Modifier.height(8.dp))
-                        SetupPageDots(
-                            current = pageIndex,
-                            count = SETUP_PAGE_COUNT,
-                            activeColor = animatedAccentColor,
-                            mutedColor = cardBorder,
-                            modifier = Modifier.align(Alignment.CenterHorizontally),
-                        )
-                        Spacer(Modifier.height(12.dp))
-                        if (pageIndex == 2) {
-                            AdBlockActionButtons(
-                                installState = adBlockInstallState,
-                                accentColor = animatedAccentColor,
-                                onBgMuted = onBgMuted,
-                                onContinue = ::ensureUBlockOriginEnabledAndProceed,
-                                onRemoveOrNext = {
-                                    if (adBlockInstallState == AdBlockInstallState.Removed) {
-                                        scope.launch { pagerState.animateScrollToPage(3) }
-                                    } else {
-                                        removeOrDisableUBlockOrigin()
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+                            color = onBg,
+                            modifier =
+                                Modifier.graphicsLayer {
+                                    if (motion.isActive) {
+                                        alpha = 1f - pageOffset * 0.45f
+                                    }
+                                    if (motion.allowsMovement) {
+                                        translationX = (pageIndex - pagerState.currentPage - pagerState.currentPageOffsetFraction) * 28f
                                     }
                                 },
-                            )
-                        } else {
-                            SetupPrimaryButton(
-                                label = primaryLabel,
-                                isDark = isDarkSurface,
-                                loading = pageIndex == SETUP_PAGE_COUNT - 1 && isLaunchingAuth,
-                                onClick = ::handleNextOrFinish,
-                            )
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = body,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = onBgMuted,
+                            modifier =
+                                Modifier.graphicsLayer {
+                                    if (motion.isActive) {
+                                        alpha = 1f - pageOffset * 0.55f
+                                    }
+                                },
+                        )
+                        Spacer(Modifier.height(22.dp))
+                        interactivePanel()
+                        Spacer(Modifier.height(16.dp))
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    SetupPageDots(
+                        current = pageIndex,
+                        count = SETUP_PAGE_COUNT,
+                        activeColor = animatedAccentColor,
+                        mutedColor = cardBorder,
+                        motion = motion,
+                        modifier = Modifier.align(Alignment.CenterHorizontally),
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    if (pageIndex == 2) {
+                        AdBlockActionButtons(
+                            installState = adBlockInstallState,
+                            accentColor = animatedAccentColor,
+                            onBgMuted = onBgMuted,
+                            onContinue = ::ensureUBlockOriginEnabledAndProceed,
+                            onRemoveOrNext = {
+                                if (adBlockInstallState == AdBlockInstallState.Removed) {
+                                    goToPage(3)
+                                } else {
+                                    removeOrDisableUBlockOrigin()
+                                }
+                            },
+                        )
+                    } else {
+                        SetupPrimaryButton(
+                            label = primaryLabel,
+                            isDark = isDarkSurface,
+                            loading = pageIndex == SETUP_PAGE_COUNT - 1 && isLaunchingAuth,
+                            motion = motion,
+                            onClick = ::handleNextOrFinish,
+                        )
+                    }
+                    if (pageIndex == 3) {
+                        TextButton(
+                            onClick = { goToPage(4) },
+                            modifier = Modifier.align(Alignment.CenterHorizontally),
+                        ) {
+                            Text(stringResource(R.string.zeno_setup_apps_skip), color = onBgMuted)
                         }
-                        if (pageIndex == 3) {
-                            TextButton(
-                                onClick = { scope.launch { pagerState.animateScrollToPage(4) } },
-                                modifier = Modifier.align(Alignment.CenterHorizontally),
-                            ) {
-                                Text(stringResource(R.string.zeno_setup_apps_skip), color = onBgMuted)
-                            }
-                        }
+                    }
                     }
                 }
             }
@@ -953,12 +1137,15 @@ private fun SetupPrimaryButton(
     label: String,
     isDark: Boolean,
     loading: Boolean = false,
+    motion: OnboardingMotion = OnboardingMotion(AnimationLevel.Full, systemReduced = false),
     onClick: () -> Unit,
 ) {
     val contentColor = if (isDark) Color(0xFF161518) else Color.White
+    val interactionSource = remember { MutableInteractionSource() }
     Button(
         onClick = onClick,
         enabled = !loading,
+        interactionSource = interactionSource,
         shape = RoundedCornerShape(12.dp),
         colors =
             ButtonDefaults.buttonColors(
@@ -967,19 +1154,35 @@ private fun SetupPrimaryButton(
                 disabledContainerColor = if (isDark) Color(0xFFEDEDEF).copy(alpha = 0.7f) else Color(0xFF1C1B1F).copy(alpha = 0.7f),
                 disabledContentColor = contentColor,
             ),
-        modifier = Modifier.fillMaxWidth().height(50.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .height(50.dp)
+                .onboardingPressScale(interactionSource, motion),
     ) {
-        if (loading) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(20.dp),
-                strokeWidth = 2.dp,
-                color = contentColor,
-            )
-        } else {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-            )
+        AnimatedContent(
+            targetState = loading,
+            transitionSpec = {
+                if (!motion.isActive) {
+                    fadeIn(snap()) togetherWith fadeOut(snap())
+                } else {
+                    fadeIn(motion.fadeSpec(150)) togetherWith fadeOut(motion.fadeSpec(120))
+                }
+            },
+            label = "setup_primary_button_content",
+        ) { isLoading ->
+            if (isLoading) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(20.dp),
+                    strokeWidth = 2.dp,
+                    color = contentColor,
+                )
+            } else {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                )
+            }
         }
     }
 }
@@ -991,6 +1194,7 @@ private fun SetupPageDots(
     activeColor: Color,
     mutedColor: Color,
     modifier: Modifier = Modifier,
+    motion: OnboardingMotion = OnboardingMotion(AnimationLevel.Full, systemReduced = false),
 ) {
     Row(
         modifier = modifier,
@@ -998,11 +1202,29 @@ private fun SetupPageDots(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         repeat(count) { idx ->
+            val isCurrent = idx == current
+            val isCompleted = idx < current
+            val width by animateDpAsState(
+                targetValue = if (isCurrent) 22.dp else 7.dp,
+                animationSpec = motion.springSpec(dampingRatio = 0.8f, stiffness = Spring.StiffnessMedium),
+                label = "setup_dot_width",
+            )
+            val color by animateColorAsState(
+                targetValue =
+                    when {
+                        isCurrent -> activeColor
+                        isCompleted -> activeColor.copy(alpha = 0.45f)
+                        else -> mutedColor
+                    },
+                animationSpec = motion.fadeSpec(200),
+                label = "setup_dot_color",
+            )
             Box(
                 Modifier
-                    .size(if (idx == current) 8.dp else 6.dp)
+                    .height(7.dp)
+                    .width(width)
                     .clip(CircleShape)
-                    .background(if (idx == current) activeColor else mutedColor),
+                    .background(color),
             )
         }
     }
@@ -1020,8 +1242,22 @@ private fun SetupRadioCard(
     subtitle: String? = null,
     trailingIcon: (@Composable () -> Unit)? = null,
 ) {
-    val borderColor = if (selected) accentColor.copy(alpha = 0.85f) else cardBorder
-    val borderWidth = if (selected) 1.5.dp else 1.dp
+    val targetBorderColor = if (selected) accentColor.copy(alpha = 0.85f) else cardBorder
+    val borderColor by animateColorAsState(
+        targetValue = targetBorderColor,
+        animationSpec = tween(durationMillis = 160, easing = ZenoMotion.EaseOutStrong),
+        label = "setup_radio_border",
+    )
+    val borderWidth by animateDpAsState(
+        targetValue = if (selected) 1.5.dp else 1.dp,
+        animationSpec = tween(durationMillis = 160, easing = ZenoMotion.EaseOutStrong),
+        label = "setup_radio_border_width",
+    )
+    val dotScale by animateFloatAsState(
+        targetValue = if (selected) 1f else 0f,
+        animationSpec = spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMedium),
+        label = "setup_radio_dot_scale",
+    )
     Row(
         modifier =
             Modifier
@@ -1042,8 +1278,17 @@ private fun SetupRadioCard(
                     .border(2.dp, if (selected) accentColor else cardBorder, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            if (selected) {
-                Box(Modifier.size(10.dp).clip(CircleShape).background(accentColor))
+            if (dotScale > 0.01f) {
+                Box(
+                    Modifier
+                        .size(10.dp)
+                        .graphicsLayer {
+                            scaleX = dotScale
+                            scaleY = dotScale
+                        }
+                        .clip(CircleShape)
+                        .background(accentColor),
+                )
             }
         }
         Spacer(Modifier.width(14.dp))
@@ -1272,10 +1517,19 @@ private fun SpaceColorsSetupPanel(
             SpaceAccents.all.forEach { option ->
                 val chosen = option.key == selectedAccentKey
                 val color = if (isDark) option.dark else option.light
+                val swatchScale by animateFloatAsState(
+                    targetValue = if (chosen) 1.15f else 1f,
+                    animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMedium),
+                    label = "setup_swatch_scale",
+                )
                 Box(
                     modifier =
                         Modifier
                             .size(28.dp)
+                            .graphicsLayer {
+                                scaleX = swatchScale
+                                scaleY = swatchScale
+                            }
                             .clip(CircleShape)
                             .background(color)
                             .then(
@@ -1352,12 +1606,22 @@ private fun ThemeModeIconChip(
     onBg: Color,
     onClick: () -> Unit,
 ) {
+    val bg by animateColorAsState(
+        targetValue = if (selected) onBg.copy(alpha = 0.14f) else Color.Transparent,
+        animationSpec = tween(durationMillis = 160, easing = ZenoMotion.EaseOutStrong),
+        label = "theme_chip_bg",
+    )
+    val tint by animateColorAsState(
+        targetValue = if (selected) onBg else onBg.copy(alpha = 0.55f),
+        animationSpec = tween(durationMillis = 160, easing = ZenoMotion.EaseOutStrong),
+        label = "theme_chip_tint",
+    )
     Box(
         modifier =
             Modifier
                 .size(36.dp)
                 .clip(RoundedCornerShape(9.dp))
-                .background(if (selected) onBg.copy(alpha = 0.14f) else Color.Transparent)
+                .background(bg)
                 .clickable(role = Role.RadioButton, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -1365,7 +1629,7 @@ private fun ThemeModeIconChip(
             painter = painterResource(iconRes),
             contentDescription = null,
             modifier = Modifier.size(18.dp),
-            tint = if (selected) onBg else onBg.copy(alpha = 0.55f),
+            tint = tint,
         )
     }
 }
@@ -1427,12 +1691,17 @@ private fun AdBlockSetupPanel(
     onBgMuted: Color,
 ) {
     val isRemoved = installState == AdBlockInstallState.Removed
-    val statusDotColor =
+    val targetStatusDotColor =
         when (installState) {
             AdBlockInstallState.Removed -> onBgMuted.copy(alpha = 0.55f)
             AdBlockInstallState.Failed, AdBlockInstallState.RemoveFailed -> Color(0xFFF59E0B)
             else -> Color(0xFF22C55E)
         }
+    val statusDotColor by animateColorAsState(
+        targetValue = targetStatusDotColor,
+        animationSpec = tween(durationMillis = 220, easing = ZenoMotion.EaseOutStrong),
+        label = "adblock_status_color",
+    )
     val statusText =
         when (installState) {
             AdBlockInstallState.Installing -> stringResource(R.string.zeno_setup_adblock_installing)
@@ -1652,18 +1921,35 @@ private fun SidebarAppsSetupPanel(
                         app.iconRes == R.drawable.zeno_zen_logo_github ||
                             app.iconRes == R.drawable.zeno_brand_notion ||
                             app.iconRes == R.drawable.zeno_brand_chatgpt
+                    val tileScale by animateFloatAsState(
+                        targetValue = if (selected) 1.04f else 1f,
+                        animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMedium),
+                        label = "sidebar_app_scale",
+                    )
+                    val tileBg by animateColorAsState(
+                        targetValue = if (selected) accentColor.copy(alpha = 0.22f) else cardBg,
+                        animationSpec = tween(durationMillis = 160, easing = ZenoMotion.EaseOutStrong),
+                        label = "sidebar_app_bg",
+                    )
+                    val tileBorder by animateColorAsState(
+                        targetValue = if (selected) accentColor else cardBorder,
+                        animationSpec = tween(durationMillis = 160, easing = ZenoMotion.EaseOutStrong),
+                        label = "sidebar_app_border",
+                    )
                     Box(
                         modifier =
                             Modifier
                                 .weight(1f)
                                 .height(84.dp)
+                                .graphicsLayer {
+                                    scaleX = tileScale
+                                    scaleY = tileScale
+                                }
                                 .clip(RoundedCornerShape(16.dp))
-                                .background(
-                                    if (selected) accentColor.copy(alpha = 0.22f) else cardBg,
-                                )
+                                .background(tileBg)
                                 .border(
                                     width = if (selected) 2.dp else 1.dp,
-                                    color = if (selected) accentColor else cardBorder,
+                                    color = tileBorder,
                                     shape = RoundedCornerShape(16.dp),
                                 )
                                 .clickable { onToggleApp(app.id) },

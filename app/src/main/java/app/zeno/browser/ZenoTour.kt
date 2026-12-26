@@ -27,6 +27,8 @@ object ZenoTour {
     const val TAG = "zeno_tour"
     internal const val PREFS = "zeno_tour"
     private const val SEEN = "seen"
+    private const val SAVED_STEP = "saved_step"
+    private const val JUST_COMPLETED = "just_completed"
 
     @Volatile
     private var preloadedShouldShow: Boolean? = null
@@ -86,7 +88,43 @@ object ZenoTour {
             .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit()
             .putBoolean(SEEN, true)
+            .remove(SAVED_STEP)
             .apply()
+    }
+
+    /** Saves the user's current onboarding step so setup resumes cleanly if interrupted. */
+    fun saveStep(context: Context, step: Int) {
+        context.applicationContext
+            .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putInt(SAVED_STEP, step.coerceAtLeast(0))
+            .apply()
+    }
+
+    /** Returns the last saved onboarding step, or 0 for a fresh start. */
+    fun savedStep(context: Context): Int =
+        context.applicationContext
+            .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getInt(SAVED_STEP, 0)
+            .coerceAtLeast(0)
+
+    /** Flags that setup just finished so the first homepage plays its one-time entrance. */
+    fun markJustCompletedSetup(context: Context) {
+        context.applicationContext
+            .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(JUST_COMPLETED, true)
+            .apply()
+    }
+
+    /** Atomically reads and clears the one-time first-homepage entrance flag. */
+    fun consumeJustCompletedSetup(context: Context): Boolean {
+        val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val pending = prefs.getBoolean(JUST_COMPLETED, false)
+        if (pending) {
+            prefs.edit().putBoolean(JUST_COMPLETED, false).apply()
+        }
+        return pending
     }
 
     fun hasSeen(context: Context): Boolean =
