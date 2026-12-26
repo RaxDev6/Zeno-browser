@@ -1,5 +1,26 @@
 (() => {
   if (window.__zenoMediaControlsInitialized) return;
+
+  function isVerificationOrAuthFrame() {
+    try {
+      const host = (window.location && window.location.hostname || "").toLowerCase();
+      const path = (window.location && window.location.pathname || "").toLowerCase();
+      if (!host) return false;
+      if (host === "recaptcha.net" || host.endsWith(".recaptcha.net")) return true;
+      if (host === "hcaptcha.com" || host.endsWith(".hcaptcha.com")) return true;
+      if (host === "challenges.cloudflare.com") return true;
+      if (host === "accounts.google.com") return true;
+      if ((host === "gstatic.com" || host.endsWith(".gstatic.com")) && path.startsWith("/recaptcha")) {
+        return true;
+      }
+      if (/^(?:www\.)?google\.[a-z.]{2,}$/.test(host) && (path.startsWith("/sorry") || path.startsWith("/recaptcha"))) {
+        return true;
+      }
+    } catch (_err) {}
+    return false;
+  }
+
+  if (isVerificationOrAuthFrame()) return;
   window.__zenoMediaControlsInitialized = true;
 
   const MIN_SPEED = 0.25;
@@ -888,9 +909,8 @@
     };
   }
 
-  // Install the page-world hook immediately at document_start before streaming players
-  // can cache the native HTMLMediaElement.prototype.playbackRate descriptor.
-  installPageWorldInterceptor();
+  // Only install page-world prototype hooks when a custom playback speed is actually active
+  // (see setSpeed), so normal 1.0x browsing and anti-bot/verification frames see native descriptors.
 
   document.addEventListener("loadedmetadata", onMediaEventCapture, true);
   document.addEventListener("loadeddata", onMediaEventCapture, true);

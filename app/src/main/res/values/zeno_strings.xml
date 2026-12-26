@@ -1060,4 +1060,10 @@
     <string name="zeno_settings_sidebar_websites_remove">Remove</string>
     <string name="zeno_settings_sidebar_websites_empty">No websites added yet.</string>
     <string name="zeno_settings_sidebar_websites_done">Done</string>
+
+    <!-- Google unusual traffic fallback banner -->
+    <string name="zeno_google_sorry_title">Google requested verification</string>
+    <string name="zeno_google_sorry_subtitle">Try this search with another engine</string>
+    <string name="zeno_google_sorry_set_default">Set as default</string>
+    <string name="zeno_google_sorry_dismiss">Dismiss</string>
 </resources>

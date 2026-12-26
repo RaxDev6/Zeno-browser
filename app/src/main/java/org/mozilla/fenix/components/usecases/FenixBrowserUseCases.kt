@@ -86,9 +86,11 @@ class FenixBrowserUseCases(
                 )
             }
         } else {
+            val sanitizedSearchEngine =
+                app.zeno.browser.GoogleSearchSanitizer.sanitizeSearchEngine(searchEngine)
             val aiSearchEngine =
                 BrowserToolbarSearchMiddleware.withGoogleAiModeIfEnabled(
-                    searchEngine = searchEngine,
+                    searchEngine = sanitizedSearchEngine,
                     isAiModeEnabled = isGoogleAiModeEnabled(),
                 )
             val effectiveSearchEngine =

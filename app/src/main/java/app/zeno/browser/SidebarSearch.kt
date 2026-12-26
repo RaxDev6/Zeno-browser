@@ -5,7 +5,9 @@
 package app.zeno.browser
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import mozilla.components.feature.awesomebar.provider.SearchSuggestionProvider
 import mozilla.components.feature.awesomebar.provider.SearchTermSuggestionsProvider
 import mozilla.components.feature.awesomebar.provider.SessionSuggestionProvider
 import mozilla.components.concept.toolbar.AutocompleteProvider
@@ -214,7 +216,10 @@ object SidebarSearch {
             }
         }
         val tabs = raw.filterIsInstance<SessionSuggestionProvider>().map { OpenTabsFirstProvider(it, spaceName) }
-        val others = raw.filterNot { it is SessionSuggestionProvider }
+        val others =
+            raw.filterNot { it is SessionSuggestionProvider }.map { provider ->
+                if (provider is SearchSuggestionProvider) DebouncedSuggestionProvider(provider) else provider
+            }
         val goTo =
             if (engine == null) {
                 GoToProvider(
@@ -358,6 +363,31 @@ internal class GoToProvider(
                 onSuggestionClicked = { onGo(text) },
             ),
         )
+    }
+}
+
+/**
+ * Delays remote search-suggestion fetches while the user is typing so rapid keystrokes cancel
+ * stale requests instead of hitting the search engine (and `speculativeConnect`) on every char.
+ */
+private const val SEARCH_SUGGESTION_DEBOUNCE_MS = 250L
+
+internal class DebouncedSuggestionProvider(
+    private val delegate: AwesomeBar.SuggestionProvider,
+    private val debounceMs: Long = SEARCH_SUGGESTION_DEBOUNCE_MS,
+) : AwesomeBar.SuggestionProvider {
+    override val id: String = delegate.id
+
+    override fun groupTitle(): String? = delegate.groupTitle()
+
+    override fun displayGroupTitle(): Boolean = delegate.displayGroupTitle()
+
+    override suspend fun onInputChanged(text: String): List<AwesomeBar.SuggestionItem> {
+        if (text.isBlank()) return emptyList()
+        delay(debounceMs)
+        return delegate.onInputChanged(text).map { item ->
+            if (item is AwesomeBar.Suggestion) item.copy(provider = this) else item
+        }
     }
 }
 

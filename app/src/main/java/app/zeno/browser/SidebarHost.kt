@@ -12,8 +12,11 @@ import android.content.res.Configuration
 import android.view.Gravity
 import kotlinx.coroutines.launch
 import mozilla.components.browser.state.action.EngineAction
+import mozilla.components.browser.state.selector.selectedTab
+import mozilla.components.browser.state.state.availableSearchEngines
+import mozilla.components.browser.state.state.searchEngines
 import mozilla.components.browser.state.state.selectedOrDefaultSearchEngine
-import mozilla.components.feature.search.ext.buildSearchUrl
+import app.zeno.browser.ui.GoogleSorryFallbackBanner
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
@@ -267,12 +270,80 @@ object SidebarHost {
                     )
                 }
             }
+        // Fallback search engine banner shown only when the active tab lands on Google's /sorry/ page.
+        val dismissedSorryUrls = MutableStateFlow<Set<String>>(emptySet())
+        val sorryBannerUrl = MutableStateFlow<String?>(null)
+        val sorryBanner =
+            ComposeView(activity).apply {
+                visibility = View.GONE
+                setContent {
+                    val activeSorryUrl = sorryBannerUrl.collectAsState().value
+                    if (activeSorryUrl != null) {
+                        ZenoTheme {
+                            GoogleSorryFallbackBanner(
+                                onSelectProvider = { provider, setAsDefault ->
+                                    val store = activity.components.core.store
+                                    val activeTab = store.state.selectedTab
+                                    val query = GoogleSearchSanitizer.extractGoogleSorryQuery(activeSorryUrl)
+                                    val searchState = store.state.search
+                                    val matchedEngine =
+                                        (searchState.searchEngines + searchState.availableSearchEngines)
+                                            .firstOrNull { provider.matches(it) }
+                                    if (setAsDefault && matchedEngine != null) {
+                                        if (activeTab?.content?.private == true) {
+                                            activity.components.useCases.searchUseCases.selectPrivateSearchEngine(matchedEngine)
+                                        } else {
+                                            activity.components.useCases.searchUseCases.selectSearchEngine(matchedEngine)
+                                        }
+                                    }
+                                    val targetUrl = provider.buildUrl(query)
+                                    sorryBannerUrl.value = null
+                                    visibility = View.GONE
+                                    activity.components.useCases.sessionUseCases.loadUrl(targetUrl)
+                                },
+                                onDismiss = {
+                                    dismissedSorryUrls.update { it + activeSorryUrl }
+                                    sorryBannerUrl.value = null
+                                    visibility = View.GONE
+                                },
+                            )
+                        }
+                    }
+                }
+            }
         frame.addView(contentContainer, contentParams)
         // Above the page (painted over its surface), below the Sidebar.
         frame.addView(cornerMask)
+        val sorryBannerParams =
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP,
+            )
+        frame.addView(sorryBanner, sorryBannerParams)
         val sidebarParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT)
         frame.addView(sidebar, sidebarParams)
         parent.addView(frame, index)
+        // Show the fallback banner when the selected tab is on Google's /sorry/ verification page.
+        activity.lifecycleScope.launch {
+            kotlinx.coroutines.flow.combine(
+                activity.components.core.store.stateFlow
+                    .map { it.selectedTab?.content?.url }
+                    .distinctUntilChanged(),
+                dismissedSorryUrls,
+                SidebarFullScreen.landscapeFullScreen,
+                ZenoMediaPip.isInPipFlow,
+            ) { url, dismissed, fullScreen, inPip ->
+                if (!fullScreen && !inPip && url != null && url !in dismissed && GoogleSearchSanitizer.isGoogleSorryUrl(url)) {
+                    url
+                } else {
+                    null
+                }
+            }.collect { visibleUrl ->
+                sorryBannerUrl.value = visibleUrl
+                sorryBanner.visibility = if (visibleUrl != null) View.VISIBLE else View.GONE
+            }
+        }
         // Hide the Sidebar and frame during landscape web/video fullscreen or Picture-in-Picture.
         activity.lifecycleScope.launch {
             kotlinx.coroutines.flow.combine(
@@ -959,7 +1030,7 @@ private fun SidebarRoot(
                     components.core.engine.speculativeCreateSession(private = isPrivate)
                 }
                 if (!isPrivate) {
-                    val searchOriginUrl = defaultEngine?.buildSearchUrl("")
+                    val searchOriginUrl = GoogleSearchSanitizer.originOf(defaultEngine?.resultUrls?.firstOrNull())
                     if (!searchOriginUrl.isNullOrBlank()) {
                         components.core.engine.speculativeConnect(searchOriginUrl)
                     }

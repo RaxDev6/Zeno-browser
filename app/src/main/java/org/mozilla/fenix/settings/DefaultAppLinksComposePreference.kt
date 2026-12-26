@@ -53,7 +53,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.shape.CircleShape
 import androidx.core.graphics.drawable.toBitmap
-import androidx.preference.PreferenceManager
 import app.zeno.browser.settings.DomainAppLinkPreference
 import app.zeno.browser.settings.DomainAppLinkPreferences
 import app.zeno.browser.settings.DomainLinkAction
@@ -62,6 +61,7 @@ import com.google.accompanist.drawablepainter.rememberDrawablePainter
 import mozilla.components.compose.base.button.RadioButton
 import mozilla.components.ui.icons.R as iconsR
 import org.mozilla.fenix.R
+import org.mozilla.fenix.ext.components
 import org.mozilla.fenix.theme.FirefoxTheme
 
 /**
@@ -84,7 +84,7 @@ constructor(
     @Composable
     override fun Content() {
         val ctx = LocalContext.current
-        val prefs = remember(ctx) { PreferenceManager.getDefaultSharedPreferences(ctx) }
+        val prefs = remember(ctx) { ctx.components.settings.preferences }
         val items = remember(refreshToken, prefs) {
             DomainAppLinkPreferences.pruneUninstalledApps(ctx, prefs)
             DomainAppLinkPreferences.getAll(prefs)
@@ -98,24 +98,7 @@ constructor(
                     .padding(horizontal = FirefoxTheme.layout.space.dynamic200, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(
-                text = stringResource(R.string.preferences_open_links_default_apps_description),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-
-            if (items.isEmpty()) {
-                Text(
-                    text = stringResource(R.string.preferences_open_links_no_domains_saved),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier =
-                        Modifier.fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                            .padding(16.dp),
-                )
-            } else {
+            if (items.isNotEmpty()) {
                 Column(
                     modifier =
                         Modifier.fillMaxWidth()
@@ -323,7 +306,7 @@ private fun DomainPreferenceRow(
         IconButton(onClick = onReset) {
             Icon(
                 painter = painterResource(iconsR.drawable.mozac_ic_delete_24),
-                contentDescription = stringResource(R.string.preferences_open_links_reset_domain),
+                contentDescription = stringResource(R.string.preferences_open_links_remove),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(20.dp),
             )
