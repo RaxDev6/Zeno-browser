@@ -549,6 +549,13 @@ abstract class BaseBrowserFragment :
         val appStore = context.components.appStore
         val settings = context.components.settings
 
+        // Keep a theme-matched cover color behind EngineView and until first paint to avoid white flashes.
+        val coverColor = resolveEngineCoverColor(context, settings, tab.content.private)
+        binding.swipeRefresh.setBackgroundColor(coverColor)
+        if (!tab.content.firstContentfulPaint || app.zeno.browser.ZenoSearchTiming.pendingNavigation.value != null) {
+            findGeckoView(binding.engineView.asView())?.coverUntilFirstPaint(coverColor)
+        }
+
         val openInFenixIntent =
             Intent(context, IntentReceiverActivity::class.java).apply {
                 action = Intent.ACTION_VIEW
@@ -2648,6 +2655,36 @@ abstract class BaseBrowserFragment :
 
     /** Convenience method for replacing EngineView (id/engineView) in unit tests. */
     @VisibleForTesting internal fun getEngineView() = binding.engineView
+
+    private fun resolveEngineCoverColor(
+        context: Context,
+        settings: org.mozilla.fenix.utils.Settings,
+        isPrivate: Boolean,
+    ): Int {
+        if (isPrivate) {
+            return androidx.core.content.ContextCompat.getColor(context, R.color.fx_mobile_private_surface)
+        }
+        val isNight =
+            (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+                Configuration.UI_MODE_NIGHT_YES
+        return when {
+            settings.shouldUseOledTheme -> android.graphics.Color.BLACK
+            settings.shouldUseDarkTheme -> 0xFF0A0A0A.toInt()
+            settings.shouldUseLightTheme -> 0xFFEEEDF0.toInt()
+            isNight -> 0xFF0A0A0A.toInt()
+            else -> 0xFFEEEDF0.toInt()
+        }
+    }
+
+    private fun findGeckoView(view: View?): org.mozilla.geckoview.GeckoView? {
+        if (view is org.mozilla.geckoview.GeckoView) return view
+        if (view is ViewGroup) {
+            for (i in 0 until view.childCount) {
+                findGeckoView(view.getChildAt(i))?.let { return it }
+            }
+        }
+        return null
+    }
 
     /** Convenience method for replacing SwipeRefreshLayout (id/swipeRefresh) in unit tests. */
     @VisibleForTesting internal fun getSwipeRefreshLayout() = binding.swipeRefresh

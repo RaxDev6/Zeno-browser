@@ -190,9 +190,17 @@ class BrowserToolbarSearchMiddleware(
             }
 
             is EnterEditMode -> {
+                val isPrivate = browsingModeManager.mode.isPrivate
+                val selectedEngine = this.reconcileSelectedEngine()
+                components.core.engine.speculativeCreateSession(private = isPrivate)
+                if (!isPrivate) {
+                    app.zeno.browser.GoogleSearchSanitizer
+                        .originOf(selectedEngine?.resultUrls?.firstOrNull())
+                        ?.let { components.core.engine.speculativeConnect(it) }
+                }
                 refreshConfigurationAfterSearchEngineChange(
                     store = store,
-                    searchEngine = this.reconcileSelectedEngine(),
+                    searchEngine = selectedEngine,
                 )
                 observeVoiceInputResults(store)
                 syncCurrentSearchEngine(store)
@@ -356,11 +364,9 @@ class BrowserToolbarSearchMiddleware(
                 else -> appStore.state.searchState.searchAccessPoint
             }
 
-        // End search before fragment navigation so the edit field releases focus and IME before
-        // BrowserFragment swaps window insets listeners.
-        appStore.dispatch(SearchEnded)
-        navController.navigate(NavGraphDirections.actionGlobalBrowser())
-
+        // Dispatch loadUrlOrSearch immediately so DNS/TLS/HTTP start before overlay teardown,
+        // keyboard dismissal, or fragment inflation.
+        app.zeno.browser.ZenoSearchTiming.onEnterTap(text, source = "fenix_toolbar")
         components.useCases.fenixBrowserUseCases.loadUrlOrSearch(
             searchTermOrURL = text,
             newTab = newTab,
@@ -368,6 +374,11 @@ class BrowserToolbarSearchMiddleware(
             private = browsingModeManager.mode.isPrivate,
             searchEngine = searchEngine,
         )
+
+        // End search before fragment navigation so the edit field releases focus and IME before
+        // BrowserFragment swaps window insets listeners.
+        appStore.dispatch(SearchEnded)
+        navController.navigate(NavGraphDirections.actionGlobalBrowser())
 
         if (text.isUrl() || searchEngine == null) {
             Events.enteredUrl.record(Events.EnteredUrlExtra(autocomplete = false))

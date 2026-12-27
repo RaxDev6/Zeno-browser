@@ -47,6 +47,21 @@ import app.zeno.browser.ui.SearchRequest
  */
 object SidebarSearch {
     /**
+     * Speculatively connects to the default search engine's origin in normal browsing mode so DNS,
+     * TCP, and TLS handshakes overlap with typing. Skips private mode to preserve privacy.
+     */
+    fun preconnectDefaultSearchEngine(activity: HomeActivity) {
+        val isPrivate = activity.browsingModeManager.mode.isPrivate
+        if (isPrivate) return
+        val defaultEngine =
+            activity.components.core.store.state.search.selectedOrDefaultSearchEngine(private = false)
+        val origin = GoogleSearchSanitizer.originOf(defaultEngine?.resultUrls?.firstOrNull())
+        if (!origin.isNullOrBlank()) {
+            activity.components.core.engine.speculativeConnect(origin)
+        }
+    }
+
+    /**
      * The inline completion for [text], from the sources Fenix's toolbar uses: history and bookmarks
      * (as Fenix's settings allow) and its shipped domains for the default engine; the scope's own
      * source for Bookmarks, History or Tabs; none for another search engine.

@@ -7,7 +7,6 @@ package org.mozilla.fenix.components
 import android.content.Context
 import android.content.res.Configuration
 import androidx.annotation.VisibleForTesting
-import androidx.core.content.ContextCompat
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.MainScope
@@ -181,11 +180,7 @@ class Core(
                 forceUserScalableContent = context.components.settings.forceEnableZoom,
                 loginAutofillEnabled = context.components.settings.shouldAutofillLogins,
                 enterpriseRootsEnabled = context.components.settings.allowThirdPartyRootCerts,
-                clearColor =
-                    ContextCompat.getColor(
-                        context,
-                        R.color.fx_mobile_surface,
-                    ),
+                clearColor = resolveEngineClearColor(context),
                 httpsOnlyMode = context.components.settings.getHttpsOnlyMode(),
                 dohSettingsMode = context.components.settings.getDohSettingsMode(),
                 dohProviderUrl = context.components.settings.dohProviderUrl,
@@ -399,6 +394,8 @@ class Core(
                 TabGroupMiddleware(tabGroupRepository = tabGroupRepository),
                 // ZENO-HOOK: new tabs appear at the top (or bottom, per Zeno Settings) of the Sidebar's Tab List
                 app.zeno.browser.NewTabPositionMiddleware.from(context),
+                // ZENO-HOOK: release-safe search timing logs (ENTER_TAP / LOAD_URL / PAGE_START / FCP / PAGE_STOP)
+                app.zeno.browser.ZenoSearchTimingMiddleware(),
                 // ZENO-HOOK: track successful visits for Frequently Visited on Homepage
                 app.zeno.browser.ZenoVisitTrackingMiddleware(context),
                 // ZENO-HOOK: every normal tab belongs to a Space
@@ -709,6 +706,21 @@ class Core(
     val trackingProtectionPolicyFactory =
         TrackingProtectionPolicyFactory(context.components.settings, context.resources)
 
+    /** Resolves Gecko's surface clear color to match Zeno's in-app theme (avoiding white flashes in dark/OLED). */
+    private fun resolveEngineClearColor(context: Context): Int {
+        val settings = context.components.settings
+        val isNight =
+            (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+                Configuration.UI_MODE_NIGHT_YES
+        return when {
+            settings.shouldUseOledTheme -> android.graphics.Color.BLACK
+            settings.shouldUseDarkTheme -> ENGINE_CLEAR_DARK
+            settings.shouldUseLightTheme -> ENGINE_CLEAR_LIGHT
+            isNight -> ENGINE_CLEAR_DARK
+            else -> ENGINE_CLEAR_LIGHT
+        }
+    }
+
     /** Sets Preferred Color scheme based on Night Mode, Dark/Light Theme Settings or Current Configuration */
     fun getPreferredColorScheme(ignoreForcedDark: Boolean = false): PreferredColorScheme {
         val inDark =
@@ -766,6 +778,9 @@ class Core(
 
         // Maximum number of suggestions returned from shortcut search engine.
         const val METADATA_SHORTCUT_SUGGESTION_LIMIT = 20
+
+        private const val ENGINE_CLEAR_DARK = 0xFF0A0A0A.toInt()
+        private const val ENGINE_CLEAR_LIGHT = 0xFFEEEDF0.toInt()
 
         // collection name to fetch from server for SERP telemetry
         const val COLLECTION_NAME = "search-telemetry-v2"
