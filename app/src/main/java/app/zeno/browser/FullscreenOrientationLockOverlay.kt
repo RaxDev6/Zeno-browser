@@ -17,7 +17,6 @@ import android.view.ViewGroup
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.TextView
 import androidx.coordinatorlayout.widget.CoordinatorLayout
 import androidx.core.content.ContextCompat
 import java.lang.ref.WeakReference
@@ -56,7 +55,6 @@ object FullscreenOrientationLockOverlay {
     private var containerRef: WeakReference<LinearLayout>? = null
     private var orientationButtonRef: WeakReference<ImageButton>? = null
     private var pipButtonRef: WeakReference<ImageButton>? = null
-    private var speedButtonRef: WeakReference<TextView>? = null
     private var observedTouchHost: WeakReference<SwipeGestureLayout>? = null
 
     /** Shows or hides the fullscreen orientation lock and PiP controls. */
@@ -117,12 +115,6 @@ object FullscreenOrientationLockOverlay {
         }
     }
 
-    /** Refreshes the visible fullscreen badge after a speed change from another app surface. */
-    fun refreshPlaybackSpeed() {
-        val target = speedButtonRef?.get() ?: return
-        target.text = formatSpeed(SpeedController.speed(target.context))
-    }
-
     /** Cleans up overlay views, cancels auto-hide timers, and restores natural screen rotation. */
     fun release(
         activity: Activity?,
@@ -163,7 +155,6 @@ object FullscreenOrientationLockOverlay {
         containerRef = null
         orientationButtonRef = null
         pipButtonRef = null
-        speedButtonRef = null
     }
 
     private fun createOverlay(activity: Activity): LinearLayout {
@@ -212,55 +203,6 @@ object FullscreenOrientationLockOverlay {
             LinearLayout.LayoutParams(buttonSizePx, buttonSizePx),
         )
         orientationButtonRef = WeakReference(orientationButton)
-
-        val speedButton = TextView(activity).apply {
-            gravity = Gravity.CENTER
-            textSize = 13f
-            setTextColor(Color.WHITE)
-            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(COLOR_BG_IDLE) }
-            text = formatSpeed(SpeedController.speed(activity))
-            contentDescription = activity.getString(R.string.zeno_playback_speed_title)
-            setOnClickListener {
-                val panel = root.findViewWithTag<LinearLayout>("zeno_fullscreen_speed_panel")
-                panel.visibility = if (panel.visibility == View.VISIBLE) View.GONE else View.VISIBLE
-                showTemporarily(root)
-            }
-        }
-        root.addView(speedButton, LinearLayout.LayoutParams(buttonSizePx, buttonSizePx).apply { topMargin = gapPx })
-        speedButtonRef = WeakReference(speedButton)
-
-        val speedPanel = LinearLayout(activity).apply {
-            tag = "zeno_fullscreen_speed_panel"
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding((8 * density).toInt(), (6 * density).toInt(), (8 * density).toInt(), (6 * density).toInt())
-            background = GradientDrawable().apply { cornerRadius = 12 * density; setColor(Color.argb(225, 24, 24, 28)) }
-            visibility = View.GONE
-        }
-        val stepRow = LinearLayout(activity).apply { gravity = Gravity.CENTER }
-        fun addSpeedAction(label: String, value: () -> Double, parent: LinearLayout) {
-            val action = TextView(activity).apply {
-                text = label
-                textSize = 14f
-                setTextColor(Color.WHITE)
-                gravity = Gravity.CENTER
-                setPadding((8 * density).toInt(), (7 * density).toInt(), (8 * density).toInt(), (7 * density).toInt())
-                setOnClickListener {
-                    SpeedController.set(activity, value())
-                    speedButton.text = formatSpeed(SpeedController.speed(activity))
-                    showTemporarily(root)
-                }
-            }
-            parent.addView(action)
-        }
-        addSpeedAction("−0.1", { SpeedController.speed(activity) - 0.1 }, stepRow)
-        addSpeedAction("+0.1", { SpeedController.speed(activity) + 0.1 }, stepRow)
-        addSpeedAction("1x", { 1.0 }, stepRow)
-        speedPanel.addView(stepRow)
-        val presetRow = LinearLayout(activity).apply { gravity = Gravity.CENTER }
-        PlaybackSpeeds.PRESETS.forEach { preset -> addSpeedAction(formatSpeed(preset), { preset }, presetRow) }
-        speedPanel.addView(presetRow)
-        root.addView(speedPanel, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = gapPx })
 
         if (onPipClickAction != null && ZenoMediaPip.isPipAllowed(activity)) {
             val pipButton =
@@ -317,8 +259,6 @@ object FullscreenOrientationLockOverlay {
                 },
             )
     }
-
-    private fun formatSpeed(value: Double): String = "${"%.1f".format(java.util.Locale.ROOT, value)}x"
 
     private fun showTemporarily(view: View) {
         if (hiddenForPip) return

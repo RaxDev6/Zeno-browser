@@ -216,16 +216,37 @@ class MenuDialogFragment : BottomSheetDialogFragment() {
                     }
                     bottomSheet?.setBackgroundResource(R.drawable.bottom_sheet_with_top_rounded_corners)
 
-                    // https://bugzilla.mozilla.org/show_bug.cgi?id=1982004
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+                    // ZENO-HOOK: Smooth springy menu entrance on all supported Android versions.
+                    val userAnimLevel =
+                        app.zeno.browser.PreferencesSidebarModeStore.get(safeActivity).animations.value
+                    val effectiveLevel =
+                        app.zeno.browser.ui.effectiveAnimationLevel(safeActivity, userAnimLevel)
+                    if (effectiveLevel != app.zeno.browser.AnimationLevel.Off) {
                         bottomSheet?.let { sheet ->
-                            sheet.translationY = sheet.height * MenuAnimationConfig.START_OFFSET_RATIO
-                            sheet
-                                .animate()
-                                .translationY(0f)
-                                .setInterpolator(OvershootInterpolator())
-                                .setDuration(MenuAnimationConfig.DURATION)
-                                .start()
+                            val reduced = effectiveLevel == app.zeno.browser.AnimationLevel.Reduced
+                            if (reduced) {
+                                sheet.alpha = 0.0f
+                                sheet
+                                    .animate()
+                                    .alpha(1f)
+                                    .setInterpolator(app.zeno.browser.ui.ZenoAnimations.SettleInterpolator)
+                                    .setDuration(150L)
+                                    .start()
+                            } else {
+                                sheet.alpha = 0.86f
+                                sheet.scaleX = 0.96f
+                                sheet.scaleY = 0.96f
+                                sheet.translationY = sheet.height * MenuAnimationConfig.START_OFFSET_RATIO
+                                sheet
+                                    .animate()
+                                    .alpha(1f)
+                                    .scaleX(1f)
+                                    .scaleY(1f)
+                                    .translationY(0f)
+                                    .setInterpolator(OvershootInterpolator(0.9f))
+                                    .setDuration(MenuAnimationConfig.DURATION)
+                                    .start()
+                            }
                         }
                     }
 

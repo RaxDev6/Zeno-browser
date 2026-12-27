@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+   - License, v. 2.0. If a copy of the MPL was not distributed with this
+   - file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
+<set xmlns:android="http://schemas.android.com/apk/res/android"
+    android:interpolator="@android:interpolator/fast_out_slow_in">
+    <scale
+        android:duration="300"
+        android:fromXScale="0.93"
+        android:fromYScale="0.93"
+        android:pivotX="18%"
+        android:pivotY="12%"
+        android:toXScale="1.0"
+        android:toYScale="1.0" />
+    <translate
+        android:duration="300"
+        android:fromYDelta="3%"
+        android:toYDelta="0%" />
+    <alpha
+        android:duration="240"
+        android:fromAlpha="0.0"
+        android:toAlpha="1.0" />
+</set>

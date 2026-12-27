@@ -1283,10 +1283,8 @@ private fun switchBrowsingMode(
 
 private enum class TabTransitionKind { Open, Close, Switch }
 
-private val tabTransitionInterpolator = android.view.animation.PathInterpolator(0.23f, 1f, 0.32f, 1f)
-
 /**
- * Plays a smooth, zero-flicker 200-240 ms transition on the browser content container when opening,
+ * Plays a smooth, zero-flicker 200-280 ms transition on the browser content container when opening,
  * closing, or switching tabs. Never tears down GeckoView/SurfaceView and respects both Zeno's
  * animation setting and Android's system reduced-animation scale.
  */
@@ -1305,28 +1303,28 @@ private fun animateTabTransition(
     val reduced = level == AnimationLevel.Reduced
     val durationMs =
         when (kind) {
-            TabTransitionKind.Open -> if (reduced) 150L else 230L
-            TabTransitionKind.Close -> if (reduced) 140L else 200L
+            TabTransitionKind.Open -> if (reduced) 160L else 280L
+            TabTransitionKind.Close -> if (reduced) 140L else 220L
             TabTransitionKind.Switch -> if (reduced) 140L else 210L
         }
 
     // Keep alpha well above 0 so no black/blank flash ever appears during GeckoView surface swaps.
-    target.alpha = if (kind == TabTransitionKind.Open) 0.80f else 0.88f
+    target.alpha = if (kind == TabTransitionKind.Open) 0.84f else 0.88f
     if (!reduced) {
         when (kind) {
             TabTransitionKind.Open -> {
-                target.scaleX = 0.98f
-                target.scaleY = 0.98f
-                target.translationY = 14f * density
+                target.scaleX = 0.955f
+                target.scaleY = 0.955f
+                target.translationY = 18f * density
             }
             TabTransitionKind.Close -> {
-                target.scaleX = 1.015f
-                target.scaleY = 1.015f
-                target.translationY = -8f * density
+                target.scaleX = 1.022f
+                target.scaleY = 1.022f
+                target.translationY = -10f * density
             }
             TabTransitionKind.Switch -> {
-                target.scaleX = 0.992f
-                target.scaleY = 0.992f
+                target.scaleX = 0.985f
+                target.scaleY = 0.985f
                 target.translationY = 0f
             }
         }
@@ -1342,7 +1340,7 @@ private fun animateTabTransition(
         .scaleY(1f)
         .translationY(0f)
         .setDuration(durationMs)
-        .setInterpolator(tabTransitionInterpolator)
+        .setInterpolator(app.zeno.browser.ui.ZenoAnimations.SettleInterpolator)
         .withEndAction {
             target.alpha = 1f
             target.scaleX = 1f
@@ -1359,6 +1357,8 @@ private fun openNewTab(
     // Whether to start typing, as Fenix does for a new tab; not for an empty Space's home page.
     focus: Boolean = true,
 ) {
+    app.zeno.browser.ui.ZenoAnimations.notifyNewTabOpened()
+    app.zeno.browser.ui.ZenoAnimations.playNewTabReveal(activity, isPrivate = private)
     animateTabTransition(activity, TabTransitionKind.Open)
     val settings = activity.components.settings
     if (settings.enableHomepageAsNewTab) {

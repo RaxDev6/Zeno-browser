@@ -949,7 +949,6 @@ open class FenixApplication : Application(), Provider, ThemeProvider {
             app.zeno.browser.ZenoSerifFeature.syncAtStartup(this, components.core.engine)
             // ZENO-HOOK: Settings -> Media YouTube filters, PiP fullscreen helper, and background play enforcement.
             app.zeno.browser.ZenoYoutubeFiltersFeature.syncAtStartup(this, components.core.engine)
-            app.zeno.browser.SpeedController.syncAtStartup(this, components.core.engine)
             app.zeno.browser.ZenoMediaPip.syncAtStartup(this, components.core.engine)
             app.zeno.browser.ZenoMediaSettings.installBackgroundPlayObserver(this, components.core.store)
             // ZENO-HOOK-END

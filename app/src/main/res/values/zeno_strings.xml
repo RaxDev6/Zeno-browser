@@ -587,7 +587,7 @@
     <string name="zeno_setup_youtube_title">YouTube, unlocked.</string>
     <string name="zeno_setup_youtube_body">All the perks. None of the price.</string>
     <string name="zeno_setup_youtube_premium_badge">Premium</string>
-    <string name="zeno_setup_youtube_addons_subtitle">Experience these features using\nadd-ons</string>
+    <string name="zeno_setup_youtube_addons_subtitle">Extensions installed</string>
     <string name="zeno_setup_youtube_free_badge">100% FREE</string>
     <string name="zeno_setup_youtube_hero_label">Skip the subscription.</string>
     <string name="zeno_setup_youtube_feat_adfree">Ad-Free</string>
@@ -599,10 +599,10 @@
     <string name="zeno_setup_youtube_feat_shorts">No Shorts</string>
     <string name="zeno_setup_youtube_feat_shorts_sub">Zero distractions</string>
     <string name="zeno_setup_youtube_feat_speed">Speed Control</string>
-    <string name="zeno_setup_youtube_feat_speed_sub">Up to 4x native</string>
+    <string name="zeno_setup_youtube_feat_speed_sub">With Global Speed</string>
     <string name="zeno_setup_youtube_feat_sponsor">Sponsor Skip</string>
     <string name="zeno_setup_youtube_feat_sponsor_sub">With SponsorBlock</string>
-    <string name="zeno_setup_youtube_footer">Built in + optional Firefox add-ons</string>
+    <string name="zeno_setup_youtube_footer">SponsorBlock, Global Speed &amp; Background Play installed</string>
     <string name="zeno_setup_adblock_body">uBlock Origin is installed to provide you with an ad-free browsing experience.</string>
     <string name="zeno_setup_adblock_yes">YES, block ads for me.</string>
     <string name="zeno_setup_adblock_no">NO, show me everything.</string>

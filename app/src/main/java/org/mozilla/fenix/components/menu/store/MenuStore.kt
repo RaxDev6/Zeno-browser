@@ -5,7 +5,6 @@
 package org.mozilla.fenix.components.menu.store
 
 import androidx.annotation.VisibleForTesting
-import app.zeno.browser.SpeedController
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import mozilla.components.lib.state.Middleware
@@ -65,7 +64,7 @@ private fun reducer(state: MenuState, action: MenuAction): MenuState {
 
         is MenuAction.UpdateExtensionState ->
             state.copyWithExtensionMenuState {
-                it.copy(recommendedAddons = action.recommendedAddons.filterNot { addon -> addon.id == SpeedController.EXTENSION_ID })
+                it.copy(recommendedAddons = action.recommendedAddons)
             }
 
         is MenuAction.UpdateWebExtensionBrowserMenuItems ->
@@ -97,14 +96,14 @@ private fun reducer(state: MenuState, action: MenuAction): MenuState {
             state.copyWithExtensionMenuState { extensionState ->
                 extensionState.copy(
                     recommendedAddons = state.extensionMenuState.recommendedAddons.filter { it != action.addon },
-                    availableAddons = state.extensionMenuState.availableAddons.plus(action.addon).filterNot { it.id == SpeedController.EXTENSION_ID },
+                    availableAddons = state.extensionMenuState.availableAddons.plus(action.addon),
                     addonInstallationInProgress = null,
                 )
             }
 
         is MenuAction.UpdateAvailableAddons ->
             state.copyWithExtensionMenuState {
-                it.copy(availableAddons = action.availableAddons.filterNot { addon -> addon.id == SpeedController.EXTENSION_ID })
+                it.copy(availableAddons = action.availableAddons)
             }
 
         is MenuAction.ToggleAddon ->

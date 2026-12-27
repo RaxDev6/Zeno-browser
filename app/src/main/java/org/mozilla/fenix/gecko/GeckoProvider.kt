@@ -42,6 +42,12 @@ object GeckoProvider {
     private const val SHIELDS_TAG = "ZenoShields"
     const val UBLOCK_ORIGIN_ID = "uBlock0@raymondhill.net"
     const val UBLOCK_ORIGIN_ASSET_URL = "resource://android/assets/ublock/"
+    const val SPONSORBLOCK_ID = "sponsorBlocker@ajay.app"
+    const val SPONSORBLOCK_ASSET_URL = "resource://android/assets/sponsorblock/"
+    const val GLOBAL_SPEED_ID = "{f4961478-ac79-4a18-87e9-d2fb8c0442c4}"
+    const val GLOBAL_SPEED_ASSET_URL = "resource://android/assets/global-speed/"
+    const val VIDEO_BG_PLAY_FIX_ID = "video-bg-play@timdream.org"
+    const val VIDEO_BG_PLAY_FIX_ASSET_URL = "resource://android/assets/video-background-play-fix/"
     const val PREF_UBLOCK_PB_INITIALIZED = "zeno_ublock_private_browsing_initialized"
     const val PREF_UBLOCK_REMOVED_BY_USER = "zeno_ublock_removed_by_user"
 
@@ -129,6 +135,28 @@ object GeckoProvider {
         } else {
             Log.i(SHIELDS_TAG, "uBlock Origin was removed by user; skipping automatic built-in setup")
         }
+
+        // ZENO-HOOK: bundle recommended YouTube/video extensions (SponsorBlock, Global Speed, Video Background Play Fix)
+        listOf(
+            SPONSORBLOCK_ASSET_URL to SPONSORBLOCK_ID,
+            GLOBAL_SPEED_ASSET_URL to GLOBAL_SPEED_ID,
+            VIDEO_BG_PLAY_FIX_ASSET_URL to VIDEO_BG_PLAY_FIX_ID,
+        ).forEach { (assetUrl, extId) ->
+            geckoRuntime.webExtensionController
+                .ensureBuiltIn(assetUrl, extId)
+                .accept(
+                    { extension ->
+                        Log.i(
+                            SHIELDS_TAG,
+                            "Bundled extension ready (id=${extension?.id}, version=${extension?.metaData?.version}, enabled=${extension?.metaData?.enabled})",
+                        )
+                    },
+                    { throwable ->
+                        Log.e(SHIELDS_TAG, "Failed to install bundled extension $extId", throwable)
+                    },
+                )
+        }
+        // ZENO-HOOK-END
 
         // ZENO-HOOK: mitigate AudioTrack/Cubeb buffer underruns during DRM playback (e.g. Netflix, ZEE5, Hotstar)
         // on Android 11+ while preserving Widevine DRM, A/V sync, and hardware decoding quality.

@@ -768,52 +768,28 @@ internal fun ZenoTourContent(
         }
     }
 
-    val isYouTubePage = pagerState.currentPage == 3
-    val effectiveBgBase by animateColorAsState(
-        targetValue =
-            when {
-                isYouTubePage && !isDarkSurface -> Color(0xFFFCF8F8)
-                else -> bgBase
-            },
-        animationSpec = motion.fadeSpec(280),
-        label = "setup_bg_base",
-    )
-    val effectiveBgTintTop by animateColorAsState(
-        targetValue =
-            when {
-                isYouTubePage && !isDarkSurface -> Color(0xFFF6DCDD).copy(alpha = 0.55f)
-                isYouTubePage && isDarkSurface -> Color(0xFF7A1C24).copy(alpha = 0.30f)
-                else -> bgTintTop
-            },
-        animationSpec = motion.fadeSpec(280),
-        label = "setup_bg_tint_top",
-    )
-    val effectiveBgTintBottom by animateColorAsState(
-        targetValue =
-            when {
-                isYouTubePage && !isDarkSurface -> Color(0xFFF4D9DA).copy(alpha = 0.42f)
-                isYouTubePage && isDarkSurface -> Color(0xFF5A161D).copy(alpha = 0.22f)
-                else -> bgTintBottom
-            },
-        animationSpec = motion.fadeSpec(280),
-        label = "setup_bg_tint_bottom",
-    )
+    val primaryContentColor =
+        if (animatedAccentColor.luminance() > 0.65f) {
+            Color(0xFF141316)
+        } else {
+            Color.White
+        }
 
     Box(
         modifier =
             Modifier
                 .fillMaxSize()
-                .background(effectiveBgBase)
+                .background(bgBase)
                 .background(
                     Brush.radialGradient(
-                        colors = listOf(effectiveBgTintTop, Color.Transparent),
+                        colors = listOf(bgTintTop, Color.Transparent),
                         center = Offset(200f, 300f),
                         radius = 1300f,
                     ),
                 )
                 .background(
                     Brush.radialGradient(
-                        colors = listOf(effectiveBgTintBottom, Color.Transparent),
+                        colors = listOf(bgTintBottom, Color.Transparent),
                         center = Offset(1100f, 1500f),
                         radius = 1200f,
                     ),
@@ -894,6 +870,7 @@ internal fun ZenoTourContent(
                                 cardBg = cardBg,
                                 cardBorder = cardBorder,
                                 accentColor = animatedAccentColor,
+                                onBg = onBg,
                                 onToggleApp = { id ->
                                     if (id in selectedAppIds) {
                                         selectedAppIds.remove(id)
@@ -946,8 +923,8 @@ internal fun ZenoTourContent(
                                     ZenoTour.markSeen(hostContext.applicationContext)
                                     onClose()
                                 },
-                                onBgMuted = if (pageIndex == 3) onBg else onBgMuted,
-                                showBackLabel = pageIndex != 3,
+                                onBgMuted = onBgMuted,
+                                showBackLabel = true,
                             )
                             Spacer(Modifier.height(16.dp))
                             if (pageIndex == 3) {
@@ -1005,10 +982,10 @@ internal fun ZenoTourContent(
                                     isDark = isDarkSurface,
                                     loading = pageIndex == SETUP_PAGE_COUNT - 1 && isLaunchingAuth,
                                     motion = motion,
-                                    containerColor = if (pageIndex == 3) Color(0xFFEC1F2D) else null,
-                                    contentColor = if (pageIndex == 3) Color.White else null,
-                                    shape = if (pageIndex == 3) RoundedCornerShape(999.dp) else RoundedCornerShape(12.dp),
-                                    height = if (pageIndex == 3) 54.dp else 50.dp,
+                                    containerColor = animatedAccentColor,
+                                    contentColor = primaryContentColor,
+                                    shape = RoundedCornerShape(999.dp),
+                                    height = 54.dp,
                                     onClick = ::handleNextOrFinish,
                                 )
                             }
@@ -1025,8 +1002,8 @@ internal fun ZenoTourContent(
                             SetupPageDots(
                                 current = pageIndex,
                                 count = SETUP_PAGE_COUNT,
-                                activeColor = if (pageIndex == 3) Color(0xFFEB4132) else animatedAccentColor,
-                                mutedColor = if (pageIndex == 3 && !isDarkSurface) Color(0xFFE7B6B1) else cardBorder,
+                                activeColor = animatedAccentColor,
+                                mutedColor = cardBorder,
                                 motion = motion,
                             )
                         }
@@ -1051,8 +1028,8 @@ internal fun ZenoTourContent(
                                 ZenoTour.markSeen(hostContext.applicationContext)
                                 onClose()
                             },
-                            onBgMuted = if (pageIndex == 3) onBg else onBgMuted,
-                            showBackLabel = pageIndex != 3,
+                            onBgMuted = onBgMuted,
+                            showBackLabel = true,
                         )
                         Column(
                             modifier =
@@ -1106,12 +1083,12 @@ internal fun ZenoTourContent(
                     SetupPageDots(
                         current = pageIndex,
                         count = SETUP_PAGE_COUNT,
-                        activeColor = if (pageIndex == 3) Color(0xFFEB4132) else animatedAccentColor,
-                        mutedColor = if (pageIndex == 3 && !isDarkSurface) Color(0xFFE7B6B1) else cardBorder,
+                        activeColor = animatedAccentColor,
+                        mutedColor = cardBorder,
                         motion = motion,
                         modifier = Modifier.align(Alignment.CenterHorizontally),
                     )
-                    Spacer(Modifier.height(if (pageIndex == 3) 18.dp else 12.dp))
+                    Spacer(Modifier.height(16.dp))
                     if (pageIndex == 2) {
                         AdBlockActionButtons(
                             installState = adBlockInstallState,
@@ -1132,10 +1109,10 @@ internal fun ZenoTourContent(
                             isDark = isDarkSurface,
                             loading = pageIndex == SETUP_PAGE_COUNT - 1 && isLaunchingAuth,
                             motion = motion,
-                            containerColor = if (pageIndex == 3) Color(0xFFEC1F2D) else null,
-                            contentColor = if (pageIndex == 3) Color.White else null,
-                            shape = if (pageIndex == 3) RoundedCornerShape(999.dp) else RoundedCornerShape(12.dp),
-                            height = if (pageIndex == 3) 54.dp else 50.dp,
+                            containerColor = animatedAccentColor,
+                            contentColor = primaryContentColor,
+                            shape = RoundedCornerShape(999.dp),
+                            height = 54.dp,
                             onClick = ::handleNextOrFinish,
                         )
                     }
@@ -1902,13 +1879,8 @@ private fun AdBlockActionButtons(
     val isBusy =
         installState == AdBlockInstallState.Installing || installState == AdBlockInstallState.Removing
     val isRemoved = installState == AdBlockInstallState.Removed
-    val gradientEnd = lerp(accentColor, Color(0xFF7C4DFF), 0.42f)
-    val continueBrush =
-        Brush.horizontalGradient(
-            colors = listOf(accentColor, gradientEnd),
-        )
     val continueContentColor =
-        if (accentColor.luminance() > 0.65f && gradientEnd.luminance() > 0.65f) {
+        if (accentColor.luminance() > 0.65f) {
             Color(0xFF141316)
         } else {
             Color.White
@@ -1918,17 +1890,16 @@ private fun AdBlockActionButtons(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        val continueShape = RoundedCornerShape(14.dp)
+        val continueShape = RoundedCornerShape(999.dp)
         Box(
             contentAlignment = Alignment.Center,
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .height(52.dp)
+                    .height(54.dp)
                     .clip(continueShape)
                     .background(
-                        brush = continueBrush,
-                        alpha = if (isBusy) 0.65f else 1f,
+                        color = accentColor.copy(alpha = if (isBusy) 0.65f else 1f),
                     )
                     .clickable(
                         enabled = !isBusy,
@@ -1954,7 +1925,7 @@ private fun AdBlockActionButtons(
         OutlinedButton(
             onClick = onRemoveOrNext,
             enabled = !isBusy,
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(999.dp),
             border = BorderStroke(1.dp, onBgMuted.copy(alpha = 0.34f)),
             colors =
                 ButtonDefaults.outlinedButtonColors(
@@ -1992,6 +1963,7 @@ private fun SidebarAppsSetupPanel(
     cardBg: Color,
     cardBorder: Color,
     accentColor: Color,
+    onBg: Color,
     onToggleApp: (String) -> Unit,
 ) {
     Column(
@@ -2045,7 +2017,7 @@ private fun SidebarAppsSetupPanel(
                             painter = painterResource(app.iconRes),
                             contentDescription = app.title,
                             modifier = Modifier.size(34.dp),
-                            tint = if (monochrome) Color.White else Color.Unspecified,
+                            tint = if (monochrome) onBg else Color.Unspecified,
                         )
                     }
                 }

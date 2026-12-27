@@ -307,14 +307,12 @@ class AddonsManagementFragment : Fragment(R.layout.fragment_add_ons_management),
 
         val byId = LinkedHashMap<String, Addon>(baseAddons.size + geckoExtensions.size)
         for (addon in baseAddons) {
-            if (addon.id == app.zeno.browser.SpeedController.EXTENSION_ID) continue
             byId[addon.id] = addon
         }
 
         for (ext in geckoExtensions) {
             val id = ext.id
             // Keep Zeno's internal helpers out of add-ons management.
-            if (id == app.zeno.browser.SpeedController.EXTENSION_ID) continue
             if (id.endsWith("@zeno.app")) continue
             val meta = ext.metaData
             val existing = byId[id]

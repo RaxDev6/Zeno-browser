@@ -83,6 +83,34 @@
 
 ---
 
+## 🌟 Feature Spotlights
+
+### Adaptive Sidebar & Spaces
+
+Seamlessly adapt between a compact vertical icon rail on phones and an expanded workspace sidebar on tablets & foldables, with **Essentials**, organized **Tab Groups**, and **8 curated Material 3 accent palettes**.
+
+<div align="center">
+  <img src="docs/images/zeno-feature-spaces.jpg" alt="Zeno Adaptive Sidebar and Spaces Showcase" width="100%" />
+</div>
+
+### Playback Speed Engine & Clean Picture-in-Picture
+
+Dial in global or per-site playback speed with Zeno's floating **SpeedController** (`1.0x`, `1.5x`, `2.0x` and custom presets), then pop any video into a distraction-free **Picture-in-Picture** mini player.
+
+<div align="center">
+  <img src="docs/images/zeno-feature-media.jpg" alt="Zeno Playback Speed and PiP Showcase" width="100%" />
+</div>
+
+### Privacy Shield, OLED Forced Dark & Custom Typography
+
+Browse ad-free with **uBlock Origin**, save battery on pure-black `#000000` OLED screens with **Forced Dark**, and personalize both the UI and web pages with **SWISH** & **Newsreader Serif**.
+
+<div align="center">
+  <img src="docs/images/zeno-feature-privacy-typography.jpg" alt="Zeno Privacy, OLED Dark and Typography Showcase" width="100%" />
+</div>
+
+---
+
 ## 📱 Visual Tour
 
 > *Note: UI previews below illustrate Zeno's actual Material 3 design tokens, rounded frame geometry, and adaptive sidebar hierarchy.*

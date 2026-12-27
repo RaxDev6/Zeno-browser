@@ -69,7 +69,6 @@ import app.zeno.browser.RecommendedExtensionEntry
 import app.zeno.browser.ZenoMediaSettings
 import app.zeno.browser.ZenoRecommendedExtensions
 import app.zeno.browser.addons.YouTubeAndVideoRecommendedSection
-import app.zeno.browser.ui.PlaybackSpeedControls
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -323,18 +322,6 @@ private fun ZenoMediaSettingsScreen(
         ) {
             SectionLabel(text = stringResource(R.string.zeno_media_section_general))
             MediaCardGroup(items = generalItems)
-
-            Spacer(modifier = Modifier.height(20.dp))
-            SectionLabel(text = stringResource(R.string.zeno_playback_speed_title))
-            Surface(
-                shape = RoundedCornerShape(CARD_OUTER_RADIUS),
-                color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
-                    PlaybackSpeedControls()
-                }
-            }
 
             Spacer(modifier = Modifier.height(20.dp))
 

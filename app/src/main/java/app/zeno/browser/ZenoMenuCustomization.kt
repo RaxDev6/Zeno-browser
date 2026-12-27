@@ -28,7 +28,6 @@ enum class ZenoMenuItemId(
     LIBRARY("library"),
     ZENO_CONTROLS("zeno_controls"),
     MEDIA("media"),
-    PLAYBACK_SPEED("playback_speed"),
     ACCOUNT("account"),
     GOOGLE_AI_MODE("google_ai_mode"),
     CUSTOMIZE_HOMEPAGE("customize_homepage"),

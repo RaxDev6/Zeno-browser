@@ -128,9 +128,8 @@ class ExtensionsMenuItemProvider(
                 return
             }
 
-        val userAddons = addons.filterNot { it.id == app.zeno.browser.SpeedController.EXTENSION_ID }
-        val installed = userAddons.filter { it.isInstalled() }
-        ZenoRecommendedExtensions.updateGlobalSpeedInstalledState(userAddons)
+        val installed = addons.filter { it.isInstalled() }
+        ZenoRecommendedExtensions.updateGlobalSpeedInstalledState(addons)
 
         extensions.update {
             it.copy(

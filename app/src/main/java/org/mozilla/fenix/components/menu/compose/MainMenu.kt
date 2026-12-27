@@ -241,7 +241,6 @@ fun MainMenu(
     var draggedItemId by remember { mutableStateOf<app.zeno.browser.ZenoMenuItemId?>(null) }
     var dragOffsetY by remember { mutableFloatStateOf(0f) }
     val itemHeights = remember { mutableStateMapOf<app.zeno.browser.ZenoMenuItemId, Int>() }
-    var showPlaybackSpeedDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(isCustomizing) {
         if (!isCustomizing) {
@@ -354,7 +353,6 @@ fun MainMenu(
                 app.zeno.browser.ZenoMenuItemId.LIBRARY,
                 app.zeno.browser.ZenoMenuItemId.ZENO_CONTROLS,
                 app.zeno.browser.ZenoMenuItemId.MEDIA,
-                app.zeno.browser.ZenoMenuItemId.PLAYBACK_SPEED,
                 app.zeno.browser.ZenoMenuItemId.ACCOUNT,
                 app.zeno.browser.ZenoMenuItemId.SETTINGS,
                 -> true
@@ -377,7 +375,6 @@ fun MainMenu(
                 app.zeno.browser.ZenoMenuItemId.LIBRARY,
                 app.zeno.browser.ZenoMenuItemId.ZENO_CONTROLS,
                 app.zeno.browser.ZenoMenuItemId.MEDIA,
-                app.zeno.browser.ZenoMenuItemId.PLAYBACK_SPEED,
                 -> false
             }
         }
@@ -628,13 +625,6 @@ fun MainMenu(
                                     onClick = onZenoMediaSettingsClick,
                                 )
                             }
-                            app.zeno.browser.ZenoMenuItemId.PLAYBACK_SPEED -> {
-                                MenuItem(
-                                    label = stringResource(R.string.zeno_playback_speed_title),
-                                    beforeIconPainter = painterResource(id = iconsR.drawable.mozac_ic_play_fill_24),
-                                    onClick = { showPlaybackSpeedDialog = true },
-                                )
-                            }
                             app.zeno.browser.ZenoMenuItemId.ACCOUNT -> {
                                 MozillaAccountMenuItem(
                                     account = account,
@@ -743,9 +733,6 @@ fun MainMenu(
 
         if (showQuitMenu) {
             QuitMenuGroup(onQuitMenuClick = onQuitMenuClick)
-        }
-        if (showPlaybackSpeedDialog) {
-            app.zeno.browser.ui.PlaybackSpeedDialog(onDismiss = { showPlaybackSpeedDialog = false })
         }
     }
 }
