@@ -1,135 +1,189 @@
 <div align="center">
 
-![Zeno Hero Banner](docs/images/zeno-banner.jpg)
+<img src="docs/images/zeno-logo.png" alt="Zeno Logo" width="88" />
 
 # Zeno Browser for Android
 
-**A calm, sidebar-first Android web browser built on Firefox (GeckoView) and Fenix.**
+**A calm, sidebar-first Android browser crafted with Material 3 Expressive & powered by GeckoView.**
 
-[![License: MPL 2.0](https://img.shields.io/badge/License-MPL%202.0-orange.svg)](LICENSE)
-[![Platform: Android 11+](https://img.shields.io/badge/Android-11%2B%20(API%2030%2B)-3DDC84?logo=android&logoColor=white)](app/build.gradle)
-[![Target SDK: 37](https://img.shields.io/badge/Target%20SDK-37-blue)](android-components/.config.yml)
-[![Kotlin: 2.4.20](https://img.shields.io/badge/Kotlin-2.4.20-7F52FF?logo=kotlin&logoColor=white)](gradle/libs.versions.toml)
-[![GeckoView: 159.0](https://img.shields.io/badge/GeckoView-159.0-FF7139?logo=firefox&logoColor=white)](version.txt)
+<br />
 
-[Overview](#overview) • [Visual Tour](#visual-tour) • [Fullscreen Experience](#fullscreen-experience) • [Technologies](#technologies--compatibility) • [Contributing](#contributing)
+<img src="docs/images/zeno-material-hero.jpg" alt="Zeno Browser Material 3 Expressive Hero Banner" width="100%" />
+
+<br /><br />
+
+[![License: MPL 2.0](https://img.shields.io/badge/License-MPL--2.0-FF7043?style=for-the-badge&logo=mozilla&logoColor=white)](LICENSE)
+[![Platform: Android 11+](https://img.shields.io/badge/Android-11%2B%20(API%2030%2B)-3DDC84?style=for-the-badge&logo=android&logoColor=white)](app/build.gradle)
+[![Target SDK: 37](https://img.shields.io/badge/Target%20SDK-37-7C4DFF?style=for-the-badge)](android-components/.config.yml)
+[![Kotlin: 2.4.20](https://img.shields.io/badge/Kotlin-2.4.20-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white)](gradle/libs.versions.toml)
+[![GeckoView: 159.0](https://img.shields.io/badge/GeckoView-159.0-FF7139?style=for-the-badge&logo=firefox&logoColor=white)](version.txt)
+
+<p align="center">
+  <a href="#-feature-bento"><strong>Features</strong></a> &nbsp;•&nbsp;
+  <a href="#-visual-tour"><strong>Visual Tour</strong></a> &nbsp;•&nbsp;
+  <a href="#-media--fullscreen"><strong>Media & Fullscreen</strong></a> &nbsp;•&nbsp;
+  <a href="#-customization--typography"><strong>Customization</strong></a> &nbsp;•&nbsp;
+  <a href="#-architecture"><strong>Tech Stack</strong></a> &nbsp;•&nbsp;
+  <a href="#-contributing"><strong>Contributing</strong></a>
+</p>
 
 </div>
 
 ---
 
-## Overview
+## ✨ Why Zeno?
 
-**Zeno** (`app.zeno.browser`) brings a calm, workspace-driven browsing model to Android phones, foldables, and tablets. Built on top of Mozilla Fenix, Android Components, and GeckoView, it replaces cluttered tab switchers with an adaptive **Sidebar**, **Spaces**, **Essentials**, **Auto-Sleep**, and encrypted **Zen Sync** with desktop.
+**Zeno** (`app.zeno.browser`) reimagines mobile browsing for phones, foldables, and tablets. Instead of buried tab trays and noisy chrome, Zeno puts your workspaces, essentials, media controls, and navigation into a fluid **Material 3 adaptive Sidebar** backed by Mozilla **GeckoView** and **Fenix**.
 
-### Key Features
-
-- **Adaptive Sidebar Modes**:
-  - **Persistent** — Always visible with tab titles (default on tablets `>= 600dp` smallest width; configurable `240dp` / `280dp` / `340dp`).
-  - **Collapsed** — Compact vertical icon strip (default on phones and large phones).
-  - **Auto-Hide** — Slides in from the left or right edge via handle or gesture.
-- **Spaces & Per-Space Accents**: Group tabs into named workspaces with custom icons and 8 curated Material 3 accent palettes (*Ember, Rose, Violet, Blue, Teal, Green, Amber, Slate*) that tint the sidebar and active tab indicator.
-- **Essentials & Pinned Folders**: Pin up to **12** global **Essentials** as quick-access tiles, plus per-Space **Pinned Tabs** and collapsible **Folders**.
-- **Zen Sync (Desktop ↔ Android)**: End-to-end encrypted sync (`Hawk` + `RecordCrypto`) for Spaces, Pinned Tabs, Folders, and Essentials, plus a **Send to Desktop** queue.
-- **Auto-Sleep & Media Controls**: Automatically unloads inactive tabs after `15m`, `30m`, `1h`, or `6h` (never sleeping active, private, or audio-playing tabs). A compact media bar in the sidebar controls background audio/video playback.
-- **Search Pop-up & Settings Search**: Typing in the Search Pop-up prioritizes matching open tabs with their Space labels; Zeno settings are indexed directly in Fenix's settings search.
-- **Darkest (OLED) & Forced Dark Web Content**: Pure-black OLED theme support plus GeckoView `PreferredColorScheme.Dark` with a built-in WebExtension fallback (`forced-dark@zeno.app`).
-- **Backup & Restore**: Export and import Spaces, Pinned Tabs, Folders, Essentials, and Zeno settings to a portable JSON file (`zeno-backup` v1).
+> **Calm by design. Powerful under the hood.**
+> No bloat, no cluttered toolbars — just smooth motion, OLED-ready surfaces, built-in privacy extensions, and deep per-Space customization.
 
 ---
 
-## Visual Tour
-
-> *Note: The visuals below are clearly labelled conceptual UI mockups generated from Zeno's actual theme tokens, layout dimensions, and component hierarchy.*
-
-### Home Screen
-
-On the Home Screen, `HomeCard` wraps Fenix's home content in a translucent rounded frame (`12dp` default corner radius, configurable `0–24dp`) beside the Sidebar, keeping your wallpaper visible while separating navigation from page content.
+## 🎨 Feature Bento
 
 <div align="center">
-  <img src="docs/images/home-screen-mockup.jpg" alt="Conceptual Mockup of Zeno Home Screen" width="820" />
-  <br />
-  <sub><em>Conceptual Mockup — Home Screen with translucent rounded HomeCard, search bar, shortcuts, and Sidebar.</em></sub>
+  <img src="docs/images/zeno-bento-features.jpg" alt="Zeno Browser Material 3 Feature Bento Grid" width="100%" />
 </div>
 
-### Main Interface (Persistent Sidebar)
+<br />
 
-On tablets and wide windows, the Persistent Sidebar organizes **Spaces**, **Essentials**, **Pinned Tabs & Folders**, **Open Tabs** (with sleeping and audio indicators), **Media Controls**, and an optional **Sidebar Address Bar** into one unified column.
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>🧭 Adaptive Sidebar & Spaces</h3>
+      Switch seamlessly between <b>Persistent</b> (tablet/foldable), <b>Collapsed</b> (compact icon strip), and <b>Auto-Hide</b> (edge handle with custom placement). Organize tabs into named <b>Spaces</b> with custom icons and 8 curated Material 3 accent palettes: <i>Ember, Rose, Violet, Blue, Teal, Green, Amber, Slate</i>.
+    </td>
+    <td width="50%" valign="top">
+      <h3>⚡ Built-In Playback Speed & PiP</h3>
+      Control video & audio playback speed globally or per-site directly from Zeno's built-in <b>SpeedController</b> (`zeno-playback-speed` extension). Enter distraction-free <b>Picture-in-Picture</b> with automatic sidebar hiding and clean video-only framing.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>🛡️ Privacy & uBlock Origin</h3>
+      Ships with full <b>uBlock Origin</b> support (including private browsing), GeckoView tracking protection, and a clean Google Search sanitizer with fallback handling when needed.
+    </td>
+    <td width="50%" valign="top">
+      <h3>🌙 Darkest OLED & Forced Dark</h3>
+      True `#000000` OLED dark surfaces paired with GeckoView `PreferredColorScheme.Dark` and Zeno's built-in <b>Forced Dark</b> WebExtension (`zeno-forced-dark`) for websites without native dark themes.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>🔤 Custom Typography</h3>
+      Choose between clean sans-serif, <b>SWISH</b> (Regular & Bold), and <b>Newsreader Serif</b> — applied cohesively across both the browser UI and web pages via the `zeno-serif` extension.
+    </td>
+    <td width="50%" valign="top">
+      <h3>☁️ Zen Sync & Portable Backup</h3>
+      End-to-end encrypted sync (`Hawk` + `RecordCrypto`) for Spaces, Pinned Tabs, Folders, and Essentials, plus one-tap <b>JSON Backup & Restore</b> (`zeno-backup` v1) for everything you configure.
+    </td>
+  </tr>
+</table>
+
+---
+
+## 📱 Visual Tour
+
+> *Note: UI previews below illustrate Zeno's actual Material 3 design tokens, rounded frame geometry, and adaptive sidebar hierarchy.*
+
+### 🏠 Minimal Home Screen & Rounded Card Frame
+
+`HomeCard` wraps the home experience in a translucent rounded surface (`12dp` default, customizable `0–24dp`) next to the Sidebar, keeping your wallpaper subtle and your shortcuts, search bar, and news feed effortlessly reachable.
 
 <div align="center">
-  <img src="docs/images/main-interface-mockup.jpg" alt="Conceptual Mockup of Zeno Main Interface" width="820" />
+  <img src="docs/images/home-screen-mockup.jpg" alt="Zeno Home Screen Mockup" width="840" />
   <br />
-  <sub><em>Conceptual Mockup — Main Interface in Persistent Sidebar mode with rounded page frame.</em></sub>
+  <sub><em>Home Screen — translucent rounded HomeCard, quick shortcuts, search bar, and adaptive Sidebar.</em></sub>
 </div>
 
-### Core Features Overview
+### 🗂️ Main Interface — Persistent Sidebar
+
+On tablets and wide screens, the **Persistent Sidebar** unifies **Spaces**, **Essentials** (up to 12 quick-access tiles), **Pinned Tabs & Folders**, **Open Tabs** (with sleeping & audio badges), **Media Controls**, and an optional **Sidebar Address Bar**.
 
 <div align="center">
-  <img src="docs/images/features-overview.jpg" alt="Conceptual Diagram of Zeno Core Features" width="820" />
+  <img src="docs/images/main-interface-mockup.jpg" alt="Zeno Main Interface Mockup" width="840" />
   <br />
-  <sub><em>Conceptual Diagram — Spaces & Essentials, Zen Sync, Auto-Sleep & Media Controls, and Search Pop-up.</em></sub>
+  <sub><em>Main Interface — Persistent Sidebar mode with rounded page frame and Space accents.</em></sub>
+</div>
+
+### 🧩 Core Capabilities Overview
+
+<div align="center">
+  <img src="docs/images/features-overview.jpg" alt="Zeno Core Features Diagram" width="840" />
+  <br />
+  <sub><em>Architecture of Spaces, Essentials, Zen Sync, Auto-Sleep, Media Controls, and Search Pop-up.</em></sub>
 </div>
 
 ---
 
-## Fullscreen Experience
+## 🎬 Media & Fullscreen
 
-Zeno's `SidebarFullScreen` controller handles **Portrait** and **Landscape** fullscreen differently to balance ergonomics with distraction-free media playback:
+Zeno's `SidebarFullScreen` controller adapts gracefully between **Portrait** and **Landscape** fullscreen so browsing stays ergonomic and video playback stays edge-to-edge:
 
 <div align="center">
-  <img src="docs/images/fullscreen-modes.jpg" alt="Conceptual Mockup of Portrait and Landscape Fullscreen Modes" width="820" />
+  <img src="docs/images/fullscreen-modes.jpg" alt="Portrait vs Landscape Fullscreen Modes" width="840" />
   <br />
-  <sub><em>Conceptual Mockup — Portrait experience (left) vs. true edge-to-edge Landscape fullscreen (right).</em></sub>
+  <sub><em>Portrait browsing with rounded frame (left) vs. true edge-to-edge Landscape fullscreen (right).</em></sub>
 </div>
 
-| Orientation | Behavior | System Bars & Cutouts |
+| Mode | Layout Behavior | System Bars & Cutouts |
 | :--- | :--- | :--- |
-| **Portrait** | Preserves the Sidebar (`Collapsed` or `Auto-Hide`) and the rounded page frame (`12dp` default). | Controlled by **Hide system bars** (`Off`, `Status bar`, or `Both`). Swiping from the top or bottom edge reveals bars transiently (`BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE`). |
-| **Landscape Fullscreen** | When web/video fullscreen is entered in landscape, Zeno hides the Sidebar, frame gutter, and corner mask so content fills the screen edge-to-edge. | Sets a pure `#000000` decor background, enables `LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS` and `FLAG_LAYOUT_NO_LIMITS`, and hides system bars with swipe-to-reveal. Rotating back to portrait restores the saved window state cleanly. |
+| **Portrait** | Keeps the Sidebar (`Collapsed` or `Auto-Hide`) and rounded frame (`12dp` default). | Configurable **Hide system bars** (`Off`, `Status bar`, `Both`) with swipe-to-reveal. |
+| **Landscape Fullscreen** | Hides the Sidebar, gutter, and corner mask so media fills the display. | Pure `#000000` background, `LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS`, and `FLAG_LAYOUT_NO_LIMITS`. Rotating back restores state cleanly. |
 
 ---
 
-## Technologies & Compatibility
+## ⚙️ Customization & Typography
 
-- **Android Compatibility**: Requires **Android 11+ (API 30+)**, targeting **API 37**.
-- **Language & UI**: Kotlin `2.4.20`, Jetpack Compose (`Compose BOM 2026.09.00`), Material 3 (`ZenoTheme`).
-- **Browser Engine**: Mozilla GeckoView (`159.0`) & Mozilla Android Components.
-- **State & Sync**: Unidirectional Data Flow (`mozilla.components.lib.state.Store`) and encrypted Zen Sync (`Hawk` + `RecordCrypto`).
-- **Testing**: JUnit, Robolectric (`testZeno`), AndroidX Test, Espresso, and LeakCanary (debug).
-
----
-
-## Usage Instructions
-
-1. **First-Run Tour**: On first launch, Zeno presents a 3-step tour covering **Spaces**, **Essentials**, and **Sidebar Modes** (you can replay it anytime from **Zeno Settings**).
-2. **Switching Sidebar Modes**: Use the Sidebar menu or **Zeno Settings → Position and size** to switch between `Persistent`, `Collapsed`, and `Auto-Hide`, dock the sidebar `Left` or `Right`, or move the **Address Bar** between the top toolbar and the bottom of the sidebar.
-3. **Managing Spaces & Essentials**: Tap or swipe the Space Header/Icon Row to switch Spaces. Long-press any tab to **Pin to Essentials**, **Pin to this Space**, **Mute/Unmute**, or **Send to Desktop** (when Zen Sync is connected).
-4. **Keyboard Shortcuts** *(hardware keyboard)*:
-   - `Ctrl + Tab` / `Ctrl + Shift + Tab`: Cycle tabs within the current Space.
-   - `Alt + Left` / `Alt + Right`: Navigate back and forward in tab history.
-5. **Backing Up**: Go to **Zeno Settings → Backup** to export or restore your Spaces, Essentials, and Zeno settings as a JSON file.
+- **Customizable Sidebar Handle**: Adjust handle side, size, visibility, and swipe sensitivity.
+- **Drag-and-Reorder Menu**: Tailor the main browser menu to keep only the actions you actually use.
+- **Auto-Sleep**: Automatically unload inactive tabs after `15m`, `30m`, `1h`, or `6h` (never sleeps active, private, or audio-playing tabs).
+- **App Icon Variants**: Switch between curated Zeno launcher icon themes right from settings.
+- **Custom Fonts**: Built-in **SWISH** (Bold & Regular) and **Newsreader Serif** applied cleanly across UI and web content.
+- **Keyboard Shortcuts**:
+  - `Ctrl + Tab` / `Ctrl + Shift + Tab` — Cycle tabs within the current Space.
+  - `Alt + Left` / `Alt + Right` — Navigate back and forward.
 
 ---
 
-## Known Issues & Future Improvements
+## 🏗️ Architecture & Tech Stack
 
-- **Build Resource Requirements**: Building Fenix + Android Components requires substantial RAM and disk space (CI uses 6 GB swap alongside 8 GB RAM and `-Xmx5g`).
-- **Release Brand String Rewriting**: Building release variants requires running `./automation/zeno/prepare.sh --release` so `brand-strings.py` replaces upstream Fenix/Iceraven strings with Zeno.
-- **Future Scope**: Expanding Zen Sync capabilities, additional sidebar customization presets, and continued upstream GeckoView/Fenix rebase alignment.
-
----
-
-## Contributing
-
-Contributions are welcome! Please follow the project's guidelines:
-
-- Review the [Code of Conduct](CODE_OF_CONDUCT.md) and [Security Policy](SECURITY.md).
-- Keep Zeno-specific code inside `app.zeno.browser` and minimize `ZENO-HOOK` additions in upstream files.
-- Open bug reports or feature requests using the templates in [`.github/ISSUE_TEMPLATE/`](.github/ISSUE_TEMPLATE/).
-- Ensure `app:testZenoDebugUnitTest --tests 'app.zeno.browser.*'` and `./automation/zeno/test-brand-strings.sh` pass before opening a pull request.
+| Layer | Technology |
+| :--- | :--- |
+| **Engine** | Mozilla GeckoView (`159.0`) & Android Components |
+| **UI & Design** | Jetpack Compose, Material 3 (`ZenoTheme`), `SidebarMotion` |
+| **Language** | Kotlin `2.4.20` |
+| **Compatibility** | Android 11+ (`minSdk 30`, `targetSdk 37`) |
+| **State Management** | Unidirectional Data Flow (`mozilla.components.lib.state.Store`) |
+| **Built-in Extensions** | `zeno-playback-speed`, `zeno-pip-fullscreen`, `zeno-forced-dark`, `zeno-serif`, uBlock Origin |
+| **Size Optimizations** | R8 `minifyEnabled`, `shrinkResources`, ABI splits (`armeabi-v7a`, `arm64-v8a`, `x86_64`), legacy compressed JNI packaging |
 
 ---
 
-## License
+## 🚀 Quick Start
 
-Licensed under the **Mozilla Public License Version 2.0 (MPL-2.0)**. See [LICENSE](LICENSE) for full terms.
+1. **First-Run Tour**: Walk through the 3-step onboarding for **Spaces**, **Essentials**, and **Sidebar Modes** (replayable anytime in Zeno Settings).
+2. **Choose Your Sidebar**: Open **Zeno Settings → Position and size** to switch between `Persistent`, `Collapsed`, and `Auto-Hide`, dock left or right, or move the address bar.
+3. **Set Up Extensions**: Manage uBlock Origin and recommended video/privacy extensions directly from the Extensions menu.
+4. **Back Up Anytime**: Export your Spaces, Essentials, and preferences to JSON under **Zeno Settings → Backup**.
+
+---
+
+## 🤝 Contributing
+
+Contributions are welcome!
+
+- Read our [Code of Conduct](CODE_OF_CONDUCT.md) and [Security Policy](SECURITY.md).
+- Keep Zeno-specific code inside `app.zeno.browser` and minimize `ZENO-HOOK` additions in upstream Fenix files.
+- Use the templates in [`.github/ISSUE_TEMPLATE/`](.github/ISSUE_TEMPLATE/) for bugs and feature requests.
+
+---
+
+<div align="center">
+
+Licensed under the **Mozilla Public License Version 2.0 (MPL-2.0)** · See [LICENSE](LICENSE) for details.
+
+<sub>Crafted with care for calm, distraction-free browsing on Android.</sub>
+
+</div>

@@ -5,6 +5,7 @@
 package org.mozilla.fenix.components.menu.store
 
 import androidx.annotation.VisibleForTesting
+import app.zeno.browser.SpeedController
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import mozilla.components.lib.state.Middleware
@@ -64,7 +65,7 @@ private fun reducer(state: MenuState, action: MenuAction): MenuState {
 
         is MenuAction.UpdateExtensionState ->
             state.copyWithExtensionMenuState {
-                it.copy(recommendedAddons = action.recommendedAddons)
+                it.copy(recommendedAddons = action.recommendedAddons.filterNot { addon -> addon.id == SpeedController.EXTENSION_ID })
             }
 
         is MenuAction.UpdateWebExtensionBrowserMenuItems ->
@@ -96,14 +97,32 @@ private fun reducer(state: MenuState, action: MenuAction): MenuState {
             state.copyWithExtensionMenuState { extensionState ->
                 extensionState.copy(
                     recommendedAddons = state.extensionMenuState.recommendedAddons.filter { it != action.addon },
-                    availableAddons = state.extensionMenuState.availableAddons.plus(action.addon),
+                    availableAddons = state.extensionMenuState.availableAddons.plus(action.addon).filterNot { it.id == SpeedController.EXTENSION_ID },
                     addonInstallationInProgress = null,
                 )
             }
 
         is MenuAction.UpdateAvailableAddons ->
             state.copyWithExtensionMenuState {
-                it.copy(availableAddons = action.availableAddons)
+                it.copy(availableAddons = action.availableAddons.filterNot { addon -> addon.id == SpeedController.EXTENSION_ID })
+            }
+
+        is MenuAction.ToggleAddon ->
+            state.copyWithExtensionMenuState { extensionState ->
+                val updated =
+                    extensionState.availableAddons.map { addon ->
+                        if (addon.id == action.addon.id) {
+                            addon.copy(
+                                installedState =
+                                    addon.installedState?.copy(enabled = action.enable),
+                            )
+                        } else {
+                            addon
+                        }
+                    }
+                extensionState.copy(
+                    availableAddons = updated,
+                )
             }
 
         is MenuAction.InitializeSummarizationMenuState ->

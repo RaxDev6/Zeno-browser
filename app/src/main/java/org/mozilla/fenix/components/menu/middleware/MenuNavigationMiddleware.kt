@@ -284,8 +284,9 @@ class MenuNavigationMiddleware(
                     )
 
                 is MenuAction.Navigate.DiscoverMoreExtensions ->
-                    store.emitEvent(
-                        NavigationEvent.OpenToBrowser(BrowserNavigationParams(url = AMO_HOMEPAGE_FOR_ANDROID))
+                    navController.nav(
+                        R.id.menuDialogFragment,
+                        MenuDialogFragmentDirections.actionGlobalAddonsManagementFragment(),
                     )
 
                 is MenuAction.Navigate.AddonDetails ->

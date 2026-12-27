@@ -647,7 +647,7 @@ fun SidebarContent(
         LocalLayoutDirection provides if (right) LayoutDirection.Rtl else LayoutDirection.Ltr,
         LocalSidebarSide provides SidebarSideLayout(if (right) -1f else 1f, contentDirection),
         LocalSidebarLook provides state.look,
-        LocalSidebarMotion provides SidebarMotion(state.look.animations),
+        LocalSidebarMotion provides SidebarMotion(effectiveAnimationLevel(androidx.compose.ui.platform.LocalContext.current, state.look.animations)),
     ) {
     // The Sidebar's height, for placing the Flap along the edge.
     var edgeHeightPx by remember { mutableIntStateOf(0) }

@@ -32,7 +32,8 @@ apply from: 'benchmark.gradle'
 def isAppBundle = gradle.startParameter.taskNames.any { it.toLowerCase().contains("bundle") }
 
 def keystoreProperties = new Properties()
-def keystorePropertiesFile = rootProject.file("keystore.properties")
+def userKeystorePropertiesFile = new File(System.getProperty("user.home"), ".android/zeno-key.properties")
+def keystorePropertiesFile = userKeystorePropertiesFile.exists() ? userKeystorePropertiesFile : rootProject.file("keystore.properties")
 if (keystorePropertiesFile.exists()) {
     keystorePropertiesFile.withInputStream { keystoreProperties.load(it) }
 }

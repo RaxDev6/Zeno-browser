@@ -783,6 +783,11 @@ class MenuDialogFragment : BottomSheetDialogFragment() {
                                         onInstallAddonClick = { addon ->
                                             menuStore.dispatch(MenuAction.InstallAddon(addon = addon))
                                         },
+                                        onToggleAddon = { addon, enable ->
+                                            menuStore.dispatch(
+                                                MenuAction.ToggleAddon(addon = addon, enable = enable)
+                                            )
+                                        },
                                         onManageExtensionsMenuClick = {
                                             menuStore.dispatch(MenuAction.Navigate.ManageExtensions)
                                         },

@@ -2361,14 +2361,32 @@ abstract class BaseBrowserFragment :
     final override fun onPictureInPictureModeChanged(isInPipMode: Boolean) {
         if (isInPipMode) MediaState.pictureInPicture.record(NoExtras())
         // ZENO-HOOK: track active PiP per-activity so background-play enforcement keeps PiP video/audio alive,
-        // and hide/restore browser chrome & floating overlays during PiP transitions.
-        app.zeno.browser.ZenoMediaPip.onPictureInPictureModeChanged(isInPipMode, activity)
+        // synchronously hide/restore Sidebar chrome & full-bleed insets (portrait or landscape),
+        // and restore the page cleanly on exit.
+        val hostActivity = activity
+        val wasFullscreen = fullScreenFeature.get()?.isFullScreen == true
+        val shouldExitFullscreen = !isInPipMode && app.zeno.browser.ZenoMediaPip.shouldExitFullscreenOnPipExit()
+        app.zeno.browser.ZenoMediaPip.onPictureInPictureModeChanged(isInPipMode, hostActivity)
         app.zeno.browser.FullscreenOrientationLockOverlay.setHiddenForPip(isInPipMode)
+        app.zeno.browser.SidebarHost.setPipChromeHidden(hostActivity, isInPipMode)
+        if (hostActivity != null) {
+            val stayFullscreen = wasFullscreen && !shouldExitFullscreen
+            app.zeno.browser.SidebarFullScreen.onPipModeChanged(
+                activity = hostActivity,
+                inPipMode = isInPipMode,
+                stillInFullScreen = stayFullscreen,
+            )
+        }
         if (_binding != null && isAdded) {
             if (isInPipMode) {
                 expandBrowserView()
-            } else if (fullScreenFeature.get()?.isFullScreen != true) {
-                collapseBrowserView()
+            } else {
+                if (shouldExitFullscreen && wasFullscreen) {
+                    fullScreenFeature.onBackPressed()
+                }
+                if (fullScreenFeature.get()?.isFullScreen != true) {
+                    collapseBrowserView()
+                }
             }
         }
         // ZENO-HOOK-END
@@ -2618,7 +2636,10 @@ abstract class BaseBrowserFragment :
             }
         }
 
-        if (findInPageIntegration.get()?.isFeatureActive != true && fullScreenFeature.get()?.isFullScreen != true) {
+        if (findInPageIntegration.get()?.isFeatureActive != true &&
+            fullScreenFeature.get()?.isFullScreen != true &&
+            activity?.isInPictureInPictureMode != true
+        ) {
             _browserToolbar?.let {
                 onUpdateToolbarForConfigurationChange(it)
             }

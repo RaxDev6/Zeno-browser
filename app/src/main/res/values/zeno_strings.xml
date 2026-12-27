@@ -820,16 +820,10 @@
 
     <!-- 3-dot Menu Media Settings & Fullscreen Orientation Lock -->
     <string name="zeno_menu_media_speed_summary">Speed: %1$s (Default: %2$s)</string>
-    <string name="zeno_menu_playback_speed">Playback speed</string>
-    <string name="zeno_menu_default_speed_label">Default: %1$s</string>
-    <string name="zeno_menu_default_speed_saved">Default speed: %1$s</string>
-    <string name="zeno_menu_set_as_default">Set as default</string>
     <string name="zeno_fullscreen_orientation_lock">Lock screen orientation</string>
     <string name="zeno_fullscreen_orientation_unlock">Unlock screen orientation</string>
-    <string name="zeno_fullscreen_playback_speed">Playback speed</string>
     <string name="zeno_fullscreen_enter_pip">Picture-in-Picture</string>
-    <string name="zeno_playback_speed_drm_unsupported">Playback speed isn\'t supported by this protected video player</string>
-    <string name="zeno_playback_speed_unsupported">This video player doesn\'t support changing playback speed</string>
+    <string name="zeno_pip_fullscreen_required">Put the video in fullscreen first for Pop-up Play</string>
     <string name="zeno_media_open_youtube_title">Open YouTube links in Zeno</string>
     <string name="zeno_media_block_shorts_title">Block YouTube Shorts</string>
     <string name="zeno_media_block_shorts_summary">Blocks Shorts from the home page, trending page and search results on youtube.com.</string>
@@ -985,25 +979,6 @@
     <string name="zeno_customize_menu_hide_item">Hide item</string>
     <string name="zeno_customize_menu_show_item">Show item</string>
 
-    <!-- Custom Playback Speed -->
-    <string name="zeno_playback_speed_custom">Custom</string>
-    <string name="zeno_playback_speed_custom_title">Custom playback speed</string>
-    <string name="zeno_playback_speed_custom_apply">Apply</string>
-    <string name="zeno_playback_speed_custom_hint">0.25 – 4.0</string>
-    <string name="zeno_playback_speed_presets_title">Fullscreen speed options</string>
-    <string name="zeno_playback_speed_presets_summary">Add, remove, or reorder the speeds shown in the fullscreen selector. 1.0x is always kept as default.</string>
-    <string name="zeno_playback_speed_add_preset">Add speed</string>
-    <string name="zeno_playback_speed_reset_default">Reset to default</string>
-    <string name="zeno_playback_speed_move_up">Move up</string>
-    <string name="zeno_playback_speed_move_down">Move down</string>
-    <string name="zeno_playback_speed_remove">Remove</string>
-    <string name="zeno_playback_speed_site_title">Per-website speeds</string>
-    <string name="zeno_playback_speed_site_summary">Save a custom playback speed for specific websites.</string>
-    <string name="zeno_playback_speed_site_empty">No website-specific speeds saved.</string>
-    <string name="zeno_playback_speed_site_add">Add site rule</string>
-    <string name="zeno_playback_speed_site_host_hint">Website (e.g. youtube.com)</string>
-    <string name="zeno_playback_speed_drm_status_note">Protected (DRM) player restricted playback rate; actual speed is %1$s.</string>
-    <string name="zeno_playback_speed_status_note">This player kept playback speed at %1$s.</string>
     <!-- Sidebar Handle Customization -->
     <string name="zeno_handle_section_title">Sidebar handle</string>
     <string name="zeno_handle_visibility_title">Visibility mode</string>
@@ -1066,4 +1041,8 @@
     <string name="zeno_google_sorry_subtitle">Try this search with another engine</string>
     <string name="zeno_google_sorry_set_default">Set as default</string>
     <string name="zeno_google_sorry_dismiss">Dismiss</string>
+
+    <!-- 3-dot menu extension status -->
+    <string name="zeno_extension_active">Active</string>
+    <string name="zeno_extension_inactive">Inactive</string>
 </resources>

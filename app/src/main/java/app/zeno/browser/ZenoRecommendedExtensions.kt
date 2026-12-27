@@ -171,7 +171,7 @@ object ZenoRecommendedExtensions {
 
     /**
      * Tracks whether the user has actually installed and enabled the official Global Speed
-     * extension so [ZenoMediaControlsFeature] can avoid conflicting automatic speed rules.
+     * extension.
      */
     @Volatile
     var isGlobalSpeedActive: Boolean = false

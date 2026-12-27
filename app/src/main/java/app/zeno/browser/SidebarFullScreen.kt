@@ -32,22 +32,29 @@ import mozilla.components.support.ktx.android.content.isEdgeToEdgeDisabled
  * `ZENO-HOOK` then.
  *
  * Also manages true edge-to-edge immersive fullscreen strictly for **landscape** web/video
- * fullscreen mode so the Sidebar, rounded frame gutter, corner mask, and system bar background
- * bitmap do not leave visible borders or edge strips. Portrait mode is left untouched.
+ * fullscreen and **Picture-in-Picture** (portrait or landscape) so the Sidebar, rounded frame
+ * gutter, corner mask, persistent system-bar padding, and `FLAG_LAYOUT_NO_LIMITS` do not leave
+ * visible borders or corrupt the layout on exit.
  */
 object SidebarFullScreen {
     private data class SavedWindowState(
         val decorBackground: Drawable?,
         val cutoutMode: Int?,
+        val hadLayoutNoLimits: Boolean,
+        val contentPaddingLeft: Int,
+        val contentPaddingTop: Int,
+        val contentPaddingRight: Int,
+        val contentPaddingBottom: Int,
     )
 
     private val savedLandscapeStates = WeakHashMap<Activity, SavedWindowState>()
+    private val pipActiveActivities = WeakHashMap<Activity, Boolean>()
     private val _landscapeFullScreen = MutableStateFlow(false)
 
-    /** True only while the browser is in fullscreen mode AND in landscape orientation. */
+    /** True while the browser is in landscape fullscreen or Picture-in-Picture full-bleed mode. */
     val landscapeFullScreen: StateFlow<Boolean> = _landscapeFullScreen.asStateFlow()
 
-    /** Whether [activity] currently has landscape-only immersive fullscreen overrides applied. */
+    /** Whether [activity] currently has full-bleed immersive overrides applied. */
     fun isLandscapeFullScreenActive(activity: Activity?): Boolean =
         activity != null && savedLandscapeStates.containsKey(activity)
 
@@ -80,14 +87,42 @@ object SidebarFullScreen {
     }
 
     /**
+     * Ensures full-bleed zero-inset window layout during Picture-in-Picture (portrait or landscape),
+     * and restores saved window state when leaving PiP if landscape fullscreen is not still active.
+     */
+    fun onPipModeChanged(
+        activity: Activity,
+        inPipMode: Boolean,
+        stillInFullScreen: Boolean,
+    ) {
+        if (inPipMode) {
+            pipActiveActivities[activity] = true
+            enterLandscapeFullScreen(activity)
+        } else {
+            pipActiveActivities.remove(activity)
+            val stayFullBleed =
+                stillInFullScreen &&
+                    activity.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+            if (!stayFullBleed) {
+                exitLandscapeFullScreen(activity, restoreCutoutMode = true)
+                reapply(activity)
+            }
+        }
+    }
+
+    /**
      * Updates landscape-only immersive fullscreen state when web/video fullscreen changes.
-     * In portrait orientation, this is a no-op on enter and only restores if landscape overrides
-     * were previously applied.
+     * In portrait orientation, this is a no-op on enter and only restores if overrides were
+     * previously applied (unless PiP is currently active).
      */
     fun onFullScreenChanged(
         activity: Activity,
         inFullScreen: Boolean,
     ) {
+        if (pipActiveActivities[activity] == true) {
+            enterLandscapeFullScreen(activity)
+            return
+        }
         if (inFullScreen && activity.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) {
             enterLandscapeFullScreen(activity)
         } else {
@@ -104,6 +139,10 @@ object SidebarFullScreen {
         newConfig: Configuration,
         reapplyBarTheme: (() -> Unit)? = null,
     ) {
+        if (pipActiveActivities[activity] == true) {
+            enterLandscapeFullScreen(activity)
+            return
+        }
         if (newConfig.orientation == Configuration.ORIENTATION_LANDSCAPE) {
             enterLandscapeFullScreen(activity)
         } else if (exitLandscapeFullScreen(activity, restoreCutoutMode = true)) {
@@ -124,15 +163,22 @@ object SidebarFullScreen {
                 } else {
                     null
                 }
+            val hadNoLimits =
+                (window.attributes.flags and WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS) != 0
             savedLandscapeStates[activity] =
                 SavedWindowState(
                     decorBackground = decorView.background,
                     cutoutMode = previousCutoutMode,
+                    hadLayoutNoLimits = hadNoLimits,
+                    contentPaddingLeft = contentView?.paddingLeft ?: 0,
+                    contentPaddingTop = contentView?.paddingTop ?: 0,
+                    contentPaddingRight = contentView?.paddingRight ?: 0,
+                    contentPaddingBottom = contentView?.paddingBottom ?: 0,
                 )
         }
 
         // Remove the decorView insets background listener installed by setSystemBarsBackground()
-        // so it cannot paint white/grey/frame-color edge strips in landscape fullscreen.
+        // so it cannot paint white/grey/frame-color edge strips in fullscreen or PiP.
         ViewCompat.setOnApplyWindowInsetsListener(decorView, null)
         decorView.background = ColorDrawable(Color.BLACK)
 
@@ -158,7 +204,7 @@ object SidebarFullScreen {
 
     /**
      * Restores window state saved by [enterLandscapeFullScreen].
-     * Returns true if landscape overrides were active and restored, false otherwise.
+     * Returns true if overrides were active and restored, false otherwise.
      */
     private fun exitLandscapeFullScreen(
         activity: Activity,
@@ -171,6 +217,10 @@ object SidebarFullScreen {
 
         decorView?.background = saved.decorBackground
 
+        if (window != null && !saved.hadLayoutNoLimits) {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS)
+        }
+
         if (restoreCutoutMode &&
             saved.cutoutMode != null &&
             window != null &&
@@ -182,7 +232,15 @@ object SidebarFullScreen {
             window.attributes = lp
         }
 
-        contentView?.let { ViewCompat.requestApplyInsets(it) }
+        contentView?.let {
+            it.setPadding(
+                saved.contentPaddingLeft,
+                saved.contentPaddingTop,
+                saved.contentPaddingRight,
+                saved.contentPaddingBottom,
+            )
+            ViewCompat.requestApplyInsets(it)
+        }
 
         _landscapeFullScreen.value = false
         return true

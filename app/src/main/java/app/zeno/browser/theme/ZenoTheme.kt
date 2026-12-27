@@ -133,14 +133,14 @@ object ZenoMotion {
     /** Movement of something already on screen. */
     val EaseInOutStrong: Easing = CubicBezierEasing(0.77f, 0f, 0.175f, 1f)
 
-    /** Old selection fill fading out. */
-    const val SELECTION_FADE_MS = 120
+    /** Old selection fill fading out (tab switch). */
+    const val SELECTION_FADE_MS = 200
 
     /** A new tab entering the Tab List (placement + fade). */
-    const val ITEM_ENTER_MS = 180
+    const val ITEM_ENTER_MS = 220
 
     /** Other tabs sliding to close the gap after a close, or to make room. */
-    const val ITEM_PLACEMENT_MS = 200
+    const val ITEM_PLACEMENT_MS = 220
 
     /** Sidebar width change between Persistent and Collapsed. */
     const val MODE_CHANGE_MS = 220

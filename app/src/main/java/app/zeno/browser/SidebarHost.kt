@@ -4,6 +4,7 @@
 
 package app.zeno.browser
 
+import android.app.Activity
 import app.zeno.browser.sync.withPendingSends
 
 import androidx.lifecycle.LifecycleEventObserver
@@ -193,6 +194,17 @@ internal fun rememberSidebarUiState(
     }
 
 object SidebarHost {
+    private val pipChromeListeners = java.util.WeakHashMap<Activity, (Boolean) -> Unit>()
+
+    /** Synchronously hides or restores Sidebar chrome and frame margins during PiP transitions. */
+    fun setPipChromeHidden(
+        activity: android.app.Activity?,
+        hidden: Boolean,
+    ) {
+        if (activity == null) return
+        pipChromeListeners[activity]?.invoke(hidden)
+    }
+
     fun install(
         activity: HomeActivity,
         contentContainer: View,
@@ -215,12 +227,14 @@ object SidebarHost {
         var dockedWidthPx = 0
         var framed = false
         var landscapeFullScreen = SidebarFullScreen.landscapeFullScreen.value
+        var pipChromeHidden = activity.isInPictureInPictureMode
         var lastFrameBackground: GradientDrawable? = null
         var side = SidebarSide.Left
         var cornerRadiusDp = PreferencesSidebarModeStore.get(activity).frameCornerRadius.value
 
         fun applyFrame() {
-            val effectiveDockedWidth = if (landscapeFullScreen) 0 else dockedWidthPx
+            val hideChrome = landscapeFullScreen || pipChromeHidden
+            val effectiveDockedWidth = if (hideChrome) 0 else dockedWidthPx
             val insets = frameInsets(effectiveDockedWidth, gutterPx = 0, framed = false, side = side)
             if (contentParams.marginStart != insets.start || contentParams.topMargin != insets.top ||
                 contentParams.marginEnd != insets.end || contentParams.bottomMargin != insets.bottom
@@ -234,7 +248,7 @@ object SidebarHost {
                 contentContainer.layoutParams = contentParams
                 cornerMask.layoutParams = maskParams
             }
-            frame.background = if (framed && !landscapeFullScreen) lastFrameBackground else null
+            frame.background = if (framed && !hideChrome) lastFrameBackground else null
             cornerMask.radius = 0f
             cornerMask.visibility = View.GONE
             SidebarGate.frameLook.value = FrameLook(framed = false, color = cornerMask.frameColor, radiusPx = 0f)
@@ -344,6 +358,15 @@ object SidebarHost {
                 sorryBanner.visibility = if (visibleUrl != null) View.VISIBLE else View.GONE
             }
         }
+        // Register synchronous PiP chrome toggle so sidebar margins clear on the exact PiP entry frame.
+        pipChromeListeners[activity] = { hidden ->
+            pipChromeHidden = hidden
+            sidebar.visibility = if (hidden || landscapeFullScreen) View.GONE else View.VISIBLE
+            if (hidden) {
+                sorryBanner.visibility = View.GONE
+            }
+            applyFrame()
+        }
         // Hide the Sidebar and frame during landscape web/video fullscreen or Picture-in-Picture.
         activity.lifecycleScope.launch {
             kotlinx.coroutines.flow.combine(
@@ -352,7 +375,7 @@ object SidebarHost {
             ) { fullScreen, inPip -> fullScreen || inPip }
                 .collect { active ->
                     landscapeFullScreen = active
-                    sidebar.visibility = if (active) View.GONE else View.VISIBLE
+                    sidebar.visibility = if (active || pipChromeHidden) View.GONE else View.VISIBLE
                     applyFrame()
                 }
         }
@@ -662,11 +685,15 @@ private fun SidebarRoot(
     val handler =
         remember(activity) {
             SidebarIntentHandler(
-                selectTab = { tabId -> components.useCases.tabsUseCases.selectTab(tabId) },
+                selectTab = { tabId ->
+                    animateTabTransition(activity, TabTransitionKind.Switch)
+                    components.useCases.tabsUseCases.selectTab(tabId)
+                },
                 openNewTab = { private -> openNewTab(activity, private) },
                 openSpaceHome = { openNewTab(activity, private = false, focus = false) },
                 closeTab = { tabId ->
                     val current = components.core.store.state
+                    animateTabTransition(activity, TabTransitionKind.Close)
                     ZenoSplitTab.onTabClosed(tabId, current.tabs, current.selectedTabId, activity.browsingModeManager.mode.isPrivate)
                     components.useCases.tabsUseCases.removeTab(tabId)
                 },
@@ -1064,7 +1091,8 @@ private fun SidebarRoot(
                     )
                 }
             // The pop-up lives outside the Sidebar's content: give it the Animations setting too.
-            CompositionLocalProvider(app.zeno.browser.ui.LocalSidebarMotion provides app.zeno.browser.ui.SidebarMotion(animations)) {
+            val effectiveLevel = app.zeno.browser.ui.effectiveAnimationLevel(activity, animations)
+            CompositionLocalProvider(app.zeno.browser.ui.LocalSidebarMotion provides app.zeno.browser.ui.SidebarMotion(effectiveLevel)) {
             app.zeno.browser.ui.SearchPopup(
                 request = request,
                 providers = providers,
@@ -1253,6 +1281,77 @@ private fun switchBrowsingMode(
     }
 }
 
+private enum class TabTransitionKind { Open, Close, Switch }
+
+private val tabTransitionInterpolator = android.view.animation.PathInterpolator(0.23f, 1f, 0.32f, 1f)
+
+/**
+ * Plays a smooth, zero-flicker 200-240 ms transition on the browser content container when opening,
+ * closing, or switching tabs. Never tears down GeckoView/SurfaceView and respects both Zeno's
+ * animation setting and Android's system reduced-animation scale.
+ */
+private fun animateTabTransition(
+    activity: HomeActivity,
+    kind: TabTransitionKind,
+) {
+    val userLevel = PreferencesSidebarModeStore.get(activity).animations.value
+    val level = app.zeno.browser.ui.effectiveAnimationLevel(activity, userLevel)
+    if (level == AnimationLevel.Off) return
+
+    val target = activity.findViewById<View>(R.id.container) ?: return
+    target.animate().cancel()
+
+    val density = activity.resources.displayMetrics.density
+    val reduced = level == AnimationLevel.Reduced
+    val durationMs =
+        when (kind) {
+            TabTransitionKind.Open -> if (reduced) 150L else 230L
+            TabTransitionKind.Close -> if (reduced) 140L else 200L
+            TabTransitionKind.Switch -> if (reduced) 140L else 210L
+        }
+
+    // Keep alpha well above 0 so no black/blank flash ever appears during GeckoView surface swaps.
+    target.alpha = if (kind == TabTransitionKind.Open) 0.80f else 0.88f
+    if (!reduced) {
+        when (kind) {
+            TabTransitionKind.Open -> {
+                target.scaleX = 0.98f
+                target.scaleY = 0.98f
+                target.translationY = 14f * density
+            }
+            TabTransitionKind.Close -> {
+                target.scaleX = 1.015f
+                target.scaleY = 1.015f
+                target.translationY = -8f * density
+            }
+            TabTransitionKind.Switch -> {
+                target.scaleX = 0.992f
+                target.scaleY = 0.992f
+                target.translationY = 0f
+            }
+        }
+    } else {
+        target.scaleX = 1f
+        target.scaleY = 1f
+        target.translationY = 0f
+    }
+
+    target.animate()
+        .alpha(1f)
+        .scaleX(1f)
+        .scaleY(1f)
+        .translationY(0f)
+        .setDuration(durationMs)
+        .setInterpolator(tabTransitionInterpolator)
+        .withEndAction {
+            target.alpha = 1f
+            target.scaleX = 1f
+            target.scaleY = 1f
+            target.translationY = 0f
+        }
+        .start()
+}
+
 /** Mirrors the Tab Strip's New Tab behaviour so both open tabs the same way. */
 private fun openNewTab(
     activity: HomeActivity,
@@ -1260,6 +1359,7 @@ private fun openNewTab(
     // Whether to start typing, as Fenix does for a new tab; not for an empty Space's home page.
     focus: Boolean = true,
 ) {
+    animateTabTransition(activity, TabTransitionKind.Open)
     val settings = activity.components.settings
     if (settings.enableHomepageAsNewTab) {
         activity.components.useCases.fenixBrowserUseCases.addNewHomepageTab(private = private)

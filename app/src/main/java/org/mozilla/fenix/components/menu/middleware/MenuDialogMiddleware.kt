@@ -119,6 +119,7 @@ class MenuDialogMiddleware(
             is MenuAction.OpenInFirefox -> openInFirefox(store)
             is MenuAction.InstallAddon -> installAddon(store, action.addon)
             is MenuAction.InstallAddonSuccess -> installAddonSuccess(store)
+            is MenuAction.ToggleAddon -> toggleAddon(store, action.addon, action.enable)
             is MenuAction.CustomMenuItemAction -> customMenuItemAction(store, action.intent, action.url)
             is MenuAction.CustomizeReaderView -> customizeReaderView(store)
             is MenuAction.OnSummarizationMenuExposed -> cacheMenuExposure(store)
@@ -202,7 +203,8 @@ class MenuDialogMiddleware(
             val addons = addonManager.getAddons()
             ZenoRecommendedExtensions.updateGlobalSpeedInstalledState(addons)
 
-            store.dispatch(MenuAction.UpdateAvailableAddons(addons.filter { it.isInstalled() && it.isEnabled() }))
+            // Include both active and inactive installed extensions so users can toggle them from the 3-dot menu.
+            store.dispatch(MenuAction.UpdateAvailableAddons(addons.filter { it.isInstalled() }))
 
             if (addons.any { it.isInstalled() }) {
                 return@launch
@@ -219,6 +221,48 @@ class MenuDialogMiddleware(
             }
         } catch (e: AddonManagerException) {
             logger.error("Failed to query extensions", e)
+        }
+    }
+
+    private fun toggleAddon(
+        store: Store<MenuState, MenuAction>,
+        addon: Addon,
+        enable: Boolean,
+    ) {
+        val onResult: (Addon) -> Unit = { updatedAddon ->
+            scope.launch {
+                val refreshed =
+                    runCatching { addonManager.getAddons().filter { it.isInstalled() } }
+                        .getOrElse {
+                            store.state.extensionMenuState.availableAddons.map {
+                                if (it.id == updatedAddon.id) updatedAddon else it
+                            }
+                        }
+                ZenoRecommendedExtensions.updateGlobalSpeedInstalledState(refreshed)
+                store.dispatch(MenuAction.UpdateAvailableAddons(refreshed))
+            }
+        }
+        val onError: (Throwable) -> Unit = { throwable ->
+            logger.error("Failed to toggle extension ${addon.id} (enable=$enable)", throwable)
+            scope.launch {
+                val refreshed = runCatching { addonManager.getAddons().filter { it.isInstalled() } }.getOrNull()
+                if (refreshed != null) {
+                    store.dispatch(MenuAction.UpdateAvailableAddons(refreshed))
+                }
+            }
+        }
+        if (enable) {
+            addonManager.enableAddon(
+                addon = addon,
+                onSuccess = onResult,
+                onError = onError,
+            )
+        } else {
+            addonManager.disableAddon(
+                addon = addon,
+                onSuccess = onResult,
+                onError = onError,
+            )
         }
     }
 

@@ -128,8 +128,9 @@ class ExtensionsMenuItemProvider(
                 return
             }
 
-        val installed = addons.filter { it.isInstalled() }
-        ZenoRecommendedExtensions.updateGlobalSpeedInstalledState(addons)
+        val userAddons = addons.filterNot { it.id == app.zeno.browser.SpeedController.EXTENSION_ID }
+        val installed = userAddons.filter { it.isInstalled() }
+        ZenoRecommendedExtensions.updateGlobalSpeedInstalledState(userAddons)
 
         extensions.update {
             it.copy(
@@ -140,7 +141,7 @@ class ExtensionsMenuItemProvider(
                     when (installed.isEmpty()) {
                         true ->
                             ZenoRecommendedExtensions.prependGlobalSpeedIfMissing(
-                                recommendedAddons = addons.shuffled(),
+                                recommendedAddons = userAddons.shuffled(),
                                 maxItems = NUMBER_OF_RECOMMENDED_ADDONS_TO_SHOW,
                             ).map { addon ->
                                 addon.toMenuAddon()
@@ -190,14 +191,8 @@ class ExtensionsMenuItemProvider(
 
             is MenuAction.WebExtensionActionClicked -> clickExtensionAction(event, menu)
 
-            MenuAction.Navigate.DiscoverMoreExtensions -> {
-                menu.dismiss()
-                fenixBrowserUseCases.loadUrlOrSearch(
-                    searchTermOrURL = AMO_HOMEPAGE_FOR_ANDROID,
-                    newTab = true,
-                    private = appStore.state.mode.isPrivate,
-                )
-            }
+            MenuAction.Navigate.DiscoverMoreExtensions ->
+                menu.navigate(NavGraphDirections.actionGlobalAddonsManagementFragment())
 
             else -> Unit
         }

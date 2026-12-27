@@ -1,5 +1,14 @@
 (function () {
   if (window !== window.top || window.__zenoNightModeInitialized) return;
+  try {
+    const host = (window.location && window.location.hostname || "").toLowerCase();
+    const path = (window.location && window.location.pathname || "").toLowerCase();
+    if (host === "recaptcha.net" || host.endsWith(".recaptcha.net")) return;
+    if ((host === "gstatic.com" || host.endsWith(".gstatic.com")) && path.startsWith("/recaptcha")) return;
+    if (/^(?:www\.)?google\.[a-z.]{2,}$/.test(host) && (path.startsWith("/sorry") || path.startsWith("/recaptcha"))) {
+      return;
+    }
+  } catch (_) {}
   window.__zenoNightModeInitialized = true;
 
   const STYLE_ID = "zeno-forced-dark-style";

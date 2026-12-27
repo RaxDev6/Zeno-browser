@@ -408,6 +408,7 @@ private fun ZenoMenuItemId.labelRes(): Int =
         ZenoMenuItemId.LIBRARY -> R.string.zeno_customize_menu_library
         ZenoMenuItemId.ZENO_CONTROLS -> R.string.zeno_customize_menu_zeno_controls
         ZenoMenuItemId.MEDIA -> R.string.zeno_media_settings_title
+        ZenoMenuItemId.PLAYBACK_SPEED -> R.string.zeno_playback_speed_title
         ZenoMenuItemId.ACCOUNT -> R.string.zeno_zen_sync
         ZenoMenuItemId.GOOGLE_AI_MODE -> R.string.zeno_google_ai_mode
         ZenoMenuItemId.CUSTOMIZE_HOMEPAGE -> R.string.browser_menu_customize_homepage
@@ -424,6 +425,7 @@ private fun ZenoMenuItemId.iconRes(): Int =
         ZenoMenuItemId.LIBRARY -> iconsR.drawable.mozac_ic_bookmark_tray_fill_24
         ZenoMenuItemId.ZENO_CONTROLS -> R.drawable.zeno_ic_sidebar_persistent_24
         ZenoMenuItemId.MEDIA -> iconsR.drawable.mozac_ic_play_fill_24
+        ZenoMenuItemId.PLAYBACK_SPEED -> iconsR.drawable.mozac_ic_play_fill_24
         ZenoMenuItemId.ACCOUNT -> iconsR.drawable.mozac_ic_avatar_circle_24
         ZenoMenuItemId.GOOGLE_AI_MODE -> R.drawable.zeno_ic_google_ai_24
         ZenoMenuItemId.CUSTOMIZE_HOMEPAGE -> iconsR.drawable.mozac_ic_home_24

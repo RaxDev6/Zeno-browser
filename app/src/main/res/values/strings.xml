@@ -2,6 +2,11 @@
    - License, v. 2.0. If a copy of the MPL was not distributed with this
    - file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
 <resources xmlns:tools="http://schemas.android.com/tools"  xmlns:moz="http://mozac.org/tools">
+    <string name="zeno_playback_speed_title">Playback speed</string>
+    <string name="zeno_playback_speed_reset">Reset</string>
+    <string name="zeno_playback_speed_done">Done</string>
+    <string name="zeno_fullscreen_lock_orientation">Lock screen orientation</string>
+    <string name="zeno_fullscreen_unlock_orientation">Unlock screen orientation</string>
     <!-- Preference for add-ons custom source -->
     <string name="preferences_addons_customization">Configure custom add-ons source</string>
     <!-- Placeholder text shown in the search bar before a user enters text -->

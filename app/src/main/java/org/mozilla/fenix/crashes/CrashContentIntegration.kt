@@ -97,6 +97,9 @@ class CrashContentIntegration(
     private val crashReporterView: CrashContentView?
         get() = viewProvider?.invoke()
 
+    // Guard against reload loops if a tab crashes repeatedly on the same page.
+    private val autoRestoredTabIds = mutableSetOf<String>()
+
     override fun start() {
         scope = CoroutineScope(dispatcher + SupervisorJob())
         scope.launch {
@@ -106,6 +109,11 @@ class CrashContentIntegration(
                 .distinctUntilChangedBy { tab -> tab.engineState.crashed }
                 .collect { tab ->
                     if (tab.engineState.crashed) {
+                        if (autoRestoredTabIds.add(tab.id)) {
+                            components.useCases.sessionUseCases.crashRecovery.invoke(listOf(tab.id))
+                            return@collect
+                        }
+
                         toolbar.expand()
 
                         crashReporterView?.apply {

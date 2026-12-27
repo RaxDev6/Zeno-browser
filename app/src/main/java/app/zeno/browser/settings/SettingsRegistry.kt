@@ -89,7 +89,7 @@ object SettingsRegistry {
             // BROWSER FEATURES
             SettingEntrySpec(R.string.pref_key_addons, SettingsGroup.BROWSER_FEATURES, listOf("extensions", "addons", "add-ons", "plugins")),
             SettingEntrySpec(R.string.pref_key_downloads, SettingsGroup.BROWSER_FEATURES, listOf("downloads", "download manager", "storage", "files")),
-            SettingEntrySpec(R.string.pref_key_zeno_media, SettingsGroup.BROWSER_FEATURES, listOf("media", "playback", "background play", "pip", "picture in picture", "speed", "widevine", "drm", "youtube", "shorts")),
+            SettingEntrySpec(R.string.pref_key_zeno_media, SettingsGroup.BROWSER_FEATURES, listOf("media", "playback", "background play", "pip", "picture in picture", "widevine", "drm", "youtube", "shorts")),
             SettingEntrySpec(R.string.pref_key_open_links_in_apps, SettingsGroup.BROWSER_FEATURES, listOf("open links", "external apps", "default app")),
             SettingEntrySpec(R.string.pref_key_zeno_sync_settings, SettingsGroup.BROWSER_FEATURES, listOf("zen sync", "sync", "desktop", "spaces")),
             SettingEntrySpec(R.string.pref_key_zeno_backup, SettingsGroup.BROWSER_FEATURES, listOf("backup", "export", "import", "restore")),

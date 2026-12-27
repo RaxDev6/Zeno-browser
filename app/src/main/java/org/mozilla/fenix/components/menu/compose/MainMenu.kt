@@ -25,13 +25,21 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -233,6 +241,7 @@ fun MainMenu(
     var draggedItemId by remember { mutableStateOf<app.zeno.browser.ZenoMenuItemId?>(null) }
     var dragOffsetY by remember { mutableFloatStateOf(0f) }
     val itemHeights = remember { mutableStateMapOf<app.zeno.browser.ZenoMenuItemId, Int>() }
+    var showPlaybackSpeedDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(isCustomizing) {
         if (!isCustomizing) {
@@ -345,6 +354,7 @@ fun MainMenu(
                 app.zeno.browser.ZenoMenuItemId.LIBRARY,
                 app.zeno.browser.ZenoMenuItemId.ZENO_CONTROLS,
                 app.zeno.browser.ZenoMenuItemId.MEDIA,
+                app.zeno.browser.ZenoMenuItemId.PLAYBACK_SPEED,
                 app.zeno.browser.ZenoMenuItemId.ACCOUNT,
                 app.zeno.browser.ZenoMenuItemId.SETTINGS,
                 -> true
@@ -367,6 +377,7 @@ fun MainMenu(
                 app.zeno.browser.ZenoMenuItemId.LIBRARY,
                 app.zeno.browser.ZenoMenuItemId.ZENO_CONTROLS,
                 app.zeno.browser.ZenoMenuItemId.MEDIA,
+                app.zeno.browser.ZenoMenuItemId.PLAYBACK_SPEED,
                 -> false
             }
         }
@@ -612,11 +623,16 @@ fun MainMenu(
                                 app.zeno.browser.ui.ZenoMenuGroup(onChosen = onZenoEntryChosen)
                             }
                             app.zeno.browser.ZenoMenuItemId.MEDIA -> {
-                                // ZENO-HOOK: Dedicated Media settings card opening ZenoMediaSettingsFragment directly,
-                                // plus an inline Playback speed toggle on tab pages for portrait playback.
+                                // ZENO-HOOK: Dedicated Media settings card opening ZenoMediaSettingsFragment directly.
                                 app.zeno.browser.ui.ZenoMediaSettingsCard(
-                                    showPlaybackSpeed = accessPoint == MenuAccessPoint.Browser,
                                     onClick = onZenoMediaSettingsClick,
+                                )
+                            }
+                            app.zeno.browser.ZenoMenuItemId.PLAYBACK_SPEED -> {
+                                MenuItem(
+                                    label = stringResource(R.string.zeno_playback_speed_title),
+                                    beforeIconPainter = painterResource(id = iconsR.drawable.mozac_ic_play_fill_24),
+                                    onClick = { showPlaybackSpeedDialog = true },
                                 )
                             }
                             app.zeno.browser.ZenoMenuItemId.ACCOUNT -> {
@@ -727,6 +743,9 @@ fun MainMenu(
 
         if (showQuitMenu) {
             QuitMenuGroup(onQuitMenuClick = onQuitMenuClick)
+        }
+        if (showPlaybackSpeedDialog) {
+            app.zeno.browser.ui.PlaybackSpeedDialog(onDismiss = { showPlaybackSpeedDialog = false })
         }
     }
 }
@@ -1141,20 +1160,26 @@ internal fun Addons(
     onAddonSettingsClick: (Addon) -> Unit,
     onAddonClick: (Addon) -> Unit,
     onInstallAddonClick: (Addon) -> Unit,
+    onToggleAddon: (Addon, Boolean) -> Unit = { _, _ -> },
     onManageExtensionsMenuClick: () -> Unit,
     onDiscoverMoreExtensionsMenuClick: () -> Unit,
     onWebExtensionMenuItemClick: () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        if (accessPoint == MenuAccessPoint.Home && availableAddons.isNotEmpty()) {
-            AddonsMenuItems(
+        if (availableAddons.isNotEmpty()) {
+            InstalledExtensionsToggleList(
+                accessPoint = accessPoint,
                 availableAddons = availableAddons,
-                iconPainter = painterResource(id = iconsR.drawable.mozac_ic_settings_24),
-                onClick = {
-                    onWebExtensionMenuItemClick()
-                    onAddonClick(it)
+                webExtensionMenuItems = webExtensionMenuItems,
+                onAddonClick = { addon, actionItem ->
+                    if (accessPoint == MenuAccessPoint.Browser && addon.isEnabled() && actionItem != null) {
+                        onWebExtensionMenuItemClick()
+                        actionItem.onClick()
+                    } else {
+                        onAddonSettingsClick(addon)
+                    }
                 },
-                onIconClick = { onAddonSettingsClick(it) },
+                onToggleAddon = onToggleAddon,
             )
         } else if (accessPoint == MenuAccessPoint.Browser && webExtensionMenuItems.isNotEmpty()) {
             WebExtensionMenuItems(
@@ -1185,6 +1210,118 @@ internal fun Addons(
                 onDiscoverMoreExtensionsMenuClick,
                 stringResource(id = R.string.browser_menu_discover_more_extensions),
             )
+        }
+    }
+}
+
+@Composable
+private fun InstalledExtensionsToggleList(
+    accessPoint: MenuAccessPoint,
+    availableAddons: List<Addon>,
+    webExtensionMenuItems: Map<WebExtensionMenuItem, Addon?>,
+    onAddonClick: (Addon, WebExtensionMenuItem?) -> Unit,
+    onToggleAddon: (Addon, Boolean) -> Unit,
+) {
+    val context = LocalContext.current
+    val activeColor = Color(0xFF2E9E5B)
+    val inactiveColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
+    val activeLabel = stringResource(id = R.string.zeno_extension_active)
+    val inactiveLabel = stringResource(id = R.string.zeno_extension_inactive)
+
+    Column(
+        modifier =
+            Modifier.padding(top = 2.dp).semantics {
+                collectionInfo =
+                    CollectionInfo(
+                        rowCount = availableAddons.size,
+                        columnCount = 1,
+                    )
+            },
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        for (addon in availableAddons) {
+            val isEnabled = addon.isEnabled()
+            val actionItem =
+                if (accessPoint == MenuAccessPoint.Browser) {
+                    webExtensionMenuItems.entries.firstOrNull { it.value?.id == addon.id }?.key
+                } else {
+                    null
+                }
+            val iconPainter =
+                actionItem?.icon?.let { BitmapPainter(image = it.asImageBitmap()) }
+                    ?: painterResource(id = iconsR.drawable.mozac_ic_extension_fill_24)
+            val iconTint =
+                if (actionItem?.icon != null) {
+                    Color.Unspecified
+                } else if (isEnabled) {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                } else {
+                    inactiveColor
+                }
+            val statusColor = if (isEnabled) activeColor else inactiveColor
+            val statusText = if (isEnabled) activeLabel else inactiveLabel
+            val name = addon.displayName(context)
+
+            Row(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(shape = MaterialTheme.shapes.extraSmall)
+                        .background(color = MaterialTheme.colorScheme.surfaceBright)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = LocalIndication.current,
+                        ) {
+                            onAddonClick(addon, actionItem)
+                        }
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Icon(
+                    painter = iconPainter,
+                    contentDescription = null,
+                    tint = iconTint,
+                    modifier = Modifier.size(24.dp),
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = name,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color =
+                            if (isEnabled) {
+                                MaterialTheme.colorScheme.onSurface
+                            } else {
+                                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                            },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Box(
+                            modifier =
+                                Modifier
+                                    .size(7.dp)
+                                    .clip(CircleShape)
+                                    .background(statusColor),
+                        )
+                        Text(
+                            text = statusText,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = statusColor,
+                            maxLines = 1,
+                        )
+                    }
+                }
+                Switch(
+                    checked = isEnabled,
+                    onCheckedChange = { checked -> onToggleAddon(addon, checked) },
+                    modifier = Modifier.scale(0.85f),
+                )
+            }
         }
     }
 }

@@ -40,8 +40,15 @@ import app.zeno.browser.addons.RecommendedExtensionsAdapter
 import com.google.android.material.R as materialR
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Dispatchers.IO
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
 import mozilla.components.concept.engine.webextension.InstallationMethod
+import mozilla.components.lib.state.ext.flowScoped
+import org.mozilla.geckoview.WebExtension as GeckoWebExtension
 import mozilla.components.feature.addons.Addon
 import mozilla.components.feature.addons.AddonManager
 import mozilla.components.feature.addons.AddonManagerException
@@ -93,6 +100,7 @@ class AddonsManagementFragment : Fragment(R.layout.fragment_add_ons_management),
         super.onViewCreated(view, savedInstanceState)
         binding = FragmentAddOnsManagementBinding.bind(view)
         bindRecyclerView()
+        observeWebExtensionChanges()
         setupMenu()
         addonImportFilePicker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
                 result: ActivityResult ->
@@ -251,11 +259,157 @@ class AddonsManagementFragment : Fragment(R.layout.fragment_add_ons_management),
     override fun onDestroyView() {
         logger.info("Destroyed view for AddonsManagementFragment")
 
+        extensionsObserverScope?.cancel()
+        extensionsObserverScope = null
         super.onDestroyView()
         // letting go of the resources to avoid memory leak.
         adapter = null
         recommendedAdapter = null
         binding = null
+    }
+
+    private var extensionsObserverScope: kotlinx.coroutines.CoroutineScope? = null
+    private var lastExtensionsSignature: String? = null
+
+    /**
+     * Observes [mozilla.components.browser.state.state.BrowserState.extensions] so the page
+     * updates immediately whenever an extension is installed, removed, enabled, or disabled.
+     */
+    private fun observeWebExtensionChanges() {
+        extensionsObserverScope?.cancel()
+        extensionsObserverScope =
+            requireComponents.core.store
+                .flowScoped(owner = viewLifecycleOwner, dispatcher = Dispatchers.Main) { flow ->
+                    flow
+                        .map { state ->
+                            state.extensions.entries
+                                .sortedBy { it.key }
+                                .joinToString("|") { (id, ext) -> "$id:${ext.enabled}:${ext.url}" }
+                        }
+                        .distinctUntilChanged()
+                        .collect { signature ->
+                            if (lastExtensionsSignature != null && signature != lastExtensionsSignature) {
+                                refreshAddonsFromController()
+                            }
+                            lastExtensionsSignature = signature
+                        }
+                }
+    }
+
+    /**
+     * Queries GeckoView's [org.mozilla.geckoview.WebExtensionController.list] directly and merges
+     * any installed, enabled non-internal extensions (including built-in uBlock Origin) so the list
+     * always stays accurate even when AMO metadata hasn't synced or is cached.
+     */
+    private suspend fun mergeWithWebExtensionController(baseAddons: List<Addon>): List<Addon> {
+        val geckoExtensions = listGeckoWebExtensions()
+        if (geckoExtensions.isEmpty()) return baseAddons
+
+        val byId = LinkedHashMap<String, Addon>(baseAddons.size + geckoExtensions.size)
+        for (addon in baseAddons) {
+            if (addon.id == app.zeno.browser.SpeedController.EXTENSION_ID) continue
+            byId[addon.id] = addon
+        }
+
+        for (ext in geckoExtensions) {
+            val id = ext.id
+            // Keep Zeno's internal helpers out of add-ons management.
+            if (id == app.zeno.browser.SpeedController.EXTENSION_ID) continue
+            if (id.endsWith("@zeno.app")) continue
+            val meta = ext.metaData
+            val existing = byId[id]
+            val installedState =
+                Addon.InstalledState(
+                    id = id,
+                    version = meta.version.orEmpty(),
+                    optionsPageUrl = meta.optionsPageUrl,
+                    openOptionsPageInTab = meta.openOptionsPageInTab,
+                    enabled = meta.enabled,
+                    supported = meta.disabledFlags == 0,
+                    allowedInPrivateBrowsing = meta.allowedInPrivateBrowsing,
+                )
+            if (existing != null) {
+                if (existing.installedState?.enabled != meta.enabled ||
+                    existing.installedState?.allowedInPrivateBrowsing != meta.allowedInPrivateBrowsing ||
+                    existing.installedState == null
+                ) {
+                    byId[id] = existing.copy(installedState = installedState)
+                }
+            } else if (meta.enabled) {
+                val displayName = meta.name?.takeIf { it.isNotBlank() } ?: id
+                val description = meta.description.orEmpty()
+                byId[id] =
+                    Addon(
+                        id = id,
+                        author = meta.creatorName?.takeIf { it.isNotBlank() }?.let { Addon.Author(it, meta.creatorUrl.orEmpty()) },
+                        downloadUrl = "",
+                        version = meta.version.orEmpty(),
+                        permissions = emptyList(),
+                        translatableName = mapOf("en-us" to displayName),
+                        translatableDescription = mapOf("en-us" to description),
+                        translatableSummary = mapOf("en-us" to description),
+                        iconUrl = "",
+                        homepageUrl = meta.homepageUrl.orEmpty(),
+                        detailUrl = meta.homepageUrl.orEmpty(),
+                        defaultLocale = "en-us",
+                        installedState = installedState,
+                    )
+            }
+        }
+        return byId.values.toList()
+    }
+
+    private suspend fun listGeckoWebExtensions(): List<GeckoWebExtension> =
+        suspendCancellableCoroutine { continuation ->
+            val context = context ?: run {
+                continuation.resume(emptyList())
+                return@suspendCancellableCoroutine
+            }
+            val controller =
+                runCatching { context.components.core.geckoRuntime.webExtensionController }.getOrNull()
+            if (controller == null) {
+                continuation.resume(emptyList())
+                return@suspendCancellableCoroutine
+            }
+            runCatching {
+                controller.list().accept(
+                    { list ->
+                        if (continuation.isActive) {
+                            continuation.resume(list?.filterNotNull().orEmpty())
+                        }
+                    },
+                    { error ->
+                        logger.warn("WebExtensionController.list() failed", error)
+                        if (continuation.isActive) continuation.resume(emptyList())
+                    },
+                )
+            }.onFailure { error ->
+                logger.warn("Failed calling WebExtensionController.list()", error)
+                if (continuation.isActive) continuation.resume(emptyList())
+            }
+        }
+
+    private fun refreshAddonsFromController() {
+        lifecycleScope.launch(IO) {
+            val loaded =
+                runCatching { requireContext().components.addonManager.getAddons() }
+                    .getOrDefault(addons)
+            val merged = mergeWithWebExtensionController(loaded)
+            addons = merged
+            ZenoRecommendedExtensions.updateGlobalSpeedInstalledState(addons)
+            val filteredRecommended = ZenoRecommendedExtensions.filterYouTubeExtensions(currentSearchQuery)
+            val installedIds = addons.filter { it.isInstalled() }.mapTo(HashSet()) { it.id }
+            lifecycleScope.launch(Dispatchers.Main) {
+                runIfFragmentIsAttached {
+                    adapter?.updateAddons(addons)
+                    recommendedAdapter?.submitState(
+                        entries = filteredRecommended,
+                        installedIds = installedIds,
+                        installingId = installingRecommendedId,
+                    )
+                }
+            }
+        }
     }
 
     @Suppress("CognitiveComplexMethod")
@@ -283,7 +437,10 @@ class AddonsManagementFragment : Fragment(R.layout.fragment_add_ons_management),
             try {
                 logger.info("AddonsManagementFragment asking for addons")
 
-                addons = requireContext().components.addonManager.getAddons()
+                addons =
+                    mergeWithWebExtensionController(
+                        requireContext().components.addonManager.getAddons(),
+                    )
                 ZenoRecommendedExtensions.updateGlobalSpeedInstalledState(addons)
                 val filteredRecommended = ZenoRecommendedExtensions.filterYouTubeExtensions(currentSearchQuery)
                 val installedIds = addons.filter { it.isInstalled() }.mapTo(HashSet()) { it.id }

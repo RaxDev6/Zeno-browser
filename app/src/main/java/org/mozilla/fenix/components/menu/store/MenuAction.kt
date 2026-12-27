@@ -102,6 +102,17 @@ sealed class MenuAction : MenuEvent {
     ) : MenuAction()
 
     /**
+     * [MenuAction] dispatched when an installed addon is toggled on or off from the 3-dot menu.
+     *
+     * @property addon The [Addon] to enable or disable.
+     * @property enable True to enable the addon, false to disable it.
+     */
+    data class ToggleAddon(
+        val addon: Addon,
+        val enable: Boolean,
+    ) : MenuAction()
+
+    /**
      * [MenuAction] dispatched when an addon installation is in progress.
      *
      * @property addon The [Addon] to install.

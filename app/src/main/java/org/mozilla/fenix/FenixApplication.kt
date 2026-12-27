@@ -947,10 +947,10 @@ open class FenixApplication : Application(), Provider, ThemeProvider {
             )
             app.zeno.browser.ZenoForcedDarkFeature.syncAtStartup(this, components.core.engine)
             app.zeno.browser.ZenoSerifFeature.syncAtStartup(this, components.core.engine)
-            // ZENO-HOOK: Settings -> Media YouTube filters, playback speed controls, and background play enforcement.
+            // ZENO-HOOK: Settings -> Media YouTube filters, PiP fullscreen helper, and background play enforcement.
             app.zeno.browser.ZenoYoutubeFiltersFeature.syncAtStartup(this, components.core.engine)
-            app.zeno.browser.ZenoMediaControlsFeature.syncAtStartup(this, components.core.engine)
-            app.zeno.browser.ZenoMediaControlsFeature.observeStore(components.core.store)
+            app.zeno.browser.SpeedController.syncAtStartup(this, components.core.engine)
+            app.zeno.browser.ZenoMediaPip.syncAtStartup(this, components.core.engine)
             app.zeno.browser.ZenoMediaSettings.installBackgroundPlayObserver(this, components.core.store)
             // ZENO-HOOK-END
         } catch (e: UnsupportedOperationException) {

@@ -4,6 +4,8 @@
 
 package app.zeno.browser.ui
 
+import android.content.Context
+import android.provider.Settings
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.Spring
@@ -80,6 +82,30 @@ data class SidebarMotion(
 }
 
 internal val LocalSidebarMotion = staticCompositionLocalOf { SidebarMotion(AnimationLevel.Full) }
+
+/**
+ * Resolves the effective [AnimationLevel] by combining Zeno's user setting with Android's
+ * system animator duration scale (Developer Options / Accessibility "Remove animations").
+ */
+internal fun effectiveAnimationLevel(
+    context: Context,
+    userLevel: AnimationLevel,
+): AnimationLevel {
+    if (userLevel == AnimationLevel.Off) return AnimationLevel.Off
+    val scale =
+        runCatching {
+            Settings.Global.getFloat(
+                context.contentResolver,
+                Settings.Global.ANIMATOR_DURATION_SCALE,
+                1f,
+            )
+        }.getOrDefault(1f)
+    return when {
+        scale <= 0f -> AnimationLevel.Off
+        scale < 1f && userLevel == AnimationLevel.Full -> AnimationLevel.Reduced
+        else -> userLevel
+    }
+}
 
 /**
  * Animates height changes only; width follows the constraints at once, so it is safe inside the
