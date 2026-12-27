@@ -209,6 +209,6 @@ private val CATEGORY_KEYWORDS: Map<SettingsCategory, List<String>> =
         SettingsCategory.ZenSync to listOf("zen", "sync", "desktop", "account"),
         SettingsCategory.Backup to listOf("backup", "export", "import", "restore"),
         SettingsCategory.GoogleNews to listOf("news", "feed", "providers", "rss", "bbc", "reuters", "yahoo", "microsoft start", "interests", "topics"),
-        SettingsCategory.Media to listOf("media", "video", "speed", "playback", "pip", "picture in picture", "background", "widevine", "drm", "youtube"),
+        SettingsCategory.Media to listOf("media", "video", "playback", "pip", "picture in picture", "background", "widevine", "drm", "youtube"),
         SettingsCategory.IncognitoSecurity to listOf("incognito", "private", "lock", "fingerprint", "biometric", "pin", "password", "security"),
     )

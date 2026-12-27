@@ -6,10 +6,10 @@ package app.zeno.browser.ui
 
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
 import android.speech.RecognizerIntent
+import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -122,7 +122,6 @@ import org.mozilla.fenix.browser.browsingmode.BrowsingMode
 import org.mozilla.fenix.compose.Favicon
 import org.mozilla.fenix.ext.components
 import org.mozilla.fenix.tabstray.data.TabGroupTheme
-import org.mozilla.fenix.widget.LensSearchActivity
 import org.mozilla.fenix.widget.VoiceSearchActivity
 
 private data class HomeShortcutUi(
@@ -261,7 +260,13 @@ fun ZenMinimalHomepage(
         }
     var editorState by remember { mutableStateOf<SiteEditorState>(SiteEditorState.Closed) }
 
-    val activeProfile = remember { ZenoProfiles.activeProfile(context) }
+    val activeWorkspaceId by ZenoProfiles.activeWorkspaceIdFlow.collectAsState()
+    val allWorkspaces by ZenoProfiles.workspacesFlow.collectAsState()
+    LaunchedEffect(context) { ZenoProfiles.ensureLoaded(context) }
+    val activeProfile =
+        remember(allWorkspaces, activeWorkspaceId) {
+            allWorkspaces.firstOrNull { it.id == activeWorkspaceId } ?: ZenoProfiles.activeProfile(context)
+        }
     val colors = MaterialTheme.colorScheme
     val isDark = colors.onSurface.luminance() > 0.5f
 
@@ -417,7 +422,7 @@ fun ZenMinimalHomepage(
                 onSearchClicked = onSearchClicked,
                 onAiModeClicked = { onOpenUrl(ZenoHomeWidget.GOOGLE_AI_MODE_URL) },
                 onVoiceSearchClicked = { launchVoiceSearch(context) },
-                onLensClicked = { launchGoogleLens(context, onOpenUrl) },
+                onLensClicked = { launchGoogleLens(context) },
             )
             if (pillWidgets.isNotEmpty()) {
                 Spacer(Modifier.height(10.dp))
@@ -478,18 +483,30 @@ fun ZenMinimalHomepage(
             }
         }
 
-        if (activeProfile.id != "default") {
+        if (activeProfile.id != app.zeno.browser.ZenoProfile.DEFAULT_ID) {
+            val wsAccent = ZenoProfiles.accentColorOf(activeProfile.effectiveAccentKey)
             Spacer(Modifier.height(12.dp))
             Surface(
                 shape = CircleShape,
-                color = colors.primaryContainer.copy(alpha = 0.55f),
+                color = wsAccent.copy(alpha = 0.14f),
             ) {
-                Text(
-                    text = "${activeProfile.emoji} ${activeProfile.name}",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = colors.onPrimaryContainer,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                )
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(
+                        painter = painterResource(ZenoProfiles.iconResFor(activeProfile)),
+                        contentDescription = null,
+                        tint = wsAccent,
+                        modifier = Modifier.size(14.dp),
+                    )
+                    Text(
+                        text = activeProfile.name,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = wsAccent,
+                    )
+                }
             }
         }
 
@@ -1239,31 +1256,59 @@ private fun launchVoiceSearch(context: Context) {
     runCatching { context.startActivity(voiceIntent) }
 }
 
-private fun launchGoogleLens(
-    context: Context,
-    onOpenUrl: (String) -> Unit,
-) {
-    if (context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) {
-        val launched = runCatching {
-            context.startActivity(Intent(context, LensSearchActivity::class.java))
-            true
-        }.getOrDefault(false)
+private const val GOOGLE_LENS_PACKAGE = "com.google.ar.lens"
+private const val GOOGLE_APP_PACKAGE = "com.google.android.googlequicksearchbox"
+private const val GOOGLE_APP_LENS_ACTIVITY = "com.google.android.apps.search.lens.LensActivity"
+
+private fun launchGoogleLens(context: Context) {
+    val packageManager = context.packageManager
+
+    val candidateIntents =
+        buildList {
+            // 1. Standalone Google Lens app (opens the live Lens camera directly).
+            runCatching { packageManager.getLaunchIntentForPackage(GOOGLE_LENS_PACKAGE) }
+                .getOrNull()
+                ?.let(::add)
+
+            // 2. Google App deep link for Lens (primary path when Lens is bundled in the Google App).
+            add(
+                Intent(Intent.ACTION_VIEW, Uri.parse("googleapp://lens"))
+                    .setPackage(GOOGLE_APP_PACKAGE),
+            )
+
+            // 3. Explicit Google App Lens activity fallback for builds where the deep link is not matched.
+            add(
+                Intent(Intent.ACTION_VIEW)
+                    .setClassName(GOOGLE_APP_PACKAGE, GOOGLE_APP_LENS_ACTIVITY),
+            )
+
+            // 4. Legacy Google App Lens URI scheme.
+            add(
+                Intent(Intent.ACTION_VIEW, Uri.parse("google://lens"))
+                    .setPackage(GOOGLE_APP_PACKAGE),
+            )
+        }
+
+    for (intent in candidateIntents) {
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val canResolve =
+            runCatching { intent.resolveActivity(packageManager) != null }
+                .getOrDefault(false)
+        if (!canResolve) continue
+
+        val launched =
+            runCatching {
+                context.startActivity(intent)
+                true
+            }.getOrDefault(false)
         if (launched) return
     }
 
-    val externalLensIntent = Intent(Intent.ACTION_VIEW, Uri.parse("googleapp://lens"))
-    val canLaunchExternal =
-        runCatching { externalLensIntent.resolveActivity(context.packageManager) != null }
-            .getOrDefault(false)
-    if (canLaunchExternal) {
-        val launched = runCatching {
-            context.startActivity(externalLensIntent)
-            true
-        }.getOrDefault(false)
-        if (launched) return
-    }
-
-    onOpenUrl(ZenoHomeWidget.GOOGLE_LENS_URL)
+    Toast.makeText(
+        context,
+        R.string.zeno_widget_google_lens_unavailable,
+        Toast.LENGTH_SHORT,
+    ).show()
 }
 
 private fun handleHomeWidgetClick(

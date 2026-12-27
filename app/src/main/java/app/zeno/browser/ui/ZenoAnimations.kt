@@ -29,6 +29,7 @@ import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.graphicsLayer
 import app.zeno.browser.AnimationLevel
 import app.zeno.browser.PreferencesSidebarModeStore
+import org.mozilla.fenix.R
 import java.lang.ref.WeakReference
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.max
@@ -36,23 +37,41 @@ import kotlin.math.max
 /**
  * Centralised premium animation helpers for Zeno Browser.
  *
- * All transitions respect both Zeno's Animation Level setting and Android's system animator scale
- * via [effectiveAnimationLevel], and run entirely on lightweight overlay/transform properties so
- * GeckoView surfaces never flicker or tear down.
+ * Implements a Chrome-style origin-anchored expanding rounded-card new tab reveal optimised for
+ * consistent 60 FPS on Android 11+ devices (including Vivo V19). All transitions respect both
+ * Zeno's Animation Level setting and Android's system reduced-animation scale, never tear down
+ * GeckoView surfaces, and avoid black flashes or blank frames.
  */
 object ZenoAnimations {
-    /** Silky strong ease-out matching modern mobile browser card reveals. */
-    val RevealInterpolator = PathInterpolator(0.22f, 1f, 0.36f, 1f)
+    /** Material 3 Emphasized Decelerate — matches Chrome's fluid card expansion feel. */
+    val RevealInterpolator = PathInterpolator(0.20f, 0.0f, 0.0f, 1.0f)
 
-    /** Snappy, gentle-settle interpolator for tab switches and closes. */
+    /** Snappy, gentle-settle interpolator for tab switches, closes, and page exits. */
     val SettleInterpolator = PathInterpolator(0.23f, 1f, 0.32f, 1f)
 
-    private const val NEW_TAB_REVEAL_DURATION_MS = 380L
-    private const val NEW_TAB_REVEAL_REDUCED_MS = 180L
+    private const val NEW_TAB_REVEAL_DURATION_MS = 320L
+    private const val NEW_TAB_REVEAL_REDUCED_MS = 160L
     private const val NEW_TAB_FLAG_TTL_MS = 1_500L
+
+    /** Default anchor matching a bottom toolbar `+` button when no explicit view origin is known. */
+    private const val DEFAULT_ORIGIN_X_RATIO = 0.38f
+    private const val DEFAULT_ORIGIN_Y_RATIO = 0.90f
 
     private val lastNewTabTimestampMs = AtomicLong(0L)
     private var activeOverlayRef: WeakReference<ZenoNewTabRevealOverlay>? = null
+    private var hostActivityRef: WeakReference<Activity>? = null
+
+    /** Registers the currently active [HomeActivity] so middleware can trigger animations safely. */
+    fun registerHostActivity(activity: Activity) {
+        hostActivityRef = WeakReference(activity)
+    }
+
+    /** Clears the registered host activity reference if it matches [activity]. */
+    fun unregisterHostActivity(activity: Activity) {
+        if (hostActivityRef?.get() === activity) {
+            hostActivityRef = null
+        }
+    }
 
     /** Marks that a new tab was just opened so the homepage can play its staggered entrance. */
     fun notifyNewTabOpened() {
@@ -67,16 +86,37 @@ object ZenoAnimations {
     }
 
     /**
-     * Plays the expanding rounded-card reveal animation over [activity]'s window when opening a
-     * new tab. The card starts small with soft rounded corners at ([originXRatio], [originYRatio])
-     * and expands rapidly across the viewport while flattening its corners, then fades away to
-     * expose the freshly opened tab underneath.
+     * Triggers the Chrome-style new-tab reveal on the currently registered host activity.
+     * Safe no-op if no activity is attached.
+     */
+    fun playNewTabRevealFromCurrentActivity(
+        isPrivate: Boolean = false,
+        originXRatio: Float = DEFAULT_ORIGIN_X_RATIO,
+        originYRatio: Float = DEFAULT_ORIGIN_Y_RATIO,
+    ) {
+        val activity = hostActivityRef?.get() ?: return
+        if (activity.isFinishing || activity.isDestroyed) return
+        notifyNewTabOpened()
+        playNewTabReveal(
+            activity = activity,
+            isPrivate = isPrivate,
+            originXRatio = originXRatio,
+            originYRatio = originYRatio,
+        )
+    }
+
+    /**
+     * Plays a Chrome-style rounded-card reveal expanding outward from ([originXRatio], [originYRatio])
+     * while smoothly scaling the existing content container slightly back.
+     *
+     * Runs entirely via GPU-accelerated `drawRoundRect` on a transient hardware-layered overlay
+     * (no bitmaps, no blurs, no `clipPath`) for steady 60 FPS on Android 11 / Vivo V19.
      */
     fun playNewTabReveal(
         activity: Activity,
         isPrivate: Boolean = false,
-        originXRatio: Float = 0.08f,
-        originYRatio: Float = 0.06f,
+        originXRatio: Float = DEFAULT_ORIGIN_X_RATIO,
+        originYRatio: Float = DEFAULT_ORIGIN_Y_RATIO,
     ) {
         val userLevel = PreferencesSidebarModeStore.get(activity).animations.value
         val level = effectiveAnimationLevel(activity, userLevel)
@@ -85,7 +125,7 @@ object ZenoAnimations {
         val root = activity.window?.decorView as? ViewGroup ?: return
         if (root.width <= 0 || root.height <= 0) return
 
-        // Cancel any previous in-flight reveal so rapid taps stay crisp.
+        // Cancel any previous in-flight reveal so rapid `+` taps remain crisp and leak-free.
         activeOverlayRef?.get()?.cancelAndDetach()
         activeOverlayRef = null
 
@@ -97,17 +137,50 @@ object ZenoAnimations {
         val cardColor =
             when {
                 isPrivate -> Color.parseColor("#1B1626")
-                isDark -> Color.parseColor("#101012")
+                isDark -> Color.parseColor("#121214")
                 else -> Color.parseColor("#F5F4F8")
             }
         val borderColor =
             when {
-                isPrivate -> Color.argb(110, 198, 154, 255)
-                isDark -> Color.argb(72, 217, 119, 87) // Subtle Zeno clay accent glow
-                else -> Color.argb(60, 217, 119, 87)
+                isPrivate -> Color.argb(95, 198, 154, 255)
+                isDark -> Color.argb(56, 255, 255, 255)
+                else -> Color.argb(44, 0, 0, 0)
             }
 
         val reduced = level == AnimationLevel.Reduced
+        val durationMs = if (reduced) NEW_TAB_REVEAL_REDUCED_MS else NEW_TAB_REVEAL_DURATION_MS
+
+        // Subtle smooth exit/enter pulse on the underlying content container (never drops near 0 alpha).
+        val contentContainer = activity.findViewById<View>(R.id.container)
+        if (contentContainer != null) {
+            contentContainer.animate().cancel()
+            contentContainer.pivotX = root.width * originXRatio.coerceIn(0f, 1f)
+            contentContainer.pivotY = root.height * originYRatio.coerceIn(0f, 1f)
+            if (reduced) {
+                contentContainer.alpha = 0.88f
+                contentContainer.scaleX = 1f
+                contentContainer.scaleY = 1f
+            } else {
+                contentContainer.alpha = 0.86f
+                contentContainer.scaleX = 0.96f
+                contentContainer.scaleY = 0.96f
+            }
+            contentContainer.animate()
+                .alpha(1f)
+                .scaleX(1f)
+                .scaleY(1f)
+                .setDuration(durationMs)
+                .setInterpolator(RevealInterpolator)
+                .withEndAction {
+                    contentContainer.alpha = 1f
+                    contentContainer.scaleX = 1f
+                    contentContainer.scaleY = 1f
+                    contentContainer.pivotX = contentContainer.width * 0.5f
+                    contentContainer.pivotY = contentContainer.height * 0.5f
+                }
+                .start()
+        }
+
         val overlay =
             ZenoNewTabRevealOverlay(
                 context = activity,
@@ -127,7 +200,7 @@ object ZenoAnimations {
         )
         activeOverlayRef = WeakReference(overlay)
         overlay.start(
-            durationMs = if (reduced) NEW_TAB_REVEAL_REDUCED_MS else NEW_TAB_REVEAL_DURATION_MS,
+            durationMs = durationMs,
             onFinished = {
                 if (activeOverlayRef?.get() === overlay) {
                     activeOverlayRef = null
@@ -138,8 +211,9 @@ object ZenoAnimations {
 }
 
 /**
- * Lightweight GPU-friendly expanding rounded-card overlay used when opening a new tab.
- * Never intercepts touch events or accessibility focus and removes itself automatically.
+ * Lightweight GPU-accelerated expanding rounded-card overlay anchored at the `+` button's
+ * position, matching Chrome's fluid new-tab opening animation. Never intercepts touch events
+ * or accessibility focus and removes itself automatically when finished.
  */
 private class ZenoNewTabRevealOverlay(
     context: Context,
@@ -158,11 +232,11 @@ private class ZenoNewTabRevealOverlay(
     private val borderPaint =
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
-            strokeWidth = 1.5f * density
+            strokeWidth = 1f * density
             color = borderColor
         }
     private val rect = RectF()
-    private val maxCornerRadiusPx = 28f * density
+    private val maxCornerRadiusPx = 24f * density
     private val initialBorderAlpha = Color.alpha(borderColor)
     private val initialCardAlpha = Color.alpha(cardColor)
 
@@ -222,38 +296,51 @@ private class ZenoNewTabRevealOverlay(
         val h = height.toFloat()
         if (w <= 0f || h <= 0f) return
 
-        // Fade out smoothly over the final 38% so the real new tab is seamlessly revealed.
+        // Fade out cleanly over the final 40% so the real new tab is seamlessly revealed.
         val fadeFraction =
-            if (progress <= 0.62f) {
+            if (progress <= 0.60f) {
                 1f
             } else {
-                (1f - (progress - 0.62f) / 0.38f).coerceIn(0f, 1f)
+                (1f - (progress - 0.60f) / 0.40f).coerceIn(0f, 1f)
             }
 
         if (reduced) {
-            cardPaint.alpha = (initialCardAlpha * fadeFraction * 0.65f).toInt()
+            cardPaint.alpha = (initialCardAlpha * fadeFraction * 0.55f).toInt()
             canvas.drawRect(0f, 0f, w, h, cardPaint)
             return
         }
 
-        // Expand rapidly from a compact rounded card near the origin to full viewport.
-        val expand = (progress / 0.72f).coerceIn(0f, 1f)
+        // Expand rapidly from a compact rounded card anchored at the `+` button position.
+        val expand = (progress / 0.68f).coerceIn(0f, 1f)
         val easedExpand = ZenoAnimations.RevealInterpolator.getInterpolation(expand)
 
-        val anchorX = w * originXRatio
-        val anchorY = h * originYRatio
-        val startW = max(w * 0.14f, 64f * density)
-        val startH = max(h * 0.12f, 84f * density)
+        // When anchored near the bottom (toolbar `+` button), keep the expansion emerging
+        // upward from just above the toolbar bar for the exact Chrome visual feel.
+        val isBottomOrigin = originYRatio > 0.6f
+        val toolbarClearance = if (isBottomOrigin) 56f * density else 0f
 
-        val startLeft = (anchorX - startW * 0.25f).coerceIn(0f, w - startW)
-        val startTop = (anchorY - startH * 0.25f).coerceIn(0f, h - startH)
+        val startW = max(w * 0.24f, 92f * density)
+        val startH = max(h * 0.14f, 110f * density)
+
+        val anchorX = w * originXRatio
+        val anchorY = if (isBottomOrigin) (h - toolbarClearance) else (h * originYRatio)
+
+        val startLeft = (anchorX - startW * 0.5f).coerceIn(0f, w - startW)
+        val startBottom =
+            if (isBottomOrigin) {
+                anchorY.coerceIn(startH, h)
+            } else {
+                (anchorY + startH * 0.5f).coerceIn(startH, h)
+            }
+        val startTop = (startBottom - startH).coerceAtLeast(0f)
         val startRight = startLeft + startW
-        val startBottom = startTop + startH
+
+        val targetBottom = if (isBottomOrigin) (h - toolbarClearance * (1f - easedExpand)) else h
 
         val left = startLeft * (1f - easedExpand)
         val top = startTop * (1f - easedExpand)
         val right = startRight + (w - startRight) * easedExpand
-        val bottom = startBottom + (h - startBottom) * easedExpand
+        val bottom = startBottom + (targetBottom - startBottom) * easedExpand
 
         val cornerRadius = maxCornerRadiusPx * (1f - easedExpand)
         rect.set(left, top, right, bottom)
@@ -261,13 +348,18 @@ private class ZenoNewTabRevealOverlay(
         cardPaint.alpha = (initialCardAlpha * fadeFraction).toInt()
         canvas.drawRoundRect(rect, cornerRadius, cornerRadius, cardPaint)
 
-        // Subtle accent edge glow visible while the card is expanding.
-        val borderFade = ((1f - easedExpand) * 0.9f + fadeFraction * 0.25f).coerceIn(0f, 1f)
+        // Subtle crisp outline visible while the card is expanding.
+        val borderFade = ((1f - easedExpand) * 0.85f + fadeFraction * 0.20f).coerceIn(0f, 1f)
         if (borderFade > 0.02f && cornerRadius > 1f) {
             borderPaint.alpha = (initialBorderAlpha * borderFade).toInt()
             val inset = borderPaint.strokeWidth * 0.5f
             rect.inset(inset, inset)
-            canvas.drawRoundRect(rect, max(0f, cornerRadius - inset), max(0f, cornerRadius - inset), borderPaint)
+            canvas.drawRoundRect(
+                rect,
+                max(0f, cornerRadius - inset),
+                max(0f, cornerRadius - inset),
+                borderPaint,
+            )
         }
     }
 }

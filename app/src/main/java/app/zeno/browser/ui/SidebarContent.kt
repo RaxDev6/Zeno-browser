@@ -1857,7 +1857,50 @@ private fun SidebarPanel(
         var showCreateGroupDialog by remember { mutableStateOf(false) }
         var renamingGroup by remember { mutableStateOf<ZenoTabGroup?>(null) }
         val tabGroupingEnabled = state.look.tabGrouping && showLabels
+        val workspaceActions = LocalWorkspaceActions.current
         val tabMenuExtras: @Composable (String, () -> Unit) -> Unit = { tabId, dismiss ->
+            // Container assignment: isolate cookies and logins per tab within the workspace.
+            if (!state.isPrivate && state.containers.isNotEmpty()) {
+                val targetTab = state.allTabs.firstOrNull { it.id == tabId }
+                if (targetTab != null) {
+                    val currentContainer = targetTab.container
+                    state.containers
+                        .filter { it.id != currentContainer?.id }
+                        .forEach { container ->
+                            val containerAccent = app.zeno.browser.ZenoProfiles.accentColorOf(container.accent)
+                            DropdownMenuItem(
+                                leadingIcon = {
+                                    Icon(
+                                        painter = painterResource(app.zeno.browser.ZenoProfiles.iconResFor(container)),
+                                        contentDescription = null,
+                                        tint = containerAccent,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                },
+                                text = {
+                                    Text(
+                                        text = stringResource(R.string.zeno_container_open_in, container.name),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                },
+                                onClick = {
+                                    dismiss()
+                                    workspaceActions.onAssignTabToContainer(tabId, container.id)
+                                },
+                            )
+                        }
+                    if (currentContainer != null) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.zeno_container_remove)) },
+                            onClick = {
+                                dismiss()
+                                workspaceActions.onAssignTabToContainer(tabId, null)
+                            },
+                        )
+                    }
+                }
+            }
             // Split Tab: open this tab alongside the active tab in split view.
             state.allTabs.firstOrNull { it.id == tabId }?.takeUnless { it.isSelected }?.let {
                 DropdownMenuItem(
@@ -1938,6 +1981,14 @@ private fun SidebarPanel(
         }
         val spaceEnter = rememberSpaceSwitchMotion(state)
         // The Space's Pinned Tabs, then a Divider, above its Tab List.
+        if (!state.isPrivate && state.workspaces.isNotEmpty()) {
+            WorkspaceSwitcherBar(
+                workspaces = state.workspaces,
+                activeWorkspaceId = state.activeWorkspaceId,
+                containers = state.containers,
+                showLabels = showLabels,
+            )
+        }
         val pinnedShown = state.pinned.isNotEmpty() || state.folders.isNotEmpty()
         // Pinned Fold: only the Pinned Tab on screen stays (not while arranging, where the Divider is the grab bar).
         val folded = state.pinnedFolded && !state.arranging
@@ -3216,7 +3267,7 @@ private fun SidebarTabItem(
         ) {
             Box(Modifier.greyWhenSleeping(tab.sleeping)) {
                 TabFavicon(tab)
-                // Collapsed Mode: a small audio dot on the favicon.
+                // Collapsed Mode: a small audio dot on the favicon, or a container color dot.
                 if (!showLabels && tab.audio != TabAudio.None) {
                     Box(
                         modifier =
@@ -3228,17 +3279,35 @@ private fun SidebarTabItem(
                                 .testTag(SidebarTestTag.AUDIO_DOT),
                     )
                 }
+                if (!showLabels && tab.container != null) {
+                    ContainerIndicatorDot(
+                        container = tab.container,
+                        showLabel = false,
+                        modifier = Modifier.align(Alignment.BottomEnd),
+                    )
+                }
             }
             if (showLabels) {
                 Spacer(Modifier.width(12.dp))
-                Text(
-                    text = tab.title,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = if (tab.isSelected) colors.onSurface else colors.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                Column(
                     modifier = Modifier.weight(1f).graphicsLayer { alpha = labelAlpha },
-                )
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Text(
+                        text = tab.title,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (tab.isSelected) colors.onSurface else colors.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (tab.container != null) {
+                        Spacer(Modifier.height(1.dp))
+                        ContainerIndicatorDot(
+                            container = tab.container,
+                            showLabel = true,
+                        )
+                    }
+                }
                 // Audio indicator: tap to mute/unmute.
                 if (tab.audio != TabAudio.None) {
                     IconButton(

@@ -808,7 +808,7 @@ class SettingsFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFragment 
         findPreference<Preference>(getPreferenceKey(R.string.pref_key_zeno_profiles))?.summary =
             getString(
                 R.string.zeno_profiles_active,
-                "${app.zeno.browser.ZenoProfiles.activeProfile(ctx).emoji} ${app.zeno.browser.ZenoProfiles.activeProfile(ctx).name}",
+                app.zeno.browser.ZenoProfiles.activeProfile(ctx).name,
             )
         val topics = app.zeno.browser.ZenoInterests.getTopics(ctx)
         findPreference<Preference>(getPreferenceKey(R.string.pref_key_zeno_interests))?.summary =

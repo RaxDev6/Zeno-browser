@@ -3840,18 +3840,32 @@ class Settings(
             default = false,
         )
 
-    /** Active browser profile ID (used to isolate GeckoView contextId and tabs). */
+    /** Active workspace / browser profile ID (used to isolate GeckoView contextId and tabs). */
     var zenoActiveProfileId by
         stringPreference(
             key = appContext.getPreferenceKey(R.string.pref_key_zeno_active_profile),
             default = "personal",
         )
 
-    /** JSON array of configured Zeno browser profiles. */
+    /** JSON array of configured Zeno workspaces (migrated seamlessly from browser profiles). */
     var zenoProfilesJson by
         stringPreference(
             key = appContext.getPreferenceKey(R.string.pref_key_zeno_profiles),
             default = "",
+        )
+
+    /** JSON array of configured Zeno container identities (isolated via GeckoView contextId). */
+    var zenoContainersJson by
+        stringPreference(
+            key = appContext.getPreferenceKey(R.string.pref_key_zeno_containers),
+            default = "",
+        )
+
+    /** JSON object mapping tabId -> workspaceId for container and workspace tab ownership. */
+    var zenoWorkspaceAssignmentsJson by
+        stringPreference(
+            key = appContext.getPreferenceKey(R.string.pref_key_zeno_workspace_assignments),
+            default = "{}",
         )
 
     /** Whether the Zen-inspired minimal homepage is enabled by default. */

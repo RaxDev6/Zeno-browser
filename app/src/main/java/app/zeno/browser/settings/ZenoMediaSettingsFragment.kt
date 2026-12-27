@@ -172,7 +172,6 @@ private fun ZenoMediaSettingsScreen(
             withContext(Dispatchers.IO) {
                 runCatching { context.components.addonManager.getAddons() }.getOrDefault(emptyList())
             }
-        ZenoRecommendedExtensions.updateGlobalSpeedInstalledState(addons)
         installedExtensionIds = addons.filter { it.isInstalled() }.mapTo(HashSet()) { it.id }
     }
 
@@ -206,7 +205,6 @@ private fun ZenoMediaSettingsScreen(
                                         runCatching { context.components.addonManager.getAddons() }
                                             .getOrDefault(emptyList())
                                     }
-                                ZenoRecommendedExtensions.updateGlobalSpeedInstalledState(updated)
                                 installedExtensionIds = updated.filter { it.isInstalled() }.mapTo(HashSet()) { it.id }
                                 installingExtensionId = null
                             }

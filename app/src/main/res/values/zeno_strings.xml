@@ -347,6 +347,7 @@
     <!-- First-run tour (ticket 34): three steps, replayed from Zeno Settings. -->
     <string name="zeno_tour_label">Zeno</string>
     <string name="zeno_tour_skip">Skip</string>
+    <string name="zeno_tour_skip_all">Skip all</string>
     <string name="zeno_tour_back">Back</string>
     <string name="zeno_tour_next">Next</string>
     <string name="zeno_tour_start">Start browsing</string>
@@ -573,60 +574,67 @@
     <string name="zeno_home_widget_hidden_toast">Widget hidden. You can re-enable Shortcuts in Home settings.</string>
 
     <!-- Zen Desktop Setup Flow -->
-    <string name="zeno_setup_fxa_title">Sign in with Mozilla Firefox Account.</string>
-    <string name="zeno_setup_fxa_body">Sign in to your Mozilla Firefox account to sync your tabs, bookmarks, passwords, and spaces across devices.</string>
-    <string name="zeno_setup_fxa_option_signin">Sign in with Mozilla Firefox Account</string>
-    <string name="zeno_setup_fxa_option_fresh">NO, start fresh.</string>
+    <string name="zeno_setup_fxa_title">Sync with Firefox</string>
+    <string name="zeno_setup_fxa_body">Bring tabs, bookmarks, and passwords with you.</string>
+    <string name="zeno_setup_fxa_option_signin">Sign in with Firefox</string>
+    <string name="zeno_setup_fxa_option_signin_sub">Tabs, bookmarks &amp; passwords</string>
+    <string name="zeno_setup_fxa_option_fresh">Start fresh</string>
+    <string name="zeno_setup_fxa_option_fresh_sub">Keep everything on this device</string>
     <string name="zeno_setup_fxa_signed_in">Signed in as %1$s</string>
-    <string name="zeno_setup_colors_title">Your space, your colors.</string>
-    <string name="zeno_setup_colors_body">Personalize your browser by giving each space its own unique color identity.</string>
-    <string name="zeno_setup_colors_hint">Click to add a color</string>
-    <string name="zeno_setup_search_title">Pick your search engine.</string>
-    <string name="zeno_setup_search_body">Choose your default search engine. You can always change it later!</string>
-    <string name="zeno_setup_adblock_title">Ad-free browsing with uBlock Origin</string>
-    <string name="zeno_setup_youtube_title">YouTube, unlocked.</string>
-    <string name="zeno_setup_youtube_body">All the perks. None of the price.</string>
-    <string name="zeno_setup_youtube_premium_badge">Premium</string>
-    <string name="zeno_setup_youtube_addons_subtitle">Extensions installed</string>
+    <string name="zeno_setup_colors_title">Your palette</string>
+    <string name="zeno_setup_colors_body">Choose your theme and accent color.</string>
+    <string name="zeno_setup_colors_hint">Live preview</string>
+    <string name="zeno_setup_theme_auto">Auto</string>
+    <string name="zeno_setup_theme_light">Light</string>
+    <string name="zeno_setup_theme_dark">Dark</string>
+    <string name="zeno_setup_colors_glow">Ambient glow</string>
+    <string name="zeno_setup_search_title">Search engine</string>
+    <string name="zeno_setup_search_body">Choose your default for the web.</string>
+    <string name="zeno_setup_adblock_title">Ad-free by default</string>
+    <string name="zeno_setup_youtube_title">YouTube, elevated</string>
+    <string name="zeno_setup_youtube_body">Included extensions, ready to use.</string>
+    <string name="zeno_setup_youtube_premium_badge">Included</string>
+    <string name="zeno_setup_youtube_addons_subtitle">Built-in enhancements</string>
     <string name="zeno_setup_youtube_free_badge">100% FREE</string>
-    <string name="zeno_setup_youtube_hero_label">Skip the subscription.</string>
+    <string name="zeno_setup_youtube_hero_label">Built-in enhancements.</string>
     <string name="zeno_setup_youtube_feat_adfree">Ad-Free</string>
     <string name="zeno_setup_youtube_feat_adfree_sub">Zero video ads</string>
     <string name="zeno_setup_youtube_feat_bg">Background Play</string>
-    <string name="zeno_setup_youtube_feat_bg_sub">Screen off audio</string>
+    <string name="zeno_setup_youtube_feat_bg_sub">Screen-off audio</string>
     <string name="zeno_setup_youtube_feat_pip">Picture-in-Picture</string>
-    <string name="zeno_setup_youtube_feat_pip_sub">Watch anywhere</string>
+    <string name="zeno_setup_youtube_feat_pip_sub">Floating video</string>
     <string name="zeno_setup_youtube_feat_shorts">No Shorts</string>
-    <string name="zeno_setup_youtube_feat_shorts_sub">Zero distractions</string>
-    <string name="zeno_setup_youtube_feat_speed">Speed Control</string>
-    <string name="zeno_setup_youtube_feat_speed_sub">With Global Speed</string>
+    <string name="zeno_setup_youtube_feat_shorts_sub">Focused feed</string>
     <string name="zeno_setup_youtube_feat_sponsor">Sponsor Skip</string>
     <string name="zeno_setup_youtube_feat_sponsor_sub">With SponsorBlock</string>
-    <string name="zeno_setup_youtube_footer">SponsorBlock, Global Speed &amp; Background Play installed</string>
-    <string name="zeno_setup_adblock_body">uBlock Origin is installed to provide you with an ad-free browsing experience.</string>
-    <string name="zeno_setup_adblock_yes">YES, block ads for me.</string>
-    <string name="zeno_setup_adblock_no">NO, show me everything.</string>
+    <string name="zeno_setup_youtube_footer">SponsorBlock &amp; Background Play installed</string>
+    <string name="zeno_setup_adblock_body">uBlock Origin protects every page you visit.</string>
+    <string name="zeno_setup_adblock_yes">Enable ad blocking</string>
+    <string name="zeno_setup_adblock_no">Disable</string>
     <string name="zeno_setup_adblock_continue">Continue</string>
     <string name="zeno_setup_adblock_remove">Remove</string>
-    <string name="zeno_setup_adblock_enabled_badge">Active in normal &amp; private tabs</string>
-    <string name="zeno_setup_adblock_installing">Enabling uBlock Origin…</string>
-    <string name="zeno_setup_adblock_installed">uBlock Origin is active in normal and private tabs.</string>
-    <string name="zeno_setup_adblock_removing">Removing uBlock Origin…</string>
-    <string name="zeno_setup_adblock_removed">uBlock Origin removed. You can re-enable it anytime.</string>
-    <string name="zeno_setup_adblock_failed">Could not enable uBlock Origin right now. You can enable it anytime from Extensions.</string>
-    <string name="zeno_setup_adblock_remove_failed">Could not remove uBlock Origin right now. You can disable it anytime from Extensions.</string>
+    <string name="zeno_setup_adblock_enabled_badge">Active · Normal &amp; Private</string>
+    <string name="zeno_setup_adblock_normal_tabs">Normal tabs</string>
+    <string name="zeno_setup_adblock_private_tabs">Private tabs</string>
+    <string name="zeno_setup_adblock_installing">Enabling…</string>
+    <string name="zeno_setup_adblock_installed">Active in normal and private tabs.</string>
+    <string name="zeno_setup_adblock_removing">Removing…</string>
+    <string name="zeno_setup_adblock_removed">Removed · Re-enable anytime</string>
+    <string name="zeno_setup_adblock_failed">Couldn\'t enable. Manage in Extensions.</string>
+    <string name="zeno_setup_adblock_remove_failed">Couldn\'t remove. Manage in Extensions.</string>
 
     <!-- Dual toolbar shortcut customization -->
     <string name="zeno_preferences_toolbar_shortcut_1">Toolbar Shortcut 1</string>
     <string name="zeno_preferences_toolbar_shortcut_2">Toolbar Shortcut 2</string>
-    <string name="zeno_setup_apps_title">Choose the apps you use most.</string>
-    <string name="zeno_setup_apps_body">Select your favorite apps to keep them handy in your sidebar.</string>
+    <string name="zeno_setup_apps_title">Quick-access apps</string>
+    <string name="zeno_setup_apps_body">Pin favorites to your sidebar.</string>
+    <string name="zeno_setup_apps_selected_count">%1$d selected</string>
     <string name="zeno_setup_apps_skip">Skip for now</string>
-    <string name="zeno_setup_default_title">Make Zeno your default?</string>
-    <string name="zeno_setup_default_body">Links from other apps will open in Zeno. You can always change this later.</string>
-    <string name="zeno_setup_default_yes">YES, make Zeno default.</string>
-    <string name="zeno_setup_default_no">NO, still exploring my options.</string>
-    <string name="zeno_setup_finish">Finish</string>
+    <string name="zeno_setup_default_title">Make Zeno default</string>
+    <string name="zeno_setup_default_body">Open links from other apps directly in Zeno.</string>
+    <string name="zeno_setup_default_yes">Set as default</string>
+    <string name="zeno_setup_default_no">Not now</string>
+    <string name="zeno_setup_finish">Start browsing</string>
 
     <!-- General -> Zeno -> App Icon -->
     <string name="zeno_category_app_icon">App Icon</string>
@@ -652,14 +660,26 @@
     <string name="zeno_interests_notifications_title">Interest digest notifications</string>
     <string name="zeno_interests_notifications_summary">Receive periodic personalized topic updates based on your interests</string>
     <string name="zeno_interests_add_hint">Add a custom topic (e.g. Kotlin, Space, Design)</string>
-    <string name="zeno_profiles_title">Browser profiles</string>
-    <string name="zeno_profiles_summary">Separate cookies, sessions and tabs per profile</string>
+    <string name="zeno_profiles_title">Workspaces</string>
+    <string name="zeno_profiles_summary">Separate tabs, cookies, and containers per workspace</string>
     <string name="zeno_profiles_active">Active: %1$s</string>
-    <string name="zeno_profiles_new">Create profile</string>
-    <string name="zeno_profiles_switch">Switched to %1$s profile</string>
+    <string name="zeno_profiles_new">Create workspace</string>
+    <string name="zeno_profiles_switch">Switched to %1$s workspace</string>
     <string name="zeno_profiles_manage">Manage</string>
     <string name="zeno_profiles_delete">Delete</string>
     <string name="zeno_profiles_default_badge">Default</string>
+    <string name="zeno_workspace_new">New workspace</string>
+    <string name="zeno_workspace_edit">Edit workspace</string>
+    <string name="zeno_workspace_accent_label">Accent colour</string>
+    <string name="zeno_workspace_icon_label">Icon</string>
+    <string name="zeno_workspace_delete_title">Delete "%1$s"?</string>
+    <string name="zeno_workspace_delete_message">All tabs belonging to this workspace will be closed. Your default Personal workspace and private tabs will not be affected.</string>
+    <string name="zeno_containers_title">Containers</string>
+    <string name="zeno_containers_subtitle">Separate logins, cookies, and site storage within any workspace. Tap a container to open a new tab in it.</string>
+    <string name="zeno_container_new">New container</string>
+    <string name="zeno_container_name_hint">Container name</string>
+    <string name="zeno_container_open_in">Open in %1$s</string>
+    <string name="zeno_container_remove">Remove from container</string>
 
     <!-- Minimal Zen Homepage, Forced Dark Web, and About -->
     <string name="zeno_minimal_homepage_title">Minimal Zen homepage</string>
@@ -706,6 +726,7 @@
     <string name="zeno_widget_google_ai_mode_desc">Google AI Mode</string>
     <string name="zeno_widget_google_voice_desc">Voice search</string>
     <string name="zeno_widget_google_lens_desc">Google Lens</string>
+    <string name="zeno_widget_google_lens_unavailable">Google Lens is not installed or unavailable on this device</string>
     <string name="zeno_widget_quick_search">Search</string>
     <string name="zeno_widget_bookmarks">Bookmarks</string>
     <string name="zeno_widget_history">History</string>
@@ -802,11 +823,11 @@
     <string name="zeno_media_auto_pip_summary">Automatically continues playing videos in a floating window when you press the Home button, minimise Zeno or switch to another app.</string>
 
     <!-- Vertical Tabs Onboarding & Settings Help -->
-    <string name="zeno_setup_vertical_tabs_title">Meet your Vertical Tabs</string>
-    <string name="zeno_setup_vertical_tabs_body">Access all your open tabs from the left sidebar. Simply swipe right from the marked handle to open your tabs, and swipe left to close them.</string>
-    <string name="zeno_setup_vertical_tabs_try_hint">Swipe right from the handle to try it</string>
-    <string name="zeno_setup_vertical_tabs_try_close_hint">Great! Now swipe left to close</string>
-    <string name="zeno_setup_vertical_tabs_tried">Nice! You\'re ready to browse</string>
+    <string name="zeno_setup_vertical_tabs_title">Vertical tabs</string>
+    <string name="zeno_setup_vertical_tabs_body">Swipe right from the left edge handle to open tabs.</string>
+    <string name="zeno_setup_vertical_tabs_try_hint">Swipe right from the handle</string>
+    <string name="zeno_setup_vertical_tabs_try_close_hint">Swipe left to close</string>
+    <string name="zeno_setup_vertical_tabs_tried">All set — ready to browse</string>
     <string name="zeno_tabs_sidebar_help_title">How to access sidebar tabs</string>
     <string name="zeno_tabs_sidebar_help_body">Swipe right from the small handle on the left side of your screen to access your vertical tabs.</string>
     <string name="zeno_tabs_sidebar_help_try">Try it now</string>
@@ -819,7 +840,6 @@
     <string name="zeno_lock_private_browsing_summary">Require fingerprint or device PIN, pattern, or password to unlock private tabs when Zeno returns from the background.</string>
 
     <!-- 3-dot Menu Media Settings & Fullscreen Orientation Lock -->
-    <string name="zeno_menu_media_speed_summary">Speed: %1$s (Default: %2$s)</string>
     <string name="zeno_fullscreen_orientation_lock">Lock screen orientation</string>
     <string name="zeno_fullscreen_orientation_unlock">Unlock screen orientation</string>
     <string name="zeno_fullscreen_enter_pip">Picture-in-Picture</string>
@@ -913,9 +933,8 @@
     <string name="zeno_shortcut_share_page">Share Page</string>
 
     <!-- Settings -> Zeno -> Media & Incognito -->
-    <string name="zeno_category_media_summary">Playback speed, PiP, background play, DRM and YouTube filters</string>
+    <string name="zeno_category_media_summary">PiP, background play, DRM and YouTube filters</string>
     <string name="zeno_category_incognito_summary">Incognito tab lock, fingerprint authentication and screenshot protection</string>
-    <string name="zeno_media_playback_speed_summary">Choose the default playback speed applied to videos across tabs and fullscreen</string>
 
     <!-- About Zeno redesigned cards & Support the Developer -->
     <string name="zeno_about_card_app_version_title">Application version</string>

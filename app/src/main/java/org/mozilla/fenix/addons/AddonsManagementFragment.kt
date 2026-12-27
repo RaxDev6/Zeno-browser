@@ -394,7 +394,6 @@ class AddonsManagementFragment : Fragment(R.layout.fragment_add_ons_management),
                     .getOrDefault(addons)
             val merged = mergeWithWebExtensionController(loaded)
             addons = merged
-            ZenoRecommendedExtensions.updateGlobalSpeedInstalledState(addons)
             val filteredRecommended = ZenoRecommendedExtensions.filterYouTubeExtensions(currentSearchQuery)
             val installedIds = addons.filter { it.isInstalled() }.mapTo(HashSet()) { it.id }
             lifecycleScope.launch(Dispatchers.Main) {
@@ -439,7 +438,6 @@ class AddonsManagementFragment : Fragment(R.layout.fragment_add_ons_management),
                     mergeWithWebExtensionController(
                         requireContext().components.addonManager.getAddons(),
                     )
-                ZenoRecommendedExtensions.updateGlobalSpeedInstalledState(addons)
                 val filteredRecommended = ZenoRecommendedExtensions.filterYouTubeExtensions(currentSearchQuery)
                 val installedIds = addons.filter { it.isInstalled() }.mapTo(HashSet()) { it.id }
                 lifecycleScope.launch(Dispatchers.Main) {
@@ -622,7 +620,6 @@ class AddonsManagementFragment : Fragment(R.layout.fragment_add_ons_management),
                                 addons =
                                     runCatching { requireContext().components.addonManager.getAddons() }
                                         .getOrDefault(addons)
-                                ZenoRecommendedExtensions.updateGlobalSpeedInstalledState(addons)
                                 lifecycleScope.launch(Dispatchers.Main) {
                                     runIfFragmentIsAttached {
                                         installingRecommendedId = null

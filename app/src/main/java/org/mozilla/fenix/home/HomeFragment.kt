@@ -984,9 +984,17 @@ class HomeFragment : Fragment(), UserInteractionHandler, OnLongPressedListener {
                     ),
                 hideWhenKeyboardShown = requireComponents.settings.shouldUseBottomTabStrip,
                 onAddTabClick = {
+                    val isPrivate = (requireActivity() as HomeActivity).browsingModeManager.mode.isPrivate
+                    app.zeno.browser.ui.ZenoAnimations.notifyNewTabOpened()
+                    app.zeno.browser.ui.ZenoAnimations.playNewTabReveal(
+                        activity = requireActivity(),
+                        isPrivate = isPrivate,
+                        originXRatio = 0.5f,
+                        originYRatio = if (requireComponents.settings.shouldUseBottomTabStrip) 0.90f else 0.08f,
+                    )
                     if (requireComponents.settings.enableHomepageAsNewTab) {
                         requireComponents.useCases.fenixBrowserUseCases.addNewHomepageTab(
-                            private = (requireActivity() as HomeActivity).browsingModeManager.mode.isPrivate
+                            private = isPrivate
                         )
                     } else {
                         findNavController()

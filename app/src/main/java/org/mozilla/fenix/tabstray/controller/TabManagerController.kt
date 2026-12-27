@@ -295,6 +295,9 @@ class DefaultTabManagerController(
         }
         val startTime = profiler?.getProfilerTime()
         browsingModeManager.mode = BrowsingMode.fromBoolean(isPrivate)
+        app.zeno.browser.ui.ZenoAnimations.playNewTabRevealFromCurrentActivity(
+            isPrivate = isPrivate,
+        )
 
         if (!settings.shouldUseDefaultHomepage) {
             fenixBrowserUseCases.loadUrlOrSearch(

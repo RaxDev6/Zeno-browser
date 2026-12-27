@@ -331,7 +331,7 @@
     <!-- Category label for YouTube and video experience extensions -->
     <string name="zeno_recommended_category_youtube_video">YouTube &amp; Video Experience</string>
     <!-- Short description explaining optional YouTube & Video extensions are separate from built-in controls -->
-    <string name="zeno_recommended_youtube_subtitle">Optional Firefox extensions from addons.mozilla.org. Separate from Zeno\'s built-in playback speed controls.</string>
+    <string name="zeno_recommended_youtube_subtitle">Optional Firefox extensions from addons.mozilla.org.</string>
     <!-- Button label to open an extension's official Firefox Add-ons listing -->
     <string name="zeno_recommended_extension_view_action">View Listing</string>
     <!-- Button label to install a verified compatible extension -->
@@ -4041,75 +4041,75 @@
     <!-- Setup checklist feature -->
     <!-- ===== Setup checklist feature: Title ===== -->
     <!-- Title for the setup checklist feature when the state is 'incomplete'. %1$s is the name of the app (for example "Firefox"). -->
-    <string name="setup_checklist_title_state_incomplete">Finish setting up %1$s</string>
+    <string name="setup_checklist_title_state_incomplete">Set up %1$s</string>
     <!-- Title for the setup checklist feature when the state is 'completed' -->
-    <string name="setup_checklist_title_state_completed">Congratulations!</string>
+    <string name="setup_checklist_title_state_completed">You’re all set</string>
 
     <!-- ===== Setup checklist feature: Subtitles for 3 steps ===== -->
     <!-- Subtitle for a setup checklist with 3 steps initial step. %1$s is the name of the app (for example "Firefox"). -->
-    <string name="setup_checklist_subtitle_3_steps_initial_state">Complete these 3 steps to set up %1$s for the best browsing experience.</string>
+    <string name="setup_checklist_subtitle_3_steps_initial_state">A few quick tweaks for your best experience.</string>
     <!-- Subtitle for a setup checklist with 3 steps when the first task is completed. -->
-    <string name="setup_checklist_subtitle_3_steps_first_step">Great start! You’ve completed 1 out of 3 steps.</string>
+    <string name="setup_checklist_subtitle_3_steps_first_step">2 steps left</string>
     <!-- Subtitle for a setup checklist with 3 steps when two of the tasks are completed. -->
-    <string name="setup_checklist_subtitle_3_steps_second_step">Almost there! Two steps finished and 1 to go.</string>
+    <string name="setup_checklist_subtitle_3_steps_second_step">1 step left</string>
     <!-- Subtitle for a setup checklist with 3 steps completed state. %1$s is the name of the app (for example "Firefox"). -->
-    <string name="setup_checklist_subtitle_3_steps_completed_state">You’ve completed all 3 steps. Enjoy the speed, privacy, and security of %1$s.</string>
+    <string name="setup_checklist_subtitle_3_steps_completed_state">Enjoy a faster, more private %1$s.</string>
 
     <!-- ===== Setup checklist feature: Subtitles for 6 steps ===== -->
     <!-- Subtitle for a setup checklist with 6 steps initial state. %1$s is the name of the app (for example "Firefox"). -->
-    <string name="setup_checklist_subtitle_6_steps_initial_state">Complete all 6 steps to set up %1$s for the best browsing experience.</string>
+    <string name="setup_checklist_subtitle_6_steps_initial_state">Tailor %1$s in moments.</string>
     <!-- Subtitle for a setup checklist with 6 steps when the first task is completed. -->
-    <string name="setup_checklist_subtitle_6_steps_first_step">Great start! You’ve completed 1 out of 6 steps.</string>
+    <string name="setup_checklist_subtitle_6_steps_first_step">5 steps left</string>
     <!-- Subtitle for the setup checklist when the second task is completed. -->
-    <string name="setup_checklist_subtitle_6_steps_second_step">You’ve completed 2 out of 6 steps. Great progress!</string>
+    <string name="setup_checklist_subtitle_6_steps_second_step">4 steps left</string>
     <!-- Subtitle for a setup checklist with 6 steps when three of the tasks are completed. -->
-    <string name="setup_checklist_subtitle_6_steps_third_step">You’re halfway there! Three steps finished and 3 to go.</string>
+    <string name="setup_checklist_subtitle_6_steps_third_step">Halfway done</string>
     <!-- Subtitle for a setup checklist with 6 steps when the fourth task is completed. -->
-    <string name="setup_checklist_subtitle_6_steps_fourth_step">You’re 4 steps in. Only 2 more to go!</string>
+    <string name="setup_checklist_subtitle_6_steps_fourth_step">2 steps left</string>
     <!-- Subtitle for a setup checklist with 6 steps when the fifth task is completed. -->
-    <string name="setup_checklist_subtitle_6_steps_fifth_step">Almost there! You’re just 1 step away from the finish line.</string>
+    <string name="setup_checklist_subtitle_6_steps_fifth_step">Just 1 step left</string>
     <!-- Subtitle for a setup checklist with 6 steps completed state. %1$s is the name of the app (for example "Firefox"). -->
-    <string name="setup_checklist_subtitle_6_steps_completed_state">You’ve completed all 6 setup steps. Enjoy the speed, privacy, and security of %1$s.</string>
+    <string name="setup_checklist_subtitle_6_steps_completed_state">Enjoy a faster, more private %1$s.</string>
 
     <!-- ===== Setup checklist feature: Subtitles for 5 steps (Large screen devices don't support toolbar placement) ===== -->
     <!-- Subtitle for a setup checklist with 5 steps initial state. %1$s is the name of the app (for example "Firefox"). -->
-    <string name="setup_checklist_subtitle_5_steps_initial_state">Complete all 5 steps to set up %1$s for the best browsing experience.</string>
+    <string name="setup_checklist_subtitle_5_steps_initial_state">Tailor %1$s in moments.</string>
     <!-- Subtitle for a setup checklist with 5 steps when the first task is completed. -->
-    <string name="setup_checklist_subtitle_5_steps_first_step">Great start! You’ve completed 1 out of 5 steps.</string>
+    <string name="setup_checklist_subtitle_5_steps_first_step">4 steps left</string>
     <!-- Subtitle for the setup checklist when the second task is completed. -->
-    <string name="setup_checklist_subtitle_5_steps_second_step">You’ve completed 2 out of 5 steps. Great progress!</string>
+    <string name="setup_checklist_subtitle_5_steps_second_step">3 steps left</string>
     <!-- Subtitle for a setup checklist with 5 steps when three of the tasks are completed. -->
-    <string name="setup_checklist_subtitle_5_steps_third_step">You’re halfway there! Three steps finished and 2 to go.</string>
+    <string name="setup_checklist_subtitle_5_steps_third_step">2 steps left</string>
     <!-- Subtitle for a setup checklist with 5 steps when the fifth task is completed. -->
-    <string name="setup_checklist_subtitle_5_steps_fourth_step">Almost there! You’re just 1 step away from the finish line.</string>
+    <string name="setup_checklist_subtitle_5_steps_fourth_step">Just 1 step left</string>
     <!-- Subtitle for a setup checklist with 5 steps completed state. %1$s is the name of the app (for example "Firefox"). -->
-    <string name="setup_checklist_subtitle_5_steps_completed_state">You’ve completed all 5 setup steps. Enjoy the speed, privacy, and security of %1$s.</string>
+    <string name="setup_checklist_subtitle_5_steps_completed_state">Enjoy a faster, more private %1$s.</string>
 
     <!-- ===== Setup checklist feature: Task titles ===== -->
     <!-- The title of the default browser task for the setup checklist -->
-    <string name="setup_checklist_task_default_browser">Set as default browser</string>
+    <string name="setup_checklist_task_default_browser">Set as default</string>
     <!-- The title of the sign-in task for the setup checklist -->
-    <string name="setup_checklist_task_account_sync">Sign in to your account</string>
+    <string name="setup_checklist_task_account_sync">Sync account</string>
     <!-- The title of the theme selection task for the setup checklist -->
-    <string name="setup_checklist_task_theme_selection">Select a theme</string>
+    <string name="setup_checklist_task_theme_selection">Choose a theme</string>
     <!-- The title of the toolbar selection task for the setup checklist -->
-    <string name="setup_checklist_task_toolbar_selection">Choose toolbar placement</string>
+    <string name="setup_checklist_task_toolbar_selection">Toolbar position</string>
     <!-- The title of the explore extensions task for the setup checklist -->
-    <string name="setup_checklist_task_explore_extensions">Explore extensions</string>
+    <string name="setup_checklist_task_explore_extensions">Add extensions</string>
     <!-- The title of the search widget task for the setup checklist -->
-    <string name="setup_checklist_task_search_widget_2">Explore search widget</string>
+    <string name="setup_checklist_task_search_widget_2">Add search widget</string>
 
     <!-- ===== Setup checklist feature: Group titles ===== -->
     <!-- The title of the 'essentials' group in the setup checklist. %1$s is the name of the app (for example "Firefox"). -->
-    <string name="setup_checklist_group_essentials">%1$s essentials</string>
+    <string name="setup_checklist_group_essentials">Essentials</string>
     <!-- The title of the 'customize' group in the setup checklist. %1$s is the name of the app (for example "Firefox"). -->
-    <string name="setup_checklist_group_customize">Customize your %1$s</string>
+    <string name="setup_checklist_group_customize">Appearance</string>
     <!-- The title of the 'helpful tools' group in the setup checklist -->
-    <string name="setup_checklist_group_helpful_tools">Helpful tools</string>
+    <string name="setup_checklist_group_helpful_tools">Extras</string>
 
     <!-- ===== Setup checklist feature: Button ===== -->
     <!-- Text for the 'remove' button for the setup checklist -->
-    <string name="setup_checklist_button_remove">Remove checklist</string>
+    <string name="setup_checklist_button_remove">Done</string>
 
     <!-- ===== Setup checklist feature: Accessibility ===== -->
     <!-- Accessibility description for a check mark on a completed task -->

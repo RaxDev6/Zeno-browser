@@ -1017,6 +1017,9 @@ class BrowserToolbarMiddleware(
         store: Store<BrowserToolbarState, BrowserToolbarAction>,
         browsingMode: BrowsingMode,
     ) {
+        app.zeno.browser.ui.ZenoAnimations.playNewTabRevealFromCurrentActivity(
+            isPrivate = browsingMode.isPrivate,
+        )
         if (settings.isNewTabSearchBoxMode) {
             browsingModeManager.mode = browsingMode
             store.dispatch(SearchQueryUpdated(BrowserToolbarQuery(""), false))

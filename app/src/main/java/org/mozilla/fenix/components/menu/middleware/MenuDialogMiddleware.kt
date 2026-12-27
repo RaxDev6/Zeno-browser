@@ -6,7 +6,6 @@ package org.mozilla.fenix.components.menu.middleware
 
 import android.app.PendingIntent
 import android.content.SharedPreferences
-import app.zeno.browser.ZenoRecommendedExtensions
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -201,7 +200,6 @@ class MenuDialogMiddleware(
     private fun setupExtensionState(store: Store<MenuState, MenuAction>) = scope.launch {
         try {
             val addons = addonManager.getAddons()
-            ZenoRecommendedExtensions.updateGlobalSpeedInstalledState(addons)
 
             // Include both active and inactive installed extensions so users can toggle them from the 3-dot menu.
             store.dispatch(MenuAction.UpdateAvailableAddons(addons.filter { it.isInstalled() }))
@@ -211,10 +209,9 @@ class MenuDialogMiddleware(
             }
 
             val recommendedAddons =
-                ZenoRecommendedExtensions.prependGlobalSpeedIfMissing(
-                    recommendedAddons = addons.filter { !it.isInstalled() }.shuffled(),
-                    maxItems = NUMBER_OF_RECOMMENDED_ADDONS_TO_SHOW,
-                )
+                addons.filter { !it.isInstalled() }
+                    .shuffled()
+                    .take(NUMBER_OF_RECOMMENDED_ADDONS_TO_SHOW)
 
             if (recommendedAddons.isNotEmpty()) {
                 store.dispatch(MenuAction.UpdateExtensionState(recommendedAddons = recommendedAddons))
@@ -238,7 +235,6 @@ class MenuDialogMiddleware(
                                 if (it.id == updatedAddon.id) updatedAddon else it
                             }
                         }
-                ZenoRecommendedExtensions.updateGlobalSpeedInstalledState(refreshed)
                 store.dispatch(MenuAction.UpdateAvailableAddons(refreshed))
             }
         }
@@ -384,15 +380,6 @@ class MenuDialogMiddleware(
         addon: Addon,
     ) = scope.launch {
         if (addon.isInstalled()) {
-            return@launch
-        }
-
-        if (ZenoRecommendedExtensions.shouldOpenListingExternally(addon)) {
-            store.emitEvent(
-                NavigationEvent.OpenToBrowser(
-                    BrowserNavigationParams(url = ZenoRecommendedExtensions.GLOBAL_SPEED_LISTING_URL)
-                )
-            )
             return@launch
         }
 

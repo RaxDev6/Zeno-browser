@@ -123,6 +123,12 @@ data class SidebarUiState(
     val splitSecondaryTabId: String? = null,
     /** User-created named, expandable folder-like tab groups (shown when Tab Grouping is enabled). */
     val tabGroups: List<ZenoTabGroup> = emptyList(),
+    /** Configured Zeno Workspaces (empty in Private Mode). */
+    val workspaces: List<ZenoProfile> = emptyList(),
+    /** Active Zeno Workspace ID. */
+    val activeWorkspaceId: String = ZenoProfile.DEFAULT_ID,
+    /** Available Container identities for isolated sessions within workspaces. */
+    val containers: List<ZenoContainer> = emptyList(),
 ) {
     /**
      * The Sidebar Controls, in order. The row and the Collapsed column draw from this; the column
@@ -160,6 +166,8 @@ data class SidebarTab(
     val audio: TabAudio = TabAudio.None,
     /** Sleeping: Unloaded, or not loaded yet; its page reloads when opened. */
     val sleeping: Boolean = false,
+    /** Optional Container identity attached to this tab via GeckoView contextId. */
+    val container: ZenoContainer? = null,
 )
 
 /**
@@ -609,6 +617,10 @@ fun BrowserState.toSidebarUiState(
     desktopTabsExpanded: Boolean = false,
     desktopTabIcons: Map<String, Bitmap> = emptyMap(),
     look: SidebarLook = SidebarLook(),
+    workspaces: List<ZenoProfile> = emptyList(),
+    activeWorkspaceId: String = ZenoProfile.DEFAULT_ID,
+    containers: List<ZenoContainer> = emptyList(),
+    workspaceAssignments: Map<String, String> = emptyMap(),
 ): SidebarUiState {
     val mode = SidebarMode.effective(chosenMode, tier)
     if (mode == null || !SidebarGate.showsSidebar(tier) || screen == SidebarScreen.Other) return SidebarUiState.Hidden
@@ -619,12 +631,18 @@ fun BrowserState.toSidebarUiState(
     // Fenix only classifies normal tabs as inactive; the selected tab never is.
     // Spaces group normal tabs only; Private Mode is one flat list.
     val spacesShown = spaces?.takeUnless { isPrivate }
+    val workspacesShown = workspaces.takeUnless { isPrivate }.orEmpty()
     val livePinLinks = pinnedLinks.filterValues { id -> tabs.any { it.id == id } }
     val listTabs =
         getNormalOrPrivateTabs(private = isPrivate)
             .filterNot { it.id in liveLinks.values }
             // Pinned Tabs' tabs live in the pinned block, never in the Tab List.
             .filterNot { it.id in livePinLinks.values }
+            // Strict workspace isolation: never mix tabs across workspaces; private tabs stay separate.
+            .filter {
+                isPrivate || workspacesShown.isEmpty() ||
+                    ZenoProfiles.belongsToWorkspace(it, activeWorkspaceId, workspacesShown, workspaceAssignments)
+            }
             .filter { spacesShown == null || spacesShown.spaceOf(it.id) == spacesShown.current.id }
             .asReversed()
     val (inactiveTabs, activeTabs) =
@@ -686,11 +704,11 @@ fun BrowserState.toSidebarUiState(
         isVisible = true,
         isPrivate = isPrivate,
         // Essential Tabs live in the Essentials Section, never in the Tab List.
-        tabs = activeTabs.map { it.toSidebarTab(selectedTabId, sleepingTabIds, mutedTabIds) },
+        tabs = activeTabs.map { it.toSidebarTab(selectedTabId, sleepingTabIds, mutedTabIds, containers) },
         inactive =
             inactiveTabs
                 .takeIf { it.isNotEmpty() }
-                ?.let { tabs -> SidebarInactiveSection(tabs.map { it.toSidebarTab(selectedTabId, sleepingTabIds, mutedTabIds) }, expanded = inactiveExpanded) },
+                ?.let { tabs -> SidebarInactiveSection(tabs.map { it.toSidebarTab(selectedTabId, sleepingTabIds, mutedTabIds, containers) }, expanded = inactiveExpanded) },
         // Only a synced Space's, never in private browsing (a Local Space has no desktop copy).
         desktopTabs =
             spacesShown?.current?.takeUnless { it.isLocal }
@@ -767,6 +785,9 @@ fun BrowserState.toSidebarUiState(
                 else -> null
             },
         media = media,
+        workspaces = workspacesShown,
+        activeWorkspaceId = activeWorkspaceId,
+        containers = if (isPrivate) emptyList() else containers,
     )
 }
 
@@ -814,6 +835,7 @@ private fun TabSessionState.toSidebarTab(
     selectedTabId: String?,
     sleepingTabIds: Set<String>,
     mutedTabIds: Set<String>,
+    containers: List<ZenoContainer> = emptyList(),
 ) =
     SidebarTab(
         id = id,
@@ -830,6 +852,12 @@ private fun TabSessionState.toSidebarTab(
                     media.playbackState == MediaSession.PlaybackState.PLAYING -> TabAudio.Playing
                     else -> TabAudio.None
                 }
+            },
+        container =
+            if (content.private) {
+                null
+            } else {
+                ZenoProfiles.containerOfContextId(contextId, containers)
             },
     )
 

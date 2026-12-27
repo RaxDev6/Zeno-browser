@@ -1665,9 +1665,17 @@ abstract class BaseBrowserFragment :
                 showTabCounterButton = false,
                 hideWhenKeyboardShown = settings.shouldUseBottomTabStrip,
                 onAddTabClick = {
+                    val isPrivate = appStore.state.mode.isPrivate
+                    app.zeno.browser.ui.ZenoAnimations.notifyNewTabOpened()
+                    app.zeno.browser.ui.ZenoAnimations.playNewTabReveal(
+                        activity = requireActivity(),
+                        isPrivate = isPrivate,
+                        originXRatio = 0.5f,
+                        originYRatio = if (settings.shouldUseBottomTabStrip) 0.90f else 0.08f,
+                    )
                     if (settings.enableHomepageAsNewTab) {
                         requireComponents.useCases.fenixBrowserUseCases.addNewHomepageTab(
-                            private = appStore.state.mode.isPrivate
+                            private = isPrivate
                         )
                     } else {
                         findNavController()
@@ -2433,7 +2441,7 @@ abstract class BaseBrowserFragment :
             )
             // ZENO-HOOK: true edge-to-edge fullscreen in landscape only (portrait stays unchanged)
             app.zeno.browser.SidebarFullScreen.onFullScreenChanged(activity, inFullScreen = true)
-            // ZENO-HOOK: right-side orientation lock/unlock, playback speed, and PiP controls during fullscreen video.
+            // ZENO-HOOK: right-side orientation lock/unlock and PiP controls during fullscreen video.
             app.zeno.browser.FullscreenOrientationLockOverlay.onFullScreenChanged(
                 activity = activity,
                 rootContainer = binding.browserLayout,

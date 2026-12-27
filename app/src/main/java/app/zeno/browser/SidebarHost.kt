@@ -137,6 +137,10 @@ internal data class SidebarInputs(
     val splitTabActive: Boolean = false,
     val splitSecondaryTabId: String? = null,
     val tabGroups: List<ZenoTabGroup> = emptyList(),
+    val workspaces: List<ZenoProfile> = emptyList(),
+    val activeWorkspaceId: String = ZenoProfile.DEFAULT_ID,
+    val containers: List<ZenoContainer> = emptyList(),
+    val workspaceAssignments: Map<String, String> = emptyMap(),
 )
 
 /** The Sidebar's state, recomputed when the tabs, the selection or any [inputs] change. */
@@ -178,6 +182,10 @@ internal fun rememberSidebarUiState(
                 desktopTabsExpanded = desktopTabsExpanded,
                 desktopTabIcons = desktopTabIcons,
                 look = look,
+                workspaces = workspaces,
+                activeWorkspaceId = activeWorkspaceId,
+                containers = containers,
+                workspaceAssignments = workspaceAssignments,
             ).copy(
                 animateModeChanges = animateModeChanges,
                 syncProblem = syncProblem,
@@ -462,12 +470,21 @@ private fun SidebarRoot(
     val essentialIcons = rememberItemIcons(activity, essentialList.map { it.url })
     val spaces = remember(activity) { Spaces.get(activity) }
     val spacesData by spaces.flow.collectAsState()
+    LaunchedEffect(activity) { ZenoProfiles.ensureLoaded(activity) }
+    val workspaces by ZenoProfiles.workspacesFlow.collectAsState()
+    val activeWorkspaceId by ZenoProfiles.activeWorkspaceIdFlow.collectAsState()
+    val containers by ZenoProfiles.containersFlow.collectAsState()
+    val workspaceAssignments by ZenoProfiles.assignmentsFlow.collectAsState()
     // Zen Sync: once at start, a few seconds after each change, and alongside Fenix's sync.
     val zenRunner = remember(activity) { app.zeno.browser.sync.ZenSyncRunners.get(activity) }
     val zenStatus by zenRunner.status.collectAsState()
     val desktopSends by zenRunner.sending.collectAsState()
     val zenSettings by remember(activity) { app.zeno.browser.sync.PreferencesZenSyncSettingsStore.get(activity) }.settings.collectAsState()
     // In front: sync now and every few minutes (Sync automatically); the start is covered too.
+    DisposableEffect(activity) {
+        app.zeno.browser.ui.ZenoAnimations.registerHostActivity(activity)
+        onDispose { app.zeno.browser.ui.ZenoAnimations.unregisterHostActivity(activity) }
+    }
     DisposableEffect(zenRunner) {
         val lifecycle = activity.lifecycle
         val observer =
@@ -566,6 +583,9 @@ private fun SidebarRoot(
             Essentials.restoreRelinked = true
             essentials.relinkRestoredTabs(components.core.store.state.tabs)
         }
+        if (browserState.restoreComplete) {
+            ZenoProfiles.pruneAssignments(activity, components.core.store.state.tabs.map { it.id }.toSet())
+        }
     }
     val listState =
         rememberSidebarUiState(
@@ -632,6 +652,10 @@ private fun SidebarRoot(
                 splitTabActive = splitState.isActive,
                 splitSecondaryTabId = splitState.secondaryTabId,
                 tabGroups = tabGroups,
+                workspaces = workspaces,
+                activeWorkspaceId = activeWorkspaceId,
+                containers = containers,
+                workspaceAssignments = workspaceAssignments,
             ),
         )
     val live = remember(listState, selectedPage, screen, pendingNavigation) { listState.withLiveAddress(selectedPage, screen, pendingNavigation) }
@@ -845,7 +869,12 @@ private fun SidebarRoot(
                         openDeleteBrowsingData = { navController(activity)?.let { ZenoTabsMenu.openDeleteBrowsingData(it) } },
                         openSettings = { navController(activity)?.let { ZenoTabsMenu.openSettings(it) } },
                         openBlank = { private ->
-                            components.useCases.tabsUseCases.addTab(url = "about:blank", selectTab = true, private = private)
+                            components.useCases.tabsUseCases.addTab(
+                                url = "about:blank",
+                                selectTab = true,
+                                private = private,
+                                contextId = if (private) null else ZenoProfiles.activeContextId(activity),
+                            )
                             navController(activity)?.let { if (it.currentDestination?.id != R.id.browserFragment) runCatching { it.navigate(R.id.browserFragment) } }
                         },
                         openSearch = { newTab ->
@@ -872,7 +901,13 @@ private fun SidebarRoot(
                     message?.let { Toast.makeText(activity, it, Toast.LENGTH_SHORT).show() }
                 },
                 openPinnedTab = { pinId, url ->
-                    val tabId = components.useCases.tabsUseCases.addTab(url = url, selectTab = true, private = false)
+                    val tabId =
+                        components.useCases.tabsUseCases.addTab(
+                            url = url,
+                            selectTab = true,
+                            private = false,
+                            contextId = ZenoProfiles.activeContextId(activity),
+                        )
                     spaces.linkPin(pinId, tabId)
                 },
                 unpinPinnedTab = spaces::unpinFromSpace,
@@ -1023,9 +1058,48 @@ private fun SidebarRoot(
         }
         // Fenix's toolbar keeps the Sidebar's pastel tinted surface color.
         LaunchedEffect(themeActive, frameTop) { SidebarGate.sidebarSurface.value = frameTop.takeIf { themeActive } }
+        val workspaceActions =
+            remember(activity) {
+                app.zeno.browser.ui.WorkspaceActions(
+                    onSwitchWorkspace = { workspaceId ->
+                        ZenoProfiles.switchTo(activity, workspaceId)
+                        navController(activity)?.takeIf { it.currentDestination?.id == R.id.homeFragment }?.openToBrowser()
+                    },
+                    onCreateWorkspace = { name, icon, accent ->
+                        val created = ZenoProfiles.create(activity, name = name, icon = icon, accent = accent)
+                        ZenoProfiles.switchTo(activity, created.id)
+                    },
+                    onUpdateWorkspace = { workspaceId, name, icon, accent ->
+                        ZenoProfiles.update(activity, workspaceId, name, icon, accent)
+                    },
+                    onDeleteWorkspace = { workspaceId ->
+                        ZenoProfiles.delete(activity, workspaceId)
+                    },
+                    onOpenTabInContainer = { containerId ->
+                        ZenoProfiles.openTabInContainer(
+                            context = activity,
+                            url = "about:home",
+                            containerId = containerId,
+                        )
+                        navController(activity)?.takeIf { it.currentDestination?.id == R.id.homeFragment }?.openToBrowser()
+                    },
+                    onAssignTabToContainer = { tabId, containerId ->
+                        components.core.store.state.findTab(tabId)?.let { tab ->
+                            ZenoProfiles.assignTabToContainer(activity, tab, containerId)
+                        }
+                    },
+                    onCreateContainer = { name, icon, accent ->
+                        ZenoProfiles.createContainer(activity, name, icon, accent)
+                    },
+                    onDeleteContainer = { containerId ->
+                        ZenoProfiles.deleteContainer(activity, containerId)
+                    },
+                )
+            }
         CompositionLocalProvider(
             app.zeno.browser.theme.LocalFrameTint provides tint,
             LocalFaviconLoader provides { url, size -> Favicon(url = url, size = size, isPrivate = state.isPrivate) },
+            app.zeno.browser.ui.LocalWorkspaceActions provides workspaceActions,
         ) {
         // Fenix's toolbar address, tapped, opens the pop-up over the toolbar.
         // An opened tab is awake again.
@@ -1376,7 +1450,6 @@ private fun openNewTab(
 ) {
     app.zeno.browser.ui.ZenoAnimations.notifyNewTabOpened()
     app.zeno.browser.ui.ZenoAnimations.playNewTabReveal(activity, isPrivate = private)
-    animateTabTransition(activity, TabTransitionKind.Open)
     val settings = activity.components.settings
     if (settings.enableHomepageAsNewTab) {
         activity.components.useCases.fenixBrowserUseCases.addNewHomepageTab(private = private)

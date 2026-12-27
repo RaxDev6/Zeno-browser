@@ -10,11 +10,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
@@ -31,7 +26,6 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.tooling.preview.PreviewLightDark
-import app.zeno.browser.ZenoRecommendedExtensions
 import mozilla.components.compose.base.modifier.animateRotation
 import mozilla.components.feature.addons.Addon
 import mozilla.components.feature.addons.ui.displayName
@@ -69,24 +63,8 @@ internal fun AddonMenuItem(
 ) {
     val context = LocalContext.current
     val label = addon.displayName(context)
-    val isGlobalSpeed = ZenoRecommendedExtensions.isGlobalSpeedAddon(addon) && !addon.isInstalled()
-    val recommendedBadge = stringResource(R.string.phone_feature_recommended)
-    val description =
-        if (isGlobalSpeed) {
-            val author = addon.author?.name?.takeIf { it.isNotBlank() } ?: ZenoRecommendedExtensions.GLOBAL_SPEED_AUTHOR
-            val summary = addon.summary(context) ?: ZenoRecommendedExtensions.GLOBAL_SPEED_SUMMARY
-            "$recommendedBadge • $author • $summary"
-        } else {
-            addon.summary(context)
-        }
-    var remoteIcon by remember(addon.iconUrl) { mutableStateOf<Bitmap?>(null) }
-    val providedIcon = addon.provideIcon()
-    LaunchedEffect(addon.iconUrl, providedIcon, isGlobalSpeed) {
-        if (providedIcon == null && isGlobalSpeed) {
-            remoteIcon = ZenoRecommendedExtensions.loadIconBitmap(context, addon.iconUrl)
-        }
-    }
-    val addonIcon = providedIcon ?: remoteIcon
+    val description = addon.summary(context)
+    val addonIcon = addon.provideIcon()
     val isInstallAddonInProgress = addon == addonInstallationInProgress
     val stateDescription = stringResource(R.string.browser_menu_recommended_extensions_content_description)
 

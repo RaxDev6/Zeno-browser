@@ -52,7 +52,6 @@ data class RecommendedExtensionEntry(
     val compatibility: ExtensionCompatibility,
     val androidMinVersion: String? = null,
     val firefoxMinVersion: String? = null,
-    val isPlaybackSpeedExtension: Boolean = false,
 ) {
     val canDirectInstall: Boolean
         get() = compatibility == ExtensionCompatibility.COMPATIBLE
@@ -64,15 +63,6 @@ data class RecommendedExtensionEntry(
  * redistributed here; metadata reflects official addons.mozilla.org v5 API responses.
  */
 object ZenoRecommendedExtensions {
-    const val GLOBAL_SPEED_ID = "{f4961478-ac79-4a18-87e9-d2fb8c0442c4}"
-    const val GLOBAL_SPEED_NAME = "Global Speed - Video Speed Control"
-    const val GLOBAL_SPEED_AUTHOR = "POLYWOCK"
-    const val GLOBAL_SPEED_AUTHOR_URL = "https://addons.mozilla.org/en-US/firefox/user/15135803/"
-    const val GLOBAL_SPEED_SUMMARY = "Set a default speed for video and audio."
-    const val GLOBAL_SPEED_LISTING_URL = "https://addons.mozilla.org/en-US/firefox/addon/global-speed/"
-    const val GLOBAL_SPEED_ICON_URL =
-        "https://addons.mozilla.org/user-media/addon_icons/2619/2619716-64.png?modified=2b9e5538"
-
     /**
      * Official Firefox extensions in the "YouTube & Video Experience" category.
      * Compatibility values match AMO v5 `current_version.compatibility` responses.
@@ -122,21 +112,6 @@ object ZenoRecommendedExtensions {
                 firefoxMinVersion = "102.0",
             ),
             RecommendedExtensionEntry(
-                id = GLOBAL_SPEED_ID,
-                slug = "global-speed",
-                name = GLOBAL_SPEED_NAME,
-                author = GLOBAL_SPEED_AUTHOR,
-                authorUrl = GLOBAL_SPEED_AUTHOR_URL,
-                summary = GLOBAL_SPEED_SUMMARY,
-                listingUrl = GLOBAL_SPEED_LISTING_URL,
-                iconUrl = GLOBAL_SPEED_ICON_URL,
-                category = RecommendedExtensionCategory.YOUTUBE_AND_VIDEO,
-                compatibility = ExtensionCompatibility.COMPATIBLE,
-                androidMinVersion = "128.0",
-                firefoxMinVersion = "128.0",
-                isPlaybackSpeedExtension = true,
-            ),
-            RecommendedExtensionEntry(
                 id = "{7b1bf0b6-a1b9-42b0-b75d-252036438bdc}",
                 slug = "youtube-high-definition",
                 name = "YouTube High Definition",
@@ -169,35 +144,8 @@ object ZenoRecommendedExtensions {
     private val logger = Logger("ZenoRecommendedExtensions")
     private val iconCache = ConcurrentHashMap<String, Bitmap>()
 
-    /**
-     * Tracks whether the user has actually installed and enabled the official Global Speed
-     * extension.
-     */
-    @Volatile
-    var isGlobalSpeedActive: Boolean = false
-        private set
-
     fun findById(id: String): RecommendedExtensionEntry? =
         youtubeAndVideoExtensions.firstOrNull { it.id == id }
-
-    fun isGlobalSpeedAddon(addon: Addon): Boolean = addon.id == GLOBAL_SPEED_ID
-
-    fun isGlobalSpeedInstalled(addons: List<Addon>): Boolean =
-        addons.any { isGlobalSpeedAddon(it) && it.isInstalled() }
-
-    fun isGlobalSpeedInstalledAndEnabled(addons: List<Addon>): Boolean =
-        addons.any { isGlobalSpeedAddon(it) && it.isInstalled() && it.isEnabled() }
-
-    fun updateGlobalSpeedInstalledState(addons: List<Addon>) {
-        isGlobalSpeedActive = isGlobalSpeedInstalledAndEnabled(addons)
-    }
-
-    /**
-     * Returns true when tapping/installing [addon] should open its official AMO listing page
-     * instead of attempting a direct download (used for listing-only recommendation entries).
-     */
-    fun shouldOpenListingExternally(addon: Addon): Boolean =
-        isGlobalSpeedAddon(addon) && !addon.isInstalled() && addon.downloadUrl.isBlank()
 
     fun matchesQuery(entry: RecommendedExtensionEntry, query: String): Boolean {
         val q = query.trim().lowercase()
@@ -214,52 +162,12 @@ object ZenoRecommendedExtensions {
         youtubeAndVideoExtensions.filter { matchesQuery(it, query) }
 
     /**
-     * Creates an uninstalled, listing-only [Addon] representing the official Global Speed
-     * extension on AMO. [Addon.downloadUrl] is intentionally blank and [Addon.installedState] is
-     * null so it is never treated as preinstalled or bundled.
-     */
-    fun createGlobalSpeedListingAddon(): Addon =
-        Addon(
-            id = GLOBAL_SPEED_ID,
-            author = Addon.Author(
-                name = GLOBAL_SPEED_AUTHOR,
-                url = GLOBAL_SPEED_AUTHOR_URL,
-            ),
-            downloadUrl = "",
-            version = "",
-            permissions = emptyList(),
-            translatableName = mapOf("en-us" to GLOBAL_SPEED_NAME),
-            translatableDescription = mapOf("en-us" to GLOBAL_SPEED_SUMMARY),
-            translatableSummary = mapOf("en-us" to GLOBAL_SPEED_SUMMARY),
-            iconUrl = GLOBAL_SPEED_ICON_URL,
-            homepageUrl = GLOBAL_SPEED_LISTING_URL,
-            detailUrl = GLOBAL_SPEED_LISTING_URL,
-            defaultLocale = "en-us",
-            installedState = null,
-        )
-
-    /**
-     * Inserts the listing-only Global Speed entry at the front of [recommendedAddons] when it is
-     * not already present, capping the result to [maxItems].
-     */
-    fun prependGlobalSpeedIfMissing(
-        recommendedAddons: List<Addon>,
-        maxItems: Int,
-    ): List<Addon> {
-        if (maxItems <= 0) return emptyList()
-        val existing = recommendedAddons.firstOrNull { isGlobalSpeedAddon(it) }
-        val entry = existing ?: createGlobalSpeedListingAddon()
-        val others = recommendedAddons.filterNot { isGlobalSpeedAddon(it) }
-        return (listOf(entry) + others).take(maxItems)
-    }
-
-    /**
      * Fetches the official icon bitmap from AMO using the browser HTTP client and caches it in
      * memory. Returns null if the network request fails or cannot be decoded.
      */
     suspend fun loadIconBitmap(
         context: Context,
-        url: String = GLOBAL_SPEED_ICON_URL,
+        url: String,
     ): Bitmap? = withContext(Dispatchers.IO) {
         iconCache[url]?.let { return@withContext it }
         if (url.isBlank()) return@withContext null
