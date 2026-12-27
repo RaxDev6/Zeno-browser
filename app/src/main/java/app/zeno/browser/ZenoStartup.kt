@@ -41,6 +41,11 @@ object ZenoStartup {
             ZenoBrowserThemes.ensureLoaded(app)
             ZenoBrowserFonts.ensureLoaded(app)
             ZenoMenuCustomization.ensureLoaded(app)
+            // Preload media prefs and legacy sidebar prefs off the main thread before GeckoRuntime
+            // creation and DarkestTheme migration touch them during cold start.
+            ZenoMediaSettings.ensureLoaded(app)
+            app.getSharedPreferences("zeno_sidebar", Context.MODE_PRIVATE)
+            ZenoProfiles.activeContextId(app)
             stores(app)
         }
     }

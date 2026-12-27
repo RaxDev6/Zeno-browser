@@ -6,6 +6,7 @@ package app.zeno.browser
 
 import android.content.Context
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
 import mozilla.components.browser.state.action.BrowserAction
 import mozilla.components.browser.state.action.ContentAction
 import mozilla.components.browser.state.action.TabListAction
@@ -16,13 +17,17 @@ import mozilla.components.lib.state.Store
 
 /**
  * Tracks successful normal-tab website loads into [ZenoHomeSitesStore] so Frequently Visited
- * accurately ranks domains visited 2+ times.
+ * accurately ranks domains visited 2+ times. Disk/lock work runs off the main thread.
  */
 class ZenoVisitTrackingMiddleware(
     private val context: Context,
 ) : Middleware<BrowserState, BrowserAction> {
     private val appContext = context.applicationContext
     private val lastRecordedUrlByTab = ConcurrentHashMap<String, String>()
+    private val backgroundExecutor =
+        Executors.newSingleThreadExecutor { runnable ->
+            Thread(runnable, "zeno-visit-tracking").apply { isDaemon = true }
+        }
 
     override fun invoke(
         store: Store<BrowserState, BrowserAction>,
@@ -46,14 +51,21 @@ class ZenoVisitTrackingMiddleware(
                     if (ZenoHomeSitesStore.consumeFailedNavigation(url)) return
                     val previous = lastRecordedUrlByTab.put(action.sessionId, url)
                     if (previous != url) {
-                        ZenoHomeSitesStore.recordVisit(appContext, url, tab.content.title)
+                        val title = tab.content.title
+                        backgroundExecutor.execute {
+                            ZenoHomeSitesStore.recordVisit(appContext, url, title)
+                        }
                     }
                 }
             }
             is ContentAction.UpdateTitleAction -> {
                 val tab = store.state.findNormalTab(action.sessionId) ?: return
-                if (action.title.isNotBlank()) {
-                    ZenoHomeSitesStore.updateVisitTitle(appContext, tab.content.url, action.title)
+                val title = action.title
+                if (title.isNotBlank()) {
+                    val url = tab.content.url
+                    backgroundExecutor.execute {
+                        ZenoHomeSitesStore.updateVisitTitle(appContext, url, title)
+                    }
                 }
             }
             is TabListAction.RemoveTabAction -> {

@@ -1042,10 +1042,21 @@ class BrowserToolbarMiddleware(
     }
 
     private fun observeProgressBarUpdates(store: Store<BrowserToolbarState, BrowserToolbarAction>) {
+        scope.launch {
+            app.zeno.browser.ZenoSearchTiming.pendingNavigation.collect { pending ->
+                if (pending != null) {
+                    val current = browserStore.state.selectedTab?.content?.progress ?: 0
+                    store.dispatch(UpdateProgressBarConfig(buildProgressBar(maxOf(current, 10))))
+                }
+            }
+        }
         browserStore.observeWhileActive {
             distinctUntilChangedBy { it.selectedTab?.content?.progress }
                 .collect {
-                    store.dispatch(UpdateProgressBarConfig(buildProgressBar(it.selectedTab?.content?.progress ?: 0)))
+                    val realProgress = it.selectedTab?.content?.progress ?: 0
+                    val pending = app.zeno.browser.ZenoSearchTiming.pendingNavigation.value
+                    val shown = if (pending != null) maxOf(realProgress, 10) else realProgress
+                    store.dispatch(UpdateProgressBarConfig(buildProgressBar(shown)))
                 }
         }
     }
@@ -1085,6 +1096,25 @@ class BrowserToolbarMiddleware(
     }
 
     private fun observePageOriginUpdates(store: Store<BrowserToolbarState, BrowserToolbarAction>) {
+        scope.launch {
+            app.zeno.browser.ZenoSearchTiming.pendingNavigation.collect { pending ->
+                if (pending != null) {
+                    store.dispatch(
+                        BrowserDisplayToolbarAction.PageOriginUpdated(
+                            PageOrigin(
+                                hint = R.string.search_hint,
+                                title = null,
+                                url = pending.displayText,
+                                contextualMenuOptions = ContextualMenuOption.entries,
+                                onClick = OriginClicked,
+                            )
+                        )
+                    )
+                } else {
+                    updateCurrentPageOrigin(store)
+                }
+            }
+        }
         browserStore.observeWhileActive {
             distinctUntilChangedBy { it.selectedTab?.content?.url }
                 .collect {
@@ -1122,6 +1152,21 @@ class BrowserToolbarMiddleware(
     }
 
     private fun updateCurrentPageOrigin(store: Store<BrowserToolbarState, BrowserToolbarAction>) = scope.launch {
+        val pending = app.zeno.browser.ZenoSearchTiming.pendingNavigation.value
+        if (pending != null) {
+            store.dispatch(
+                BrowserDisplayToolbarAction.PageOriginUpdated(
+                    PageOrigin(
+                        hint = R.string.search_hint,
+                        title = null,
+                        url = pending.displayText,
+                        contextualMenuOptions = ContextualMenuOption.entries,
+                        onClick = OriginClicked,
+                    )
+                )
+            )
+            return@launch
+        }
         val url =
             browserStore.state.selectedTab?.content?.url?.let {
                 it.applyRegistrableDomainSpan(publicSuffixList)

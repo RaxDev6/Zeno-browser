@@ -152,6 +152,12 @@ class FenixSearchMiddleware(
                 next(action)
 
                 engine.speculativeCreateSession(action.inPrivateMode)
+                if (!action.inPrivateMode) {
+                    val targetEngine = action.selectedSearchEngine ?: store.state.defaultEngine
+                    app.zeno.browser.GoogleSearchSanitizer
+                        .originOf(targetEngine?.resultUrls?.firstOrNull())
+                        ?.let { engine.speculativeConnect(it) }
+                }
                 suggestionsProvidersBuilder = buildSearchSuggestionsProvider(store)
                 setSearchEngine(store, action.selectedSearchEngine, action.isUserSelected)
                 observeSearchEngineSelection(store)
@@ -433,8 +439,8 @@ class FenixSearchMiddleware(
         searchEngine: SearchEngine? = null,
         flags: LoadUrlFlags = LoadUrlFlags.none(),
     ) {
-        dismissSearchAndKeyboard()
-        navController.navigate(R.id.browserFragment)
+        // Dispatch loadUrlOrSearch immediately before hiding the keyboard or inflating BrowserFragment.
+        app.zeno.browser.ZenoSearchTiming.onEnterTap(url, source = "fenix_search")
         useCases.fenixBrowserUseCases.loadUrlOrSearch(
             searchTermOrURL = url,
             newTab = createNewTab,
@@ -443,6 +449,8 @@ class FenixSearchMiddleware(
             searchEngine = searchEngine,
             flags = flags,
         )
+        dismissSearchAndKeyboard()
+        navController.navigate(R.id.browserFragment)
     }
 
     /**

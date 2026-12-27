@@ -38,10 +38,26 @@ object ZenoProfiles {
             ZenoProfile("work", "Work", "💼"),
         )
 
+    @Volatile
+    private var cachedRawJson: String? = null
+
+    @Volatile
+    private var cachedProfiles: List<ZenoProfile> = defaultProfiles
+
+    @Volatile
+    private var cachedActiveId: String? = null
+
+    @Volatile
+    private var cachedActiveProfile: ZenoProfile? = null
+
     fun list(context: Context): List<ZenoProfile> {
         val raw = context.components.settings.zenoProfilesJson
-        if (raw.isBlank()) return defaultProfiles
-        return parse(raw).ifEmpty { defaultProfiles }
+        if (raw == cachedRawJson) return cachedProfiles
+        val parsed = if (raw.isBlank()) defaultProfiles else parse(raw).ifEmpty { defaultProfiles }
+        cachedRawJson = raw
+        cachedProfiles = parsed
+        cachedActiveProfile = null
+        return parsed
     }
 
     internal fun parse(raw: String): List<ZenoProfile> =
@@ -71,13 +87,25 @@ object ZenoProfiles {
                 },
             )
         }
-        context.components.settings.zenoProfilesJson = arr.toString()
+        val encoded = arr.toString()
+        context.components.settings.zenoProfilesJson = encoded
+        cachedRawJson = encoded
+        cachedProfiles = profiles
+        cachedActiveProfile = null
     }
 
     fun activeProfile(context: Context): ZenoProfile {
-        val profiles = list(context)
+        val raw = context.components.settings.zenoProfilesJson
         val activeId = context.components.settings.zenoActiveProfileId
-        return profiles.firstOrNull { it.id == activeId } ?: profiles.first()
+        val existing = cachedActiveProfile
+        if (existing != null && cachedActiveId == activeId && cachedRawJson == raw) {
+            return existing
+        }
+        val profiles = list(context)
+        val resolved = profiles.firstOrNull { it.id == activeId } ?: profiles.first()
+        cachedActiveId = activeId
+        cachedActiveProfile = resolved
+        return resolved
     }
 
     fun activeContextId(context: Context): String? = activeProfile(context).geckoContextId
@@ -86,6 +114,8 @@ object ZenoProfiles {
         val profiles = list(context)
         val target = profiles.firstOrNull { it.id == profileId } ?: profiles.first()
         context.components.settings.zenoActiveProfileId = target.id
+        cachedActiveId = target.id
+        cachedActiveProfile = target
         // If there is already a tab belonging to this profile, select it; otherwise open a fresh tab in this profile.
         val store = context.components.core.store
         val matchingTab =

@@ -64,6 +64,11 @@ class FenixBrowserUseCases(
         additionalHeaders: Map<String, String>? = null,
     ) {
         val startTime = profiler?.getProfilerTime()
+        app.zeno.browser.ZenoSearchTiming.onLoadUrl(
+            target = searchTermOrURL,
+            newTab = newTab,
+            isPrivate = private,
+        )
 
         // In situations where we want to perform a search but have no search engine (e.g. the user
         // has removed all of them, or we couldn't load any) we will pass searchTermOrURL to Gecko

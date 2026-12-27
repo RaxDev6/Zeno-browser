@@ -361,6 +361,10 @@ open class FenixApplication : Application(), Provider, ThemeProvider {
         // Ensure the Engine instance is initialized such that it can receive commands, and immediately
         // start pre-spawning Gecko's content child process asynchronously in parallel with startup.
         components.core.engine.warmUp()
+        // Pre-create one warm EngineSession asynchronously without blocking Application.onCreate / UI thread.
+        applicationScope.launch {
+            components.core.engine.speculativeCreateSession(private = false)
+        }
 
         // Kick off initialization of Glean backend off-thread. Glean will continue to queue
         // metric samples until the backend is ready. If we don't have data-upload consent then

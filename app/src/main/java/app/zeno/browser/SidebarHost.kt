@@ -413,6 +413,7 @@ private fun SidebarRoot(
     // unchanged, so they don't rebuild the Sidebar. The address bar follows the page alone.
     val browserState by components.core.store.observeAsComposableState { it.sidebarView() }
     val selectedPage by components.core.store.observeAsComposableState { it.selectedPageView() }
+    val pendingNavigation by ZenoSearchTiming.pendingNavigation.collectAsState()
     val chosenMode by modeStore.chosenMode.collectAsState()
     val revealed by SidebarGate.revealed.collectAsState()
     val swipeZoneEnabled by modeStore.swipeZone(tier).collectAsState()
@@ -633,7 +634,7 @@ private fun SidebarRoot(
                 tabGroups = tabGroups,
             ),
         )
-    val live = remember(listState, selectedPage, screen) { listState.withLiveAddress(selectedPage, screen) }
+    val live = remember(listState, selectedPage, screen, pendingNavigation) { listState.withLiveAddress(selectedPage, screen, pendingNavigation) }
     // A browsing mode switch: the Sidebar changes with the page when Fenix restarts the screen.
     val hold = remember(activity) { ModeSwitchHold<SidebarUiState>(activity.browsingModeManager.mode.isPrivate) }
     val switching = isPrivate != hold.drawnPrivate
@@ -847,7 +848,10 @@ private fun SidebarRoot(
                             components.useCases.tabsUseCases.addTab(url = "about:blank", selectTab = true, private = private)
                             navController(activity)?.let { if (it.currentDestination?.id != R.id.browserFragment) runCatching { it.navigate(R.id.browserFragment) } }
                         },
-                        openSearch = { newTab -> searchRequest = searchRequestFor(activity, newTab, fromHome = currentScreen == SidebarScreen.Home) },
+                        openSearch = { newTab ->
+                            SidebarSearch.preconnectDefaultSearchEngine(activity)
+                            searchRequest = searchRequestFor(activity, newTab, fromHome = currentScreen == SidebarScreen.Home)
+                        },
                     ),
                 switchSpace = { spaceId ->
                     spaces.switchTo(spaceId)
@@ -1039,7 +1043,10 @@ private fun SidebarRoot(
         LaunchedEffect(activity) {
             ToolbarSearch.requests.collect { request ->
                 when (request) {
-                    is ToolbarSearch.Request.Search -> searchRequest = searchRequestFor(activity, newTab = false, request.placement, request.fromHome)
+                    is ToolbarSearch.Request.Search -> {
+                        SidebarSearch.preconnectDefaultSearchEngine(activity)
+                        searchRequest = searchRequestFor(activity, newTab = false, request.placement, request.fromHome)
+                    }
                     is ToolbarSearch.Request.NewTab -> {
                         activity.browsingModeManager.mode = BrowsingMode.fromBoolean(request.private)
                         handler.handle(SidebarIntent.NewTab, currentState.copy(isPrivate = request.private))
@@ -1052,8 +1059,11 @@ private fun SidebarRoot(
             val showSelector = components.settings.showSearchEngineSelector
             val searchState = components.core.store.observeAsComposableState { it.search }.value
             val defaultEngine = searchState.selectedOrDefaultSearchEngine(private = isPrivate)
+            var clipboardLink by remember(request) { mutableStateOf<String?>(null) }
             LaunchedEffect(request, isPrivate, defaultEngine?.id) {
-                if (request.newTab) {
+                val hasNoLiveSession =
+                    components.core.store.state.selectedTab?.engineState?.engineSession == null
+                if (request.newTab || hasNoLiveSession) {
                     components.core.engine.speculativeCreateSession(private = isPrivate)
                 }
                 if (!isPrivate) {
@@ -1062,16 +1072,21 @@ private fun SidebarRoot(
                         components.core.engine.speculativeConnect(searchOriginUrl)
                     }
                 }
+                // Move ClipboardManager IPC off the main thread so opening the search pop-up never janks.
+                clipboardLink =
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        runCatching { components.clipboardHandler.extractURL() }.getOrNull()
+                    }
             }
             // Allowing suggestions in private browsing rebuilds the sources with the engine's.
             var suggestionsAllowed by remember(request) { mutableStateOf(0) }
             val providers = remember(request, suggestionsAllowed) { SidebarSearch.providers(activity, request) { searchRequest = null } }
             val options =
-                remember(request, showSelector, defaultEngine, searchState) {
+                remember(request, showSelector, defaultEngine, searchState, clipboardLink) {
                     app.zeno.browser.ui.SearchOptions(
                         engines = if (showSelector) SidebarSearch.engines(activity) else emptyList(),
                         showEngineSelector = showSelector,
-                        clipboardLink = components.clipboardHandler.extractURL(),
+                        clipboardLink = clipboardLink,
                         extras = SearchExtrasFenix(activity),
                         privatePrompt = SidebarSearch.privatePrompt(activity, onAllowed = { suggestionsAllowed++ }, onLearnMore = { searchRequest = null }),
                         autocomplete = { text, engine -> SidebarSearch.autocomplete(activity, text, engine) },
@@ -1081,8 +1096,9 @@ private fun SidebarRoot(
                         defaultEngine = defaultEngine,
                         providersFor = { engine -> SidebarSearch.providers(activity, request, engine) { searchRequest = null } },
                         onSubmitWith = { text, engine ->
-                            searchRequest = null
+                            ZenoSearchTiming.onEnterTap(text, source = "sidebar_popup")
                             SidebarSearch.submit(activity, request, text, engine)
+                            searchRequest = null
                         },
                         onSearchSettings = {
                             searchRequest = null
@@ -1097,8 +1113,9 @@ private fun SidebarRoot(
                 request = request,
                 providers = providers,
                 onSubmit = { text ->
-                    searchRequest = null
+                    ZenoSearchTiming.onEnterTap(text, source = "sidebar_popup")
                     SidebarSearch.submit(activity, request, text)
+                    searchRequest = null
                 },
                 onSuggestion = { item -> item.onSuggestionClicked?.invoke() },
                 onDismiss = { searchRequest = null },

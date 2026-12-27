@@ -218,15 +218,12 @@ fun SearchPopup(
     val motion = LocalSidebarMotion.current
     val shown = remember { Animatable(0f) }
     var closing by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
     val currentOnDismiss by rememberUpdatedState(onDismiss)
     val close: () -> Unit = {
         if (!closing) {
             closing = true
-            scope.launch {
-                shown.animateTo(0f, motion.fade(EXIT_MS))
-                currentOnDismiss()
-            }
+            // Dismiss immediately without waiting for an exit fade so searches and back presses feel instant.
+            currentOnDismiss()
         }
     }
     LaunchedEffect(Unit) { shown.animateTo(1f, motion.fade(ENTER_MS)) }
@@ -496,9 +493,8 @@ private fun SearchPopupContent(
     }
 }
 
-/** The pop-up's entrance and exit (a popover, opened many times a day: short). */
+/** The pop-up's entrance (a popover, opened many times a day: short). Exit is instant. */
 private const val ENTER_MS = 180
-private const val EXIT_MS = 120
 
 /** The card grows from this scale at Full motion. */
 private const val ENTER_SCALE = 0.97f

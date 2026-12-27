@@ -67,9 +67,26 @@ internal fun BrowserState.selectedPageView(): TabSessionState? =
         )
     }
 
-/** [this] state with the Sidebar Address Bar following [selectedPage] (keeping its pin). */
+/** [this] state with the Sidebar Address Bar following [selectedPage] (keeping its pin) and any instant pending navigation. */
 internal fun SidebarUiState.withLiveAddress(
     selectedPage: TabSessionState?,
     screen: SidebarScreen,
+    pendingNavigation: ZenoSearchTiming.PendingNavigation? = null,
 ): SidebarUiState =
-    address?.let { shown -> copy(address = sidebarAddress(selectedPage, screen).copy(pin = shown.pin)) } ?: this
+    address?.let { shown ->
+        val base = sidebarAddress(selectedPage, screen).copy(pin = shown.pin)
+        val live =
+            if (pendingNavigation != null) {
+                base.copy(
+                    domain = pendingNavigation.displayText,
+                    loading = true,
+                    progress = maxOf(base.progress, PENDING_INITIAL_PROGRESS),
+                    isHome = false,
+                )
+            } else {
+                base
+            }
+        copy(address = live)
+    } ?: this
+
+private const val PENDING_INITIAL_PROGRESS = 10
