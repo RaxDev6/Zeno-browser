@@ -415,15 +415,24 @@ class OnboardingFragment : Fragment() {
             isDailyUsagePingEnabled = false,
         )
 
-        findNavController()
-            .nav(
-                id = R.id.onboardingFragment,
-                directions = OnboardingFragmentDirections.actionHome(),
-            )
+        val appContext = requireContext().applicationContext
+        if (app.zeno.browser.ZenoTour.shouldShowNow(appContext)) {
+            // Keep onboarding as the exclusive root destination until Zeno setup finishes.
+            findNavController()
+                .nav(
+                    id = R.id.onboardingFragment,
+                    directions = OnboardingFragmentDirections.actionToZenoOnboarding(),
+                )
+        } else {
+            findNavController()
+                .nav(
+                    id = R.id.onboardingFragment,
+                    directions = OnboardingFragmentDirections.actionHome(),
+                )
 
-        // ZENO-HOOK: the first-run tour and the update notes follow Fenix's onboarding.
-        app.zeno.browser.ZenoTour.maybeShow(requireActivity())
-        app.zeno.browser.ZenoWhatsNew.maybeShow(requireActivity())
+            // ZENO-HOOK: update notes follow Fenix's onboarding when setup tour is not needed.
+            app.zeno.browser.ZenoWhatsNew.maybeShow(requireActivity())
+        }
 
         val downloadUrl = settings.rtamoAddonDownloadUrl
         if (downloadUrl.isNotBlank()) {

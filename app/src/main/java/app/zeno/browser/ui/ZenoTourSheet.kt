@@ -14,6 +14,7 @@ import android.provider.Settings
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.activity.compose.BackHandler
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -442,6 +443,10 @@ internal fun ZenoTourContent(
         }
     }
 
+    BackHandler(enabled = pagerState.currentPage > 0 && !isCompleting) {
+        goToPage(pagerState.currentPage - 1)
+    }
+
     // Step 0: Theme & space accent
     var selectedAccentKey by remember { mutableStateOf(modeStore.accent.value) }
     var accentIntensity by remember { mutableFloatStateOf(0.55f) }
@@ -777,8 +782,7 @@ internal fun ZenoTourContent(
         if (modeStore.chosenMode.value == null) {
             modeStore.chosenMode.set(SidebarMode.AutoHide)
         }
-        ZenoTour.markJustCompletedSetup(hostContext.applicationContext)
-        ZenoTour.markSeen(hostContext.applicationContext)
+        ZenoTour.markCompleted(hostContext.applicationContext, markJustCompleted = true)
         onClose()
     }
 
@@ -789,8 +793,7 @@ internal fun ZenoTourContent(
         if (modeStore.chosenMode.value == null) {
             modeStore.chosenMode.set(SidebarMode.AutoHide)
         }
-        ZenoTour.markJustCompletedSetup(hostContext.applicationContext)
-        ZenoTour.markSeen(hostContext.applicationContext)
+        ZenoTour.markCompleted(hostContext.applicationContext, markJustCompleted = true)
         onAuthLaunchStarted()
         val authFeature = components?.services?.accountsAuthFeature
         if (authFeature == null) {

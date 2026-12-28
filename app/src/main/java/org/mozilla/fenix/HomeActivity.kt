@@ -521,7 +521,7 @@ open class HomeActivity : LocaleAwareAppCompatActivity(), NavHostActivity, Crash
 
         components.settings.seedOnboardingCompletedTimestampForDebugIfNeeded()
 
-        val shouldShowOnboarding =
+        val shouldShowFenixOnboarding =
             !intent.isAllowedDuringOnboardingIntent(packageName) &&
                 with(components) {
                     settings.shouldShowOnboarding(
@@ -529,6 +529,14 @@ open class HomeActivity : LocaleAwareAppCompatActivity(), NavHostActivity, Crash
                         forceOnboardingForBenchmark = intent.getBooleanExtra(EXTRA_FORCE_ONBOARDING, false),
                     )
                 }
+
+        val shouldShowZenoSetup =
+            !shouldShowFenixOnboarding &&
+                this !is ExternalAppBrowserActivity &&
+                !intent.isAllowedDuringOnboardingIntent(packageName) &&
+                app.zeno.browser.ZenoTour.shouldShowNow(applicationContext)
+
+        val shouldShowOnboarding = shouldShowFenixOnboarding || shouldShowZenoSetup
 
         SplashScreenManager(
                 splashScreenOperation = createSplashScreenOperation(shouldShowOnboarding),
@@ -543,15 +551,16 @@ open class HomeActivity : LocaleAwareAppCompatActivity(), NavHostActivity, Crash
                         )
                     }
 
-                    if (savedInstanceState == null && shouldShowOnboarding) {
+                    if (savedInstanceState == null && shouldShowFenixOnboarding) {
                         navHost.navController.navigate(NavGraphDirections.actionGlobalOnboarding())
+                    } else if (savedInstanceState == null && shouldShowZenoSetup) {
+                        navHost.navController.navigate(NavGraphDirections.actionGlobalZenoOnboarding())
                     } else if (
                         savedInstanceState == null &&
                         this !is org.mozilla.fenix.customtabs.ExternalAppBrowserActivity &&
                         !intent.isAllowedDuringOnboardingIntent(packageName)
                     ) {
-                        // ZENO-HOOK: the first-run tour and the update notes after the splash.
-                        app.zeno.browser.ZenoTour.maybeShow(this)
+                        // ZENO-HOOK: the update notes after the splash when onboarding is complete.
                         app.zeno.browser.ZenoWhatsNew.maybeShow(this)
                     }
                 },

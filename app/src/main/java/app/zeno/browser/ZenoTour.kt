@@ -89,21 +89,48 @@ object ZenoTour {
         ZenoTourSheet().show(fragmentManager, TAG)
     }
 
-    fun markSeen(context: Context) {
+    /**
+     * Atomically marks setup complete: persists [SEEN], clears [SAVED_STEP], and optionally flags
+     * the one-time first-homepage entrance before any navigation occurs.
+     */
+    fun markCompleted(context: Context, markJustCompleted: Boolean = true) {
         markedSeenInProcess = true
         preloadedShouldShow = false
         val oldPolicy = StrictMode.allowThreadDiskWrites()
         try {
-            context.applicationContext
-                .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                .edit()
-                .putBoolean(SEEN, true)
-                .remove(SAVED_STEP)
-                .commit()
+            val editor =
+                context.applicationContext
+                    .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                    .edit()
+                    .putBoolean(SEEN, true)
+                    .remove(SAVED_STEP)
+            if (markJustCompleted) {
+                editor.putBoolean(JUST_COMPLETED, true)
+            }
+            editor.commit()
         } finally {
             StrictMode.setThreadPolicy(oldPolicy)
         }
     }
+
+    /**
+     * Synchronously determines whether the first-run setup flow should be shown, using the
+     * preloaded decision when available and always honoring [hasSeen].
+     */
+    fun shouldShowNow(context: Context): Boolean {
+        val oldPolicy = StrictMode.allowThreadDiskReads()
+        return try {
+            if (hasSeen(context)) {
+                false
+            } else {
+                preloadedShouldShow ?: shouldShow(context)
+            }
+        } finally {
+            StrictMode.setThreadPolicy(oldPolicy)
+        }
+    }
+
+    fun markSeen(context: Context) = markCompleted(context, markJustCompleted = false)
 
     /** Saves the user's current onboarding step so setup resumes cleanly if interrupted. */
     fun saveStep(context: Context, step: Int) {
