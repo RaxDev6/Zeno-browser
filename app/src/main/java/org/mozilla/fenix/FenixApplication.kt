@@ -375,9 +375,11 @@ open class FenixApplication : Application(), Provider, ThemeProvider {
         // Note: This is a historical artifact and should be revisited.
         val store = components.core.store
 
-        // StartupMetrics accesses shared preferences so do this off thread.
-        applicationScope.launch(ioDispatcher) {
-            setStartupMetrics(store, components.settings)
+        // StartupMetrics accesses shared preferences and storage counts; skip when telemetry is disabled.
+        if (components.settings.isTelemetryEnabled) {
+            applicationScope.launch(ioDispatcher) {
+                setStartupMetrics(store, components.settings)
+            }
         }
 
         // Start setup for concept-fetch networking in megazord. This runs off-thread, but we wait
@@ -602,6 +604,9 @@ open class FenixApplication : Application(), Provider, ThemeProvider {
 
     private fun queueMetrics(queue: RunWhenReadyQueue) =
         runOnVisualCompleteness(queue) {
+            if (!components.settings.isTelemetryEnabled) {
+                return@runOnVisualCompleteness
+            }
             // Because it may be slow to capture the storage stats, it might be preferred to
             // create a WorkManager task for this metric, however, I ran out of
             // implementation time and WorkManager is harder to test.
