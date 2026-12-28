@@ -324,6 +324,7 @@ object ZenoMediaSettings {
 
     private fun pauseAllPlayingTabs(store: BrowserStore) {
         store.state.tabs.forEach { tab ->
+            if (ZenoMediaPip.isPipTab(tab.id)) return@forEach
             val media = tab.mediaSessionState ?: return@forEach
             if (media.playbackState == MediaSession.PlaybackState.PLAYING) {
                 media.controller.pause()
@@ -336,7 +337,7 @@ object ZenoMediaSettings {
         activeTabId: String?,
     ) {
         store.state.tabs.forEach { tab ->
-            if (tab.id == activeTabId) return@forEach
+            if (tab.id == activeTabId || ZenoMediaPip.isPipTab(tab.id)) return@forEach
             val media = tab.mediaSessionState ?: return@forEach
             if (media.playbackState == MediaSession.PlaybackState.PLAYING) {
                 media.controller.pause()
