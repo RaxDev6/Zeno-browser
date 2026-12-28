@@ -86,7 +86,9 @@ object ZenoSerifFeature {
             },
         )
 
-        controller.install(engine)
+        if (fontKey != ZenoBrowserFonts.KEY_SYSTEM) {
+            controller.install(engine)
+        }
     }
 
     /** Updates the browsing font family immediately across all open tabs. */
@@ -98,6 +100,10 @@ object ZenoSerifFeature {
         val appContext = context.applicationContext
         lastRequestedFont = fontKey
         val engine = context.components.core.engine
+
+        if (fontKey == ZenoBrowserFonts.KEY_SYSTEM && backgroundPort == null) {
+            return
+        }
 
         controller.install(
             engine,
