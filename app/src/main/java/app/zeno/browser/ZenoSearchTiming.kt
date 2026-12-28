@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import mozilla.components.browser.state.action.BrowserAction
 import mozilla.components.browser.state.action.ContentAction
+import mozilla.components.browser.state.action.EngineAction
 import mozilla.components.browser.state.action.TabListAction
 import mozilla.components.browser.state.selector.findTab
 import mozilla.components.browser.state.state.BrowserState
@@ -129,7 +130,16 @@ object ZenoSearchTiming {
         }
     }
 
-    /** Returns true only when an active pending navigation targets [tabId] (or has not bound a tab yet within the stale window). */
+    /** Binds the active pending navigation to [tabId] if it has not been bound yet. */
+    internal fun bindPendingTabIfUnbound(tabId: String) {
+        val id = activeSearchId.get()
+        val start = activeStartMs.get()
+        if (id == 0 || start == 0L) return
+        if (SystemClock.elapsedRealtime() - start > STALE_WINDOW_MS) return
+        activeTabId.compareAndSet(null, tabId)
+    }
+
+    /** Returns true only when an active pending navigation explicitly targets [tabId]. */
     fun isPendingForTab(tabId: String): Boolean {
         val pending = _pendingNavigation.value ?: return false
         val now = SystemClock.elapsedRealtime()
@@ -138,7 +148,7 @@ object ZenoSearchTiming {
             return false
         }
         val boundTab = activeTabId.get()
-        return boundTab == null || boundTab == tabId
+        return boundTab != null && boundTab == tabId
     }
 
     internal fun clearPendingForTabSwitch(newSelectedTabId: String?) {
@@ -177,6 +187,14 @@ class ZenoSearchTimingMiddleware : Middleware<BrowserState, BrowserAction> {
     ) {
         next(action)
         when (action) {
+            is TabListAction.AddTabAction -> {
+                if (action.select) {
+                    ZenoSearchTiming.bindPendingTabIfUnbound(action.tab.id)
+                }
+            }
+            is EngineAction.LoadUrlAction -> {
+                ZenoSearchTiming.bindPendingTabIfUnbound(action.tabId)
+            }
             is ContentAction.UpdateLoadingStateAction -> {
                 val url = store.state.findTab(action.sessionId)?.content?.url.orEmpty()
                 if (action.loading) {

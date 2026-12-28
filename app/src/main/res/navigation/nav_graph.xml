@@ -24,6 +24,7 @@
     <action
         android:id="@+id/action_global_browser"
         app:destination="@id/browserFragment"
+        app:launchSingleTop="true"
         app:popUpTo="@id/homeFragment"
         app:popUpToInclusive="false" />
 

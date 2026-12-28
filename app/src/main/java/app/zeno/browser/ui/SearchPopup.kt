@@ -298,6 +298,7 @@ private fun SearchPopupContent(
     var visible by remember { mutableStateOf(emptyList<AwesomeBarConcept.SuggestionItem>()) }
     var highlighted by remember(request) { mutableIntStateOf(-1) }
     var hidden by remember(request) { mutableStateOf(emptySet<AwesomeBarConcept.GroupedSuggestion>()) }
+    var submitted by remember(request) { mutableStateOf(false) }
     val preview = (visible.getOrNull(highlighted) as? AwesomeBarConcept.Suggestion)?.let { it.editSuggestion ?: it.title ?: it.description }
     // The on-screen field is the toolbar's control; when a suggestion is highlighted down the
     // list it shows the suggestion instead, and the tail mechanics belong to the control itself.
@@ -308,11 +309,19 @@ private fun SearchPopupContent(
     }
     // Enter: the highlighted suggestion, else the field with any completion tail.
     val go: () -> Unit = {
-        val item = visible.getOrNull(highlighted)
-        val text = controller.text
-        when {
-            item != null -> onSuggestion(item)
-            !text.isNullOrBlank() -> submit(text.trim())
+        if (!submitted) {
+            val item = visible.getOrNull(highlighted)
+            val text = controller.text
+            when {
+                item != null -> {
+                    submitted = true
+                    onSuggestion(item)
+                }
+                !text.isNullOrBlank() -> {
+                    submitted = true
+                    submit(text.trim())
+                }
+            }
         }
     }
     LaunchedEffect(Unit) { controller.raiseKeyboard() }

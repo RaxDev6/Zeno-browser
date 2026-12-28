@@ -66,6 +66,7 @@ import org.mozilla.fenix.components.share.ShareSource
 import org.mozilla.fenix.components.usecases.ShareUseCases
 import org.mozilla.fenix.ext.components
 import org.mozilla.fenix.ext.nav
+import org.mozilla.fenix.ext.openToBrowser
 import org.mozilla.fenix.ext.telemetryName
 import org.mozilla.fenix.search.SearchFragmentAction.CopyCurrentWebsiteDetailsClicked
 import org.mozilla.fenix.search.SearchFragmentAction.EditCurrentWebsiteDetailsClicked
@@ -154,9 +155,10 @@ class FenixSearchMiddleware(
                 engine.speculativeCreateSession(action.inPrivateMode)
                 if (!action.inPrivateMode) {
                     val targetEngine = action.selectedSearchEngine ?: store.state.defaultEngine
-                    app.zeno.browser.GoogleSearchSanitizer
-                        .originOf(targetEngine?.resultUrls?.firstOrNull())
-                        ?.let { engine.speculativeConnect(it) }
+                    app.zeno.browser.SidebarSearch.preconnectSearchEngine(
+                        engine = engine,
+                        searchEngine = targetEngine,
+                    )
                 }
                 suggestionsProvidersBuilder = buildSearchSuggestionsProvider(store)
                 setSearchEngine(store, action.selectedSearchEngine, action.isUserSelected)
@@ -425,7 +427,7 @@ class FenixSearchMiddleware(
                 dismissSearchAndKeyboard()
                 useCases.tabsUseCases.selectTab(tabId)
 
-                navController.navigate(R.id.browserFragment)
+                navController.openToBrowser()
 
                 browserStore.dispatch(AwesomeBarAction.EngagementFinished(abandoned = false))
             }
@@ -450,7 +452,7 @@ class FenixSearchMiddleware(
             flags = flags,
         )
         dismissSearchAndKeyboard()
-        navController.navigate(R.id.browserFragment)
+        navController.openToBrowser()
     }
 
     /**
@@ -573,7 +575,7 @@ class FenixSearchMiddleware(
     private fun handleReloadingCurrentWebsite() {
         appStore.state.searchState.sourceTabId?.let {
             useCases.tabsUseCases.selectTab(it)
-            navController.nav(navController.currentDestination?.id, NavGraphDirections.actionGlobalBrowser())
+            navController.openToBrowser()
             useCases.sessionUseCases.reload(it)
             browserStore.dispatch(AwesomeBarAction.EngagementFinished(abandoned = true))
         }

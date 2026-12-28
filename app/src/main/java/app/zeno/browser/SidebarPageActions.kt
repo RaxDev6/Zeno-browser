@@ -25,6 +25,7 @@ import org.mozilla.fenix.components.menu.MenuAccessPoint
 import org.mozilla.fenix.components.share.ShareSource
 import org.mozilla.fenix.tabstray.redux.state.Page
 import org.mozilla.fenix.ext.components
+import org.mozilla.fenix.ext.openToBrowser
 
 /**
  * In the Sidebar layout, what Fenix's hidden toolbar offered: its ⋮ menu and its site panel,
@@ -104,7 +105,7 @@ object SidebarPageActions {
                 searchTermOrURL = url,
                 newTab = !hasSelectedTab,
             )
-            runCatching { navController?.navigate(NavGraphDirections.actionGlobalBrowser()) }
+            runCatching { navController?.openToBrowser() }
         }
 
         when (shortcut) {
