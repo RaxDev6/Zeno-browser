@@ -4,9 +4,12 @@
 
 package app.zeno.browser
 
+import android.os.SystemClock
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import mozilla.components.concept.engine.Engine
 import mozilla.components.feature.awesomebar.provider.SearchSuggestionProvider
 import mozilla.components.feature.awesomebar.provider.SearchTermSuggestionsProvider
 import mozilla.components.feature.awesomebar.provider.SessionSuggestionProvider
@@ -46,19 +49,45 @@ import app.zeno.browser.ui.SearchRequest
  * current tab or a new one. Nothing in Fenix's own screens is touched.
  */
 object SidebarSearch {
+    private val lastPreconnectMsByOrigin = ConcurrentHashMap<String, Long>()
+    private const val PRECONNECT_COOLDOWN_MS = 5_000L
+
     /**
-     * Speculatively connects to the default search engine's origin in normal browsing mode so DNS,
-     * TCP, and TLS handshakes overlap with typing. Skips private mode to preserve privacy.
+     * Speculatively connects to both the search results origin and suggestion endpoint origin (when
+     * distinct) so DNS, TCP, and TLS handshakes overlap with typing. Deduplicates repeated calls
+     * within [PRECONNECT_COOLDOWN_MS].
+     */
+    fun preconnectSearchEngine(
+        engine: Engine,
+        searchEngine: SearchEngine?,
+    ) {
+        if (searchEngine == null) return
+        val now = SystemClock.elapsedRealtime()
+        val origins =
+            buildSet {
+                GoogleSearchSanitizer.originOf(searchEngine.resultUrls.firstOrNull())?.let(::add)
+                GoogleSearchSanitizer.originOf(searchEngine.suggestUrl)?.let(::add)
+            }
+        for (origin in origins) {
+            val last = lastPreconnectMsByOrigin[origin] ?: 0L
+            if (now - last >= PRECONNECT_COOLDOWN_MS) {
+                lastPreconnectMsByOrigin[origin] = now
+                engine.speculativeConnect(origin)
+            }
+        }
+    }
+
+    /**
+     * Speculatively connects to the default search engine's results and suggestion origins in
+     * normal browsing mode so DNS, TCP, and TLS handshakes overlap with typing. Skips private mode
+     * to preserve privacy.
      */
     fun preconnectDefaultSearchEngine(activity: HomeActivity) {
         val isPrivate = activity.browsingModeManager.mode.isPrivate
         if (isPrivate) return
         val defaultEngine =
             activity.components.core.store.state.search.selectedOrDefaultSearchEngine(private = false)
-        val origin = GoogleSearchSanitizer.originOf(defaultEngine?.resultUrls?.firstOrNull())
-        if (!origin.isNullOrBlank()) {
-            activity.components.core.engine.speculativeConnect(origin)
-        }
+        preconnectSearchEngine(activity.components.core.engine, defaultEngine)
     }
 
     /**
@@ -382,10 +411,10 @@ internal class GoToProvider(
 }
 
 /**
- * Delays remote search-suggestion fetches while the user is typing so rapid keystrokes cancel
- * stale requests instead of hitting the search engine (and `speculativeConnect`) on every char.
+ * Short coalescing delay before remote search-suggestion fetches so rapid burst keystrokes cancel
+ * stale requests cleanly while keeping Google autocomplete feeling immediate.
  */
-private const val SEARCH_SUGGESTION_DEBOUNCE_MS = 250L
+private const val SEARCH_SUGGESTION_DEBOUNCE_MS = 40L
 
 internal class DebouncedSuggestionProvider(
     private val delegate: AwesomeBar.SuggestionProvider,

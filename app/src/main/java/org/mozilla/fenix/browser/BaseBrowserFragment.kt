@@ -549,9 +549,10 @@ abstract class BaseBrowserFragment :
         val appStore = context.components.appStore
         val settings = context.components.settings
 
-        // Keep a theme-matched surface background behind EngineView; only cover until first paint
-        // for genuine web navigations that have not painted yet so existing tabs, about:home, and
-        // about:blank never flash a stuck dark/black cover.
+        // Keep a theme-matched surface background behind EngineView so uninitialized frames match
+        // the active theme. Only install GeckoView's foreground coverUntilFirstPaint for genuinely
+        // unpainted cold-restored tabs (no live EngineSession yet); never blank out a live session
+        // or an already-rendered webpage during search navigation.
         val coverColor =
             app.zeno.browser.theme.ZenoBrowserThemes.resolveSurfaceColor(
                 context = context,
@@ -564,9 +565,8 @@ abstract class BaseBrowserFragment :
             tabUrl == mozilla.components.concept.engine.utils.ABOUT_HOME_URL ||
                 tabUrl == "about:blank" ||
                 tabUrl.isBlank()
-        if (!isHomeOrBlank &&
-            (!tab.content.firstContentfulPaint || app.zeno.browser.ZenoSearchTiming.isPendingForTab(tab.id))
-        ) {
+        val hasLiveSession = tab.engineState.engineSession != null
+        if (!isHomeOrBlank && !hasLiveSession && !tab.content.firstContentfulPaint) {
             findGeckoView(binding.engineView.asView())?.coverUntilFirstPaint(coverColor)
         }
 

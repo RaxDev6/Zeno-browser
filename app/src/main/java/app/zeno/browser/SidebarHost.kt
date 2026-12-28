@@ -1141,10 +1141,10 @@ private fun SidebarRoot(
                     components.core.engine.speculativeCreateSession(private = isPrivate)
                 }
                 if (!isPrivate) {
-                    val searchOriginUrl = GoogleSearchSanitizer.originOf(defaultEngine?.resultUrls?.firstOrNull())
-                    if (!searchOriginUrl.isNullOrBlank()) {
-                        components.core.engine.speculativeConnect(searchOriginUrl)
-                    }
+                    SidebarSearch.preconnectSearchEngine(
+                        engine = components.core.engine,
+                        searchEngine = defaultEngine,
+                    )
                 }
                 // Move ClipboardManager IPC off the main thread so opening the search pop-up never janks.
                 clipboardLink =
@@ -1156,7 +1156,7 @@ private fun SidebarRoot(
             var suggestionsAllowed by remember(request) { mutableStateOf(0) }
             val providers = remember(request, suggestionsAllowed) { SidebarSearch.providers(activity, request) { searchRequest = null } }
             val options =
-                remember(request, showSelector, defaultEngine, searchState, clipboardLink) {
+                remember(request, showSelector, defaultEngine?.id, clipboardLink) {
                     app.zeno.browser.ui.SearchOptions(
                         engines = if (showSelector) SidebarSearch.engines(activity) else emptyList(),
                         showEngineSelector = showSelector,

@@ -36,6 +36,19 @@ private const val PREF_HTTP3_ENABLED = "network.http.http3.enable"
 private const val PREF_DNS_DISABLE_PREFETCH = "network.dns.disablePrefetch"
 private const val PREF_NETWORK_PREDICTOR_ENABLED = "network.predictor.enabled"
 private const val PREF_HW_VIDEO_DECODE_ENABLED = "media.hardware-video-decoding.enabled"
+private const val PREF_CACHE_DISK_ENABLED = "browser.cache.disk.enable"
+private const val PREF_CACHE_MEMORY_ENABLED = "browser.cache.memory.enable"
+private const val PREF_SPECULATIVE_PARALLEL_LIMIT = "network.http.speculative-parallel-limit"
+private const val SPECULATIVE_PARALLEL_LIMIT = 6
+private const val PREF_DNS_CACHE_EXPIRATION = "network.dnsCacheExpiration"
+private const val DNS_CACHE_EXPIRATION_SEC = 300
+private const val PREF_DNS_CACHE_ENTRIES = "network.dnsCacheEntries"
+private const val DNS_CACHE_ENTRIES = 800
+private const val PREF_MAX_PERSISTENT_CONNS = "network.http.max-persistent-connections-per-server"
+private const val MAX_PERSISTENT_CONNS = 6
+private const val PREF_INITIAL_PAINT_DELAY = "nglayout.initialpaint.delay"
+private const val PREF_INITIAL_PAINT_DELAY_OOPIF = "nglayout.initialpaint.delay_in_oopif"
+private const val INITIAL_PAINT_DELAY_MS = 0
 private val logger = Logger("GeckoProvider")
 
 object GeckoProvider {
@@ -285,8 +298,35 @@ object GeckoProvider {
                 PREF_DNS_DISABLE_PREFETCH to false,
                 PREF_NETWORK_PREDICTOR_ENABLED to true,
                 PREF_HW_VIDEO_DECODE_ENABLED to true,
+                PREF_CACHE_DISK_ENABLED to true,
+                PREF_CACHE_MEMORY_ENABLED to true,
             )
         for ((key, value) in boolPrefs) {
+            runCatching {
+                GeckoPreferenceController.setGeckoPref(
+                    key,
+                    value,
+                    GeckoPreferenceController.PREF_BRANCH_DEFAULT,
+                ).accept(
+                    {},
+                    { error ->
+                        logger.warn("Failed to set $key=$value", error)
+                    },
+                )
+            }.onFailure { error ->
+                logger.warn("Failed to apply performance pref $key", error)
+            }
+        }
+        val intPrefs =
+            listOf(
+                PREF_SPECULATIVE_PARALLEL_LIMIT to SPECULATIVE_PARALLEL_LIMIT,
+                PREF_DNS_CACHE_EXPIRATION to DNS_CACHE_EXPIRATION_SEC,
+                PREF_DNS_CACHE_ENTRIES to DNS_CACHE_ENTRIES,
+                PREF_MAX_PERSISTENT_CONNS to MAX_PERSISTENT_CONNS,
+                PREF_INITIAL_PAINT_DELAY to INITIAL_PAINT_DELAY_MS,
+                PREF_INITIAL_PAINT_DELAY_OOPIF to INITIAL_PAINT_DELAY_MS,
+            )
+        for ((key, value) in intPrefs) {
             runCatching {
                 GeckoPreferenceController.setGeckoPref(
                     key,

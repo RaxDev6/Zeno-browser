@@ -87,6 +87,7 @@ import org.mozilla.fenix.NavGraphDirections
 import org.mozilla.fenix.R
 import org.mozilla.fenix.browser.BrowserFragmentDirections
 import org.mozilla.fenix.browser.browsingmode.BrowsingModeManager
+import org.mozilla.fenix.ext.openToBrowser
 import org.mozilla.fenix.components.AppStore
 import org.mozilla.fenix.components.Components
 import org.mozilla.fenix.components.appstate.AppAction
@@ -194,9 +195,10 @@ class BrowserToolbarSearchMiddleware(
                 val selectedEngine = this.reconcileSelectedEngine()
                 components.core.engine.speculativeCreateSession(private = isPrivate)
                 if (!isPrivate) {
-                    app.zeno.browser.GoogleSearchSanitizer
-                        .originOf(selectedEngine?.resultUrls?.firstOrNull())
-                        ?.let { components.core.engine.speculativeConnect(it) }
+                    app.zeno.browser.SidebarSearch.preconnectSearchEngine(
+                        engine = components.core.engine,
+                        searchEngine = selectedEngine,
+                    )
                 }
                 refreshConfigurationAfterSearchEngineChange(
                     store = store,
@@ -378,7 +380,7 @@ class BrowserToolbarSearchMiddleware(
         // End search before fragment navigation so the edit field releases focus and IME before
         // BrowserFragment swaps window insets listeners.
         appStore.dispatch(SearchEnded)
-        navController.navigate(NavGraphDirections.actionGlobalBrowser())
+        navController.openToBrowser()
 
         if (text.isUrl() || searchEngine == null) {
             Events.enteredUrl.record(Events.EnteredUrlExtra(autocomplete = false))
