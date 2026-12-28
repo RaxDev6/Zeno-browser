@@ -134,24 +134,27 @@ object GeckoProvider {
             Log.i(SHIELDS_TAG, "uBlock Origin was removed by user; skipping automatic built-in setup")
         }
 
-        // ZENO-HOOK: bundle recommended YouTube/video extensions (SponsorBlock, Video Background Play Fix)
-        listOf(
-            SPONSORBLOCK_ASSET_URL to SPONSORBLOCK_ID,
-            VIDEO_BG_PLAY_FIX_ASSET_URL to VIDEO_BG_PLAY_FIX_ID,
-        ).forEach { (assetUrl, extId) ->
-            geckoRuntime.webExtensionController
-                .ensureBuiltIn(assetUrl, extId)
-                .accept(
-                    { extension ->
-                        Log.i(
-                            SHIELDS_TAG,
-                            "Bundled extension ready (id=${extension?.id}, version=${extension?.metaData?.version}, enabled=${extension?.metaData?.enabled})",
-                        )
-                    },
-                    { throwable ->
-                        Log.e(SHIELDS_TAG, "Failed to install bundled extension $extId", throwable)
-                    },
-                )
+        // ZENO-HOOK: defer optional bundled YouTube/video extensions until after visual completeness
+        // so they do not compete with cold-start GeckoRuntime initialization and first paint.
+        appContext.components.performance.visualCompletenessQueue.runIfReadyOrQueue {
+            listOf(
+                SPONSORBLOCK_ASSET_URL to SPONSORBLOCK_ID,
+                VIDEO_BG_PLAY_FIX_ASSET_URL to VIDEO_BG_PLAY_FIX_ID,
+            ).forEach { (assetUrl, extId) ->
+                geckoRuntime.webExtensionController
+                    .ensureBuiltIn(assetUrl, extId)
+                    .accept(
+                        { extension ->
+                            Log.i(
+                                SHIELDS_TAG,
+                                "Bundled extension ready (id=${extension?.id}, version=${extension?.metaData?.version}, enabled=${extension?.metaData?.enabled})",
+                            )
+                        },
+                        { throwable ->
+                            Log.e(SHIELDS_TAG, "Failed to install bundled extension $extId", throwable)
+                        },
+                    )
+            }
         }
         // ZENO-HOOK-END
 
