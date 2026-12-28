@@ -11,10 +11,12 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import app.zeno.browser.theme.ZenoMotion
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -387,6 +389,7 @@ private fun ExpandableFontFolderCard(
     val shape = RoundedCornerShape(16.dp)
     val chevronRotation by animateFloatAsState(
         targetValue = if (expanded) 180f else 0f,
+        animationSpec = tween(ZenoMotion.CHEVRON_ROTATE_MS, easing = ZenoMotion.EaseOutStrong),
         label = "font_section_chevron",
     )
 
@@ -455,8 +458,12 @@ private fun ExpandableFontFolderCard(
 
             AnimatedVisibility(
                 visible = expanded,
-                enter = expandVertically() + fadeIn(),
-                exit = shrinkVertically() + fadeOut(),
+                enter =
+                    expandVertically(tween(ZenoMotion.ITEM_ENTER_MS, easing = ZenoMotion.EaseOutStrong)) +
+                        fadeIn(tween(ZenoMotion.CHIP_STATE_MS, easing = ZenoMotion.FadeRevealEasing)),
+                exit =
+                    shrinkVertically(tween(ZenoMotion.DISMISS_MS, easing = ZenoMotion.ExpandEasing)) +
+                        fadeOut(tween(ZenoMotion.POPUP_EXIT_MS, easing = ZenoMotion.ExpandEasing)),
             ) {
                 Column(
                     modifier =

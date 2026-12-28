@@ -9,12 +9,10 @@ import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.app.Activity
 import android.content.Context
-import android.content.res.Configuration
+import org.mozilla.fenix.ext.components
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
-import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
 import android.view.animation.PathInterpolator
@@ -27,168 +25,178 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.navigation.Navigation
 import app.zeno.browser.AnimationLevel
 import app.zeno.browser.PreferencesSidebarModeStore
+import app.zeno.browser.SidebarGate
+import app.zeno.browser.theme.ZenoBrowserThemes
+import org.mozilla.fenix.HomeActivity
 import org.mozilla.fenix.R
+import org.mozilla.fenix.components.toolbar.ToolbarPosition
 import java.lang.ref.WeakReference
-import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.max
+import kotlin.math.roundToLong
 
 /**
- * Centralised premium animation helpers for Zeno Browser.
+ * Centralised animation helpers for Zeno Browser.
  *
- * Implements a Chrome-style origin-anchored expanding rounded-card new tab reveal optimised for
- * consistent 60 FPS on Android 11+ devices (including Vivo V19). All transitions respect both
- * Zeno's Animation Level setting and Android's system reduced-animation scale, never tear down
- * GeckoView surfaces, and avoid black flashes or blank frames.
+ * Implements the single unified New Tab opening transition:
+ * 1. A compact dark rounded card anchored at the top-left of the content area sweeps outward
+ *    (FastOutSlowIn) while the remaining content gently dims toward black.
+ * 2. At full opaque coverage, the new tab is created/selected behind the curtain and held briefly
+ *    so there is zero flicker, zero old-homepage flash, and no fragment transition jump.
+ * 3. The curtain smoothly fades out (EaseOut) to reveal the newly created tab.
+ *
+ * Uses direct GPU DisplayList drawing (`drawRect` / `drawRoundRect`) with zero bitmaps, blurs,
+ * `clipPath`, or container scaling for steady performance on Android 11 and lower-end devices.
  */
 object ZenoAnimations {
-    /** Material 3 Emphasized Decelerate — matches Chrome's fluid card expansion feel. */
+    /** FastOutSlowIn curve matching the sweeping top-left collapse/expand phase. */
+    val ExpandInterpolator = PathInterpolator(0.4f, 0.0f, 0.2f, 1.0f)
+
+    /** Smooth EaseOut curve for revealing the newly created tab. */
+    val FadeRevealInterpolator = PathInterpolator(0.0f, 0.0f, 0.2f, 1.0f)
+
+    /** Material 3 Emphasized Decelerate — retained for shared motion helpers. */
     val RevealInterpolator = PathInterpolator(0.20f, 0.0f, 0.0f, 1.0f)
 
-    /** Snappy, gentle-settle interpolator for tab switches, closes, and page exits. */
+    /** Snappy, gentle-settle interpolator for tab switches, closes, menus, and dialogs. */
     val SettleInterpolator = PathInterpolator(0.23f, 1f, 0.32f, 1f)
 
-    private const val NEW_TAB_REVEAL_DURATION_MS = 320L
-    private const val NEW_TAB_REVEAL_REDUCED_MS = 160L
-    private const val NEW_TAB_FLAG_TTL_MS = 1_500L
+    private const val NEW_TAB_DURATION_MS = 500L
+    private const val NEW_TAB_REDUCED_DURATION_MS = 240L
+    private const val TOOLBAR_CLEARANCE_DP = 56f
 
-    /** Default anchor matching a bottom toolbar `+` button when no explicit view origin is known. */
-    private const val DEFAULT_ORIGIN_X_RATIO = 0.38f
-    private const val DEFAULT_ORIGIN_Y_RATIO = 0.90f
-
-    private val lastNewTabTimestampMs = AtomicLong(0L)
-    private var activeOverlayRef: WeakReference<ZenoNewTabRevealOverlay>? = null
+    private var activeOverlayRef: WeakReference<ZenoNewTabTransitionOverlay>? = null
     private var hostActivityRef: WeakReference<Activity>? = null
 
-    /** Registers the currently active [HomeActivity] so middleware can trigger animations safely. */
+    /** Returns true while a New Tab transition overlay is actively running. */
+    fun isNewTabTransitionActive(): Boolean = activeOverlayRef?.get()?.isRunning == true
+
+    /**
+     * Cancels any in-flight view-property animation on [R.id.container] and restores identity
+     * transforms so GeckoView surfaces never clip, alpha-blend, or show black border gaps.
+     */
+    fun resetContainerTransform(activity: Activity) {
+        val target = activity.findViewById<View>(R.id.container) ?: return
+        target.animate().cancel()
+        target.alpha = 1f
+        target.scaleX = 1f
+        target.scaleY = 1f
+        target.translationY = 0f
+    }
+
+    /** Registers the currently active [HomeActivity] so middleware can trigger transitions safely. */
     fun registerHostActivity(activity: Activity) {
         hostActivityRef = WeakReference(activity)
     }
 
-    /** Clears the registered host activity reference if it matches [activity]. */
+    /** Clears the registered host activity reference and cancels any in-flight overlay for it. */
     fun unregisterHostActivity(activity: Activity) {
         if (hostActivityRef?.get() === activity) {
+            activeOverlayRef?.get()?.cancelAndDetach(runPendingSwitch = false)
+            activeOverlayRef = null
             hostActivityRef = null
         }
     }
 
-    /** Marks that a new tab was just opened so the homepage can play its staggered entrance. */
-    fun notifyNewTabOpened() {
-        lastNewTabTimestampMs.set(SystemClock.uptimeMillis())
-    }
-
-    /** Returns true once if a new tab was opened within the last [NEW_TAB_FLAG_TTL_MS]. */
-    fun consumeNewTabOpened(): Boolean {
-        val ts = lastNewTabTimestampMs.getAndSet(0L)
-        if (ts == 0L) return false
-        return (SystemClock.uptimeMillis() - ts) <= NEW_TAB_FLAG_TTL_MS
-    }
-
     /**
-     * Triggers the Chrome-style new-tab reveal on the currently registered host activity.
-     * Safe no-op if no activity is attached.
+     * Triggers the New Tab transition on the currently registered host activity and runs
+     * [onSwitchTab] behind the opaque curtain (or immediately if no activity is attached
+     * or animations are disabled).
      */
-    fun playNewTabRevealFromCurrentActivity(
+    fun playNewTabTransitionFromCurrentActivity(
         isPrivate: Boolean = false,
-        originXRatio: Float = DEFAULT_ORIGIN_X_RATIO,
-        originYRatio: Float = DEFAULT_ORIGIN_Y_RATIO,
+        onSwitchTab: () -> Unit,
     ) {
-        val activity = hostActivityRef?.get() ?: return
-        if (activity.isFinishing || activity.isDestroyed) return
-        notifyNewTabOpened()
-        playNewTabReveal(
+        val activity = hostActivityRef?.get()
+        if (activity == null || activity.isFinishing || activity.isDestroyed) {
+            onSwitchTab()
+            return
+        }
+        playNewTabTransition(
             activity = activity,
             isPrivate = isPrivate,
-            originXRatio = originXRatio,
-            originYRatio = originYRatio,
+            onSwitchTab = onSwitchTab,
         )
     }
 
     /**
-     * Plays a Chrome-style rounded-card reveal expanding outward from ([originXRatio], [originYRatio])
-     * while smoothly scaling the existing content container slightly back.
+     * Plays the unified New Tab transition over [activity]'s content viewport and invokes
+     * [onSwitchTab] exactly once after the solid cover frame has been submitted.
      *
-     * Runs entirely via GPU-accelerated `drawRoundRect` on a transient hardware-layered overlay
-     * (no bitmaps, no blurs, no `clipPath`) for steady 60 FPS on Android 11 / Vivo V19.
+     * Never stacks with fragment or container animations, and falls back synchronously to
+     * [onSwitchTab] when animations are disabled or the window is unavailable.
      */
-    fun playNewTabReveal(
+    fun playNewTabTransition(
         activity: Activity,
         isPrivate: Boolean = false,
-        originXRatio: Float = DEFAULT_ORIGIN_X_RATIO,
-        originYRatio: Float = DEFAULT_ORIGIN_Y_RATIO,
+        onSwitchTab: () -> Unit,
     ) {
+        if (activity.isFinishing || activity.isDestroyed) {
+            onSwitchTab()
+            return
+        }
+
         val userLevel = PreferencesSidebarModeStore.get(activity).animations.value
         val level = effectiveAnimationLevel(activity, userLevel)
-        if (level == AnimationLevel.Off) return
+        if (level == AnimationLevel.Off) {
+            resetContainerTransform(activity)
+            onSwitchTab()
+            return
+        }
 
-        val root = activity.window?.decorView as? ViewGroup ?: return
-        if (root.width <= 0 || root.height <= 0) return
+        val root = activity.window?.decorView as? ViewGroup
+        if (root == null || root.width <= 0 || root.height <= 0) {
+            onSwitchTab()
+            return
+        }
 
-        // Cancel any previous in-flight reveal so rapid `+` taps remain crisp and leak-free.
-        activeOverlayRef?.get()?.cancelAndDetach()
-        activeOverlayRef = null
+        // Cancel any container transition so GeckoView layers never overlap or stay transformed.
+        resetContainerTransform(activity)
 
-        val isDark =
-            isPrivate ||
-                (activity.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
-                Configuration.UI_MODE_NIGHT_YES
+        // Finish any previous in-flight transition cleanly so rapid taps never drop a tab or stack.
+        activeOverlayRef?.get()?.let { previous ->
+            activeOverlayRef = null
+            previous.cancelAndDetach(runPendingSwitch = true)
+        }
 
-        val cardColor =
-            when {
-                isPrivate -> Color.parseColor("#1B1626")
-                isDark -> Color.parseColor("#121214")
-                else -> Color.parseColor("#F5F4F8")
-            }
-        val borderColor =
-            when {
-                isPrivate -> Color.argb(95, 198, 154, 255)
-                isDark -> Color.argb(56, 255, 255, 255)
-                else -> Color.argb(44, 0, 0, 0)
-            }
+        val settings = (activity as? HomeActivity)?.components?.settings
+        val coverColor =
+            ZenoBrowserThemes.resolveSurfaceColor(
+                context = activity,
+                settings = settings,
+                isPrivate = isPrivate,
+            )
 
+        val (contentTop, contentBottom) = computeContentBounds(activity, root)
         val reduced = level == AnimationLevel.Reduced
-        val durationMs = if (reduced) NEW_TAB_REVEAL_REDUCED_MS else NEW_TAB_REVEAL_DURATION_MS
+        val durationMs = if (reduced) NEW_TAB_REDUCED_DURATION_MS else NEW_TAB_DURATION_MS
 
-        // Subtle smooth exit/enter pulse on the underlying content container (never drops near 0 alpha).
-        val contentContainer = activity.findViewById<View>(R.id.container)
-        if (contentContainer != null) {
-            contentContainer.animate().cancel()
-            contentContainer.pivotX = root.width * originXRatio.coerceIn(0f, 1f)
-            contentContainer.pivotY = root.height * originYRatio.coerceIn(0f, 1f)
-            if (reduced) {
-                contentContainer.alpha = 0.88f
-                contentContainer.scaleX = 1f
-                contentContainer.scaleY = 1f
-            } else {
-                contentContainer.alpha = 0.86f
-                contentContainer.scaleX = 0.96f
-                contentContainer.scaleY = 0.96f
-            }
-            contentContainer.animate()
-                .alpha(1f)
-                .scaleX(1f)
-                .scaleY(1f)
-                .setDuration(durationMs)
-                .setInterpolator(RevealInterpolator)
-                .withEndAction {
-                    contentContainer.alpha = 1f
-                    contentContainer.scaleX = 1f
-                    contentContainer.scaleY = 1f
-                    contentContainer.pivotX = contentContainer.width * 0.5f
-                    contentContainer.pivotY = contentContainer.height * 0.5f
+        val activityRef = WeakReference(activity)
+        var switchExecuted = false
+        val dispatchSwitchOnce = {
+            if (!switchExecuted) {
+                switchExecuted = true
+                val host = activityRef.get()
+                if (host != null && !host.isFinishing && !host.isDestroyed) {
+                    onSwitchTab()
                 }
-                .start()
+            }
         }
 
         val overlay =
-            ZenoNewTabRevealOverlay(
+            ZenoNewTabTransitionOverlay(
                 context = activity,
-                cardColor = cardColor,
-                borderColor = borderColor,
-                originXRatio = originXRatio.coerceIn(0f, 1f),
-                originYRatio = originYRatio.coerceIn(0f, 1f),
+                hostActivityRef = activityRef,
+                hostRootRef = WeakReference(root),
+                coverColor = coverColor,
+                contentTop = contentTop,
+                contentBottom = contentBottom,
                 reduced = reduced,
+                onCovered = dispatchSwitchOnce,
             )
 
         root.addView(
@@ -202,77 +210,199 @@ object ZenoAnimations {
         overlay.start(
             durationMs = durationMs,
             onFinished = {
+                dispatchSwitchOnce()
                 if (activeOverlayRef?.get() === overlay) {
                     activeOverlayRef = null
                 }
             },
         )
     }
+
+    /**
+     * Resolves the vertical bounds of the content area between system bars and visible toolbars
+     * using the live [R.id.container] frame when available so IME/layout changes never misalign
+     * or clip the transition overlay.
+     */
+    internal fun computeContentBounds(
+        activity: Activity,
+        root: ViewGroup,
+    ): Pair<Float, Float> {
+        val insets = ViewCompat.getRootWindowInsets(root)?.getInsets(WindowInsetsCompat.Type.systemBars())
+        val sysTop = insets?.top ?: 0
+        val sysBottom = insets?.bottom ?: 0
+        val rootHeight = root.height
+        val container = activity.findViewById<View>(R.id.container)
+        val containerTop: Int
+        val containerBottom: Int
+        if (container != null && container.isLaidOut && container.height > 0) {
+            val location = IntArray(2)
+            container.getLocationInWindow(location)
+            containerTop = max(location[1], sysTop)
+            containerBottom = (location[1] + container.height).coerceIn(containerTop, rootHeight - sysBottom)
+        } else {
+            containerTop = sysTop
+            containerBottom = (rootHeight - sysBottom).coerceAtLeast(sysTop)
+        }
+
+        val settings = (activity as? HomeActivity)?.components?.settings ?: return containerTop.toFloat() to containerBottom.toFloat()
+        if (SidebarGate.toolbarHidden.value) {
+            return containerTop.toFloat() to containerBottom.toFloat()
+        }
+
+        val currentDestId =
+            runCatching { Navigation.findNavController(activity, R.id.container).currentDestination?.id }.getOrNull()
+        if (currentDestId == R.id.tabManagementFragment) {
+            return containerTop.toFloat() to containerBottom.toFloat()
+        }
+
+        val toolbarPx = (TOOLBAR_CLEARANCE_DP * activity.resources.displayMetrics.density).toInt()
+        val isTopToolbar = settings.toolbarPosition == ToolbarPosition.TOP
+        val top =
+            if (isTopToolbar) {
+                (containerTop + toolbarPx).coerceAtMost(containerBottom)
+            } else {
+                containerTop
+            }
+        val bottom =
+            when {
+                !isTopToolbar -> (containerBottom - toolbarPx).coerceAtLeast(top)
+                settings.shouldUseExpandedToolbar -> (containerBottom - toolbarPx).coerceAtLeast(top)
+                else -> containerBottom
+            }
+        return top.toFloat() to bottom.toFloat()
+    }
 }
 
 /**
- * Lightweight GPU-accelerated expanding rounded-card overlay anchored at the `+` button's
- * position, matching Chrome's fluid new-tab opening animation. Never intercepts touch events
- * or accessibility focus and removes itself automatically when finished.
+ * Transient GPU-accelerated overlay driving the three-phase New Tab transition:
+ * - Phase 1 (0.00 -> 0.40): compact top-left rounded card expands across the content viewport
+ *   while the remaining uncovered area subtly dims toward the theme surface color.
+ * - Phase 2 (0.40 -> 0.64): solid opaque hold while the new tab is created/swapped out of sight.
+ *   The tab switch is dispatched via `postOnAnimation` after the full cover frame commits, and
+ *   the reveal animator starts cleanly afterward so heavy tab/fragment work can never skip the
+ *   fade-out phase.
+ * - Phase 3 (0.64 -> 1.00): smooth ease-out fade revealing the new tab.
+ *
+ * Uses `LAYER_TYPE_NONE` (direct GPU DisplayList drawing) and zero per-frame allocations for
+ * smooth frame pacing on Android 11 and lower-end devices.
  */
-private class ZenoNewTabRevealOverlay(
+private class ZenoNewTabTransitionOverlay(
     context: Context,
-    cardColor: Int,
-    borderColor: Int,
-    private val originXRatio: Float,
-    private val originYRatio: Float,
+    private val hostActivityRef: WeakReference<Activity>,
+    private val hostRootRef: WeakReference<ViewGroup>,
+    coverColor: Int,
+    private var contentTop: Float,
+    private var contentBottom: Float,
     private val reduced: Boolean,
+    private val onCovered: () -> Unit,
 ) : View(context) {
+    private enum class Phase { Expand, Hold, FadeReveal, Done }
+
     private val density = context.resources.displayMetrics.density
-    private val cardPaint =
+    private val coverPaint =
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.FILL
-            color = cardColor
+            color = coverColor
         }
-    private val borderPaint =
-        Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeWidth = 1f * density
-            color = borderColor
+    private val dimPaint =
+        Paint().apply {
+            style = Paint.Style.FILL
+            color = coverColor
         }
     private val rect = RectF()
     private val maxCornerRadiusPx = 24f * density
-    private val initialBorderAlpha = Color.alpha(borderColor)
-    private val initialCardAlpha = Color.alpha(cardColor)
+    private val minStartWidthPx = 84f * density
+    private val minStartHeightPx = 120f * density
 
-    private var progress = 0f
-    private var animator: ValueAnimator? = null
+    private val coverEndFraction = 0.40f
+    private val holdEndFraction = if (reduced) 0.58f else 0.64f
+
+    private var phase = Phase.Expand
+    private var expandProgress = 0f
+    private var fadeProgress = 0f
+    private var coveredDispatched = false
+    private var expandAnimator: ValueAnimator? = null
+    private var revealAnimator: ValueAnimator? = null
+    private var pendingSwitchRunnable: Runnable? = null
     private var detached = false
+    private var onFinishedCallback: (() -> Unit)? = null
+
+    private val layoutChangeListener =
+        OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            if (!detached) {
+                refreshBounds()
+            }
+        }
+
+    val isRunning: Boolean
+        get() = !detached && phase != Phase.Done
 
     init {
         isClickable = false
         isFocusable = false
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
-        setLayerType(LAYER_TYPE_HARDWARE, null)
+        setLayerType(LAYER_TYPE_NONE, null)
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        hostRootRef.get()?.addOnLayoutChangeListener(layoutChangeListener)
+        refreshBounds()
+    }
+
+    override fun onSizeChanged(
+        w: Int,
+        h: Int,
+        oldw: Int,
+        oldh: Int,
+    ) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        refreshBounds()
+    }
+
+    private fun refreshBounds() {
+        val activity = hostActivityRef.get() ?: return
+        val root = hostRootRef.get() ?: return
+        if (root.width <= 0 || root.height <= 0) return
+        val (newTop, newBottom) = ZenoAnimations.computeContentBounds(activity, root)
+        if (newTop != contentTop || newBottom != contentBottom) {
+            contentTop = newTop
+            contentBottom = newBottom
+            invalidate()
+        }
     }
 
     fun start(
         durationMs: Long,
         onFinished: () -> Unit,
     ) {
-        animator =
+        onFinishedCallback = onFinished
+        val expandDurationMs = (durationMs * coverEndFraction).roundToLong().coerceAtLeast(1L)
+        val holdDurationMs = (durationMs * (holdEndFraction - coverEndFraction)).roundToLong().coerceAtLeast(1L)
+        val fadeDurationMs = (durationMs - expandDurationMs - holdDurationMs).coerceAtLeast(1L)
+
+        expandAnimator =
             ValueAnimator.ofFloat(0f, 1f).apply {
-                duration = durationMs
-                interpolator = ZenoAnimations.RevealInterpolator
+                duration = expandDurationMs
+                interpolator = null
                 addUpdateListener { anim ->
-                    progress = anim.animatedValue as Float
+                    expandProgress = anim.animatedValue as Float
                     invalidate()
                 }
                 addListener(
                     object : AnimatorListenerAdapter() {
-                        override fun onAnimationEnd(animation: Animator) {
-                            detachSelf()
-                            onFinished()
-                        }
+                        private var cancelled = false
 
                         override fun onAnimationCancel(animation: Animator) {
-                            detachSelf()
-                            onFinished()
+                            cancelled = true
+                        }
+
+                        override fun onAnimationEnd(animation: Animator) {
+                            if (cancelled || detached) return
+                            expandProgress = 1f
+                            phase = Phase.Hold
+                            invalidate()
+                            scheduleSwitchAndReveal(holdDurationMs, fadeDurationMs)
                         }
                     },
                 )
@@ -280,86 +410,169 @@ private class ZenoNewTabRevealOverlay(
             }
     }
 
-    fun cancelAndDetach() {
-        animator?.cancel()
-        detachSelf()
+    private fun scheduleSwitchAndReveal(
+        holdDurationMs: Long,
+        fadeDurationMs: Long,
+    ) {
+        val runnable =
+            Runnable {
+                pendingSwitchRunnable = null
+                if (detached) return@Runnable
+                dispatchCoveredOnce()
+                if (detached) return@Runnable
+                startRevealAnimator(holdDurationMs, fadeDurationMs)
+            }
+        pendingSwitchRunnable = runnable
+        // Post one animation frame so the opaque cover frame commits before tab/fragment work runs.
+        postOnAnimation(runnable)
     }
 
-    private fun detachSelf() {
+    private fun startRevealAnimator(
+        holdDurationMs: Long,
+        fadeDurationMs: Long,
+    ) {
+        val totalRevealMs = holdDurationMs + fadeDurationMs
+        val holdFraction = holdDurationMs.toFloat() / totalRevealMs.toFloat()
+        var drewHold = true
+
+        revealAnimator =
+            ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = totalRevealMs
+                interpolator = null
+                addUpdateListener { anim ->
+                    val t = anim.animatedValue as Float
+                    if (t <= holdFraction) {
+                        phase = Phase.Hold
+                        if (!drewHold) {
+                            drewHold = true
+                            invalidate()
+                        }
+                        return@addUpdateListener
+                    }
+                    drewHold = false
+                    phase = Phase.FadeReveal
+                    fadeProgress = ((t - holdFraction) / (1f - holdFraction)).coerceIn(0f, 1f)
+                    invalidate()
+                }
+                addListener(
+                    object : AnimatorListenerAdapter() {
+                        override fun onAnimationEnd(animation: Animator) {
+                            finishAndDetach()
+                        }
+
+                        override fun onAnimationCancel(animation: Animator) {
+                            finishAndDetach()
+                        }
+                    },
+                )
+                start()
+            }
+    }
+
+    private fun dispatchCoveredOnce() {
+        if (!coveredDispatched) {
+            coveredDispatched = true
+            onCovered()
+        }
+    }
+
+    fun cancelAndDetach(runPendingSwitch: Boolean) {
+        if (runPendingSwitch) {
+            dispatchCoveredOnce()
+        }
+        finishAndDetach()
+    }
+
+    private fun finishAndDetach() {
         if (detached) return
         detached = true
+        phase = Phase.Done
+        pendingSwitchRunnable?.let { removeCallbacks(it) }
+        pendingSwitchRunnable = null
+        expandAnimator?.cancel()
+        expandAnimator = null
+        revealAnimator?.cancel()
+        revealAnimator = null
+        hostRootRef.get()?.removeOnLayoutChangeListener(layoutChangeListener)
+        val callback = onFinishedCallback
+        onFinishedCallback = null
         (parent as? ViewGroup)?.removeView(this)
+        callback?.invoke()
+    }
+
+    override fun onDetachedFromWindow() {
+        super.onDetachedFromWindow()
+        hostRootRef.get()?.removeOnLayoutChangeListener(layoutChangeListener)
+        pendingSwitchRunnable?.let { removeCallbacks(it) }
+        pendingSwitchRunnable = null
+        expandAnimator?.cancel()
+        expandAnimator = null
+        revealAnimator?.cancel()
+        revealAnimator = null
+        if (!detached) {
+            detached = true
+            phase = Phase.Done
+            val callback = onFinishedCallback
+            onFinishedCallback = null
+            callback?.invoke()
+        }
     }
 
     override fun onDraw(canvas: Canvas) {
         val w = width.toFloat()
-        val h = height.toFloat()
-        if (w <= 0f || h <= 0f) return
+        val top = contentTop.coerceIn(0f, height.toFloat())
+        val bottom = contentBottom.coerceIn(top, height.toFloat())
+        val contentH = bottom - top
+        if (w <= 0f || contentH <= 0f || phase == Phase.Done) return
 
-        // Fade out cleanly over the final 40% so the real new tab is seamlessly revealed.
-        val fadeFraction =
-            if (progress <= 0.60f) {
-                1f
-            } else {
-                (1f - (progress - 0.60f) / 0.40f).coerceIn(0f, 1f)
-            }
-
-        if (reduced) {
-            cardPaint.alpha = (initialCardAlpha * fadeFraction * 0.55f).toInt()
-            canvas.drawRect(0f, 0f, w, h, cardPaint)
+        // Phase 2: Solid opaque hold while the new tab mounts behind the curtain.
+        if (phase == Phase.Hold) {
+            coverPaint.alpha = 255
+            canvas.drawRect(0f, top, w, bottom, coverPaint)
             return
         }
 
-        // Expand rapidly from a compact rounded card anchored at the `+` button position.
-        val expand = (progress / 0.68f).coerceIn(0f, 1f)
-        val easedExpand = ZenoAnimations.RevealInterpolator.getInterpolation(expand)
-
-        // When anchored near the bottom (toolbar `+` button), keep the expansion emerging
-        // upward from just above the toolbar bar for the exact Chrome visual feel.
-        val isBottomOrigin = originYRatio > 0.6f
-        val toolbarClearance = if (isBottomOrigin) 56f * density else 0f
-
-        val startW = max(w * 0.24f, 92f * density)
-        val startH = max(h * 0.14f, 110f * density)
-
-        val anchorX = w * originXRatio
-        val anchorY = if (isBottomOrigin) (h - toolbarClearance) else (h * originYRatio)
-
-        val startLeft = (anchorX - startW * 0.5f).coerceIn(0f, w - startW)
-        val startBottom =
-            if (isBottomOrigin) {
-                anchorY.coerceIn(startH, h)
-            } else {
-                (anchorY + startH * 0.5f).coerceIn(startH, h)
+        // Phase 3: Smooth fade-out revealing the newly created tab.
+        if (phase == Phase.FadeReveal) {
+            val easedFade = ZenoAnimations.FadeRevealInterpolator.getInterpolation(fadeProgress)
+            val alpha = (255f * (1f - easedFade)).toInt().coerceIn(0, 255)
+            if (alpha > 0) {
+                coverPaint.alpha = alpha
+                canvas.drawRect(0f, top, w, bottom, coverPaint)
             }
-        val startTop = (startBottom - startH).coerceAtLeast(0f)
-        val startRight = startLeft + startW
+            return
+        }
 
-        val targetBottom = if (isBottomOrigin) (h - toolbarClearance * (1f - easedExpand)) else h
+        // Phase 1 (Reduced): Simple fade to cover with no expanding card geometry.
+        val phaseT = expandProgress.coerceIn(0f, 1f)
+        if (reduced) {
+            val eased = ZenoAnimations.ExpandInterpolator.getInterpolation(phaseT)
+            coverPaint.alpha = (255f * eased).toInt().coerceIn(0, 255)
+            canvas.drawRect(0f, top, w, bottom, coverPaint)
+            return
+        }
 
-        val left = startLeft * (1f - easedExpand)
-        val top = startTop * (1f - easedExpand)
-        val right = startRight + (w - startRight) * easedExpand
-        val bottom = startBottom + (targetBottom - startBottom) * easedExpand
+        // Phase 1 (Full): Softly dim the remaining background while the compact top-left rounded
+        // card sweeps across the content area to full coverage.
+        val easedExpand = ZenoAnimations.ExpandInterpolator.getInterpolation(phaseT)
+        val dimAlpha = (76f * easedExpand).toInt().coerceIn(0, 255)
+        if (dimAlpha > 0) {
+            dimPaint.alpha = dimAlpha
+            canvas.drawRect(0f, top, w, bottom, dimPaint)
+        }
 
+        val startW = max(w * 0.23f, minStartWidthPx).coerceAtMost(w)
+        val startH = max(contentH * 0.25f, minStartHeightPx).coerceAtMost(contentH)
+        val right = (startW + (w - startW) * easedExpand).coerceAtMost(w)
+        val cardBottom = (top + startH + (contentH - startH) * easedExpand).coerceAtMost(bottom)
         val cornerRadius = maxCornerRadiusPx * (1f - easedExpand)
-        rect.set(left, top, right, bottom)
 
-        cardPaint.alpha = (initialCardAlpha * fadeFraction).toInt()
-        canvas.drawRoundRect(rect, cornerRadius, cornerRadius, cardPaint)
-
-        // Subtle crisp outline visible while the card is expanding.
-        val borderFade = ((1f - easedExpand) * 0.85f + fadeFraction * 0.20f).coerceIn(0f, 1f)
-        if (borderFade > 0.02f && cornerRadius > 1f) {
-            borderPaint.alpha = (initialBorderAlpha * borderFade).toInt()
-            val inset = borderPaint.strokeWidth * 0.5f
-            rect.inset(inset, inset)
-            canvas.drawRoundRect(
-                rect,
-                max(0f, cornerRadius - inset),
-                max(0f, cornerRadius - inset),
-                borderPaint,
-            )
+        coverPaint.alpha = 255
+        if (easedExpand >= 0.999f || cornerRadius <= 0.5f) {
+            canvas.drawRect(0f, top, w, bottom, coverPaint)
+        } else {
+            rect.set(0f, top, right, cardBottom)
+            canvas.drawRoundRect(rect, cornerRadius, cornerRadius, coverPaint)
         }
     }
 }

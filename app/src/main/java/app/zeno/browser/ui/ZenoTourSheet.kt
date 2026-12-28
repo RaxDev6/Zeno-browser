@@ -360,8 +360,7 @@ class ZenoTourSheet : DialogFragment() {
 
     override fun onDismiss(dialog: DialogInterface) {
         context?.let { ctx ->
-            val app = ctx.applicationContext
-            CoroutineScope(Dispatchers.IO).launch { ZenoTour.markSeen(app) }
+            ZenoTour.markSeen(ctx.applicationContext)
         }
         super.onDismiss(dialog)
     }
@@ -421,9 +420,12 @@ internal fun ZenoTourContent(
             ZenoTour.savedStep(hostContext).coerceIn(0, SETUP_PAGE_COUNT - 1)
         }
     val pagerState = rememberPagerState(initialPage = initialStep, pageCount = { SETUP_PAGE_COUNT })
+    var isCompleting by remember { mutableStateOf(false) }
 
-    LaunchedEffect(pagerState.currentPage) {
-        ZenoTour.saveStep(hostContext, pagerState.currentPage)
+    LaunchedEffect(pagerState.currentPage, isCompleting) {
+        if (!isCompleting) {
+            ZenoTour.saveStep(hostContext, pagerState.currentPage)
+        }
     }
 
     fun goToPage(target: Int) {
@@ -770,6 +772,8 @@ internal fun ZenoTourContent(
     }
 
     fun completeSetup() {
+        if (isCompleting) return
+        isCompleting = true
         if (modeStore.chosenMode.value == null) {
             modeStore.chosenMode.set(SidebarMode.AutoHide)
         }
@@ -779,7 +783,8 @@ internal fun ZenoTourContent(
     }
 
     fun launchFirefoxSignIn() {
-        if (isLaunchingAuth) return
+        if (isCompleting || isLaunchingAuth) return
+        isCompleting = true
         isLaunchingAuth = true
         if (modeStore.chosenMode.value == null) {
             modeStore.chosenMode.set(SidebarMode.AutoHide)
@@ -1119,7 +1124,7 @@ private fun SetupTopBar(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(modifier = Modifier.width(56.dp), contentAlignment = Alignment.CenterStart) {
-            AnimatedVisibility(
+            androidx.compose.animation.AnimatedVisibility(
                 visible = showBack,
                 enter = fadeIn(motion.fadeSpec(180)) + scaleIn(motion.fadeSpec(180), initialScale = 0.85f),
                 exit = fadeOut(motion.fadeSpec(140)) + scaleOut(motion.fadeSpec(140), targetScale = 0.85f),
@@ -2044,50 +2049,17 @@ private fun YouTubeEditorialHeader(
             modifier
                 .fillMaxWidth()
                 .onboardingEntrance(motion = motion, delayMs = 0, liftPx = 16f),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            // Refined compact YouTube play mark
-            Box(
-                modifier =
-                    Modifier
-                        .size(width = 38.dp, height = 27.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(Color(0xFFE52D27)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Canvas(modifier = Modifier.size(12.dp)) {
-                    val path =
-                        Path().apply {
-                            moveTo(size.width * 0.24f, size.height * 0.08f)
-                            lineTo(size.width * 0.90f, size.height * 0.50f)
-                            lineTo(size.width * 0.24f, size.height * 0.92f)
-                            close()
-                        }
-                    drawPath(path = path, color = Color.White)
-                }
-            }
-
-            Box(
-                modifier =
-                    Modifier
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(palette.surface)
-                        .border(1.dp, palette.border, RoundedCornerShape(999.dp))
-                        .padding(horizontal = 10.dp, vertical = 4.dp),
-            ) {
-                Text(
-                    text = stringResource(R.string.zeno_setup_youtube_premium_badge),
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium, letterSpacing = 0.2.sp),
-                    color = palette.inkMuted,
-                )
-            }
-        }
-
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Image(
+                painter = painterResource(R.drawable.zeno_brand_youtube),
+                contentDescription = null,
+                modifier = Modifier.size(40.dp),
+            )
             Text(
                 text = title,
                 style =
@@ -2099,16 +2071,16 @@ private fun YouTubeEditorialHeader(
                     ),
                 color = palette.ink,
             )
-            Text(
-                text = body,
-                style =
-                    MaterialTheme.typography.bodyLarge.copy(
-                        fontSize = 15.sp,
-                        lineHeight = 22.sp,
-                    ),
-                color = palette.inkMuted,
-            )
         }
+        Text(
+            text = body,
+            style =
+                MaterialTheme.typography.bodyLarge.copy(
+                    fontSize = 15.sp,
+                    lineHeight = 22.sp,
+                ),
+            color = palette.inkMuted,
+        )
     }
 }
 
@@ -2426,7 +2398,7 @@ private fun SidebarAppsSetupPanel(
                             )
                         }
 
-                        AnimatedVisibility(
+                        androidx.compose.animation.AnimatedVisibility(
                             visible = selected,
                             enter = fadeIn(motion.fadeSpec(140)) + scaleIn(motion.springSpec(), initialScale = 0.5f),
                             exit = fadeOut(motion.fadeSpec(120)) + scaleOut(motion.fadeSpec(120), targetScale = 0.5f),

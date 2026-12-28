@@ -199,7 +199,7 @@ class AppRequestInterceptor(
         val currentDestination = navController?.get()?.currentDestination?.id
 
         if (isCurrentDestinationInAllowList(currentDestination)) {
-            navController?.get()?.navigate(NavGraphDirections.actionGlobalHome())
+            runCatching { navController?.get()?.navigate(NavGraphDirections.actionGlobalHome()) }
         }
 
         return true

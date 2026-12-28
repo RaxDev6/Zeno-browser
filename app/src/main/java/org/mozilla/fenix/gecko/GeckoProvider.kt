@@ -44,6 +44,8 @@ object GeckoProvider {
     const val UBLOCK_ORIGIN_ASSET_URL = "resource://android/assets/ublock/"
     const val SPONSORBLOCK_ID = "sponsorBlocker@ajay.app"
     const val SPONSORBLOCK_ASSET_URL = "resource://android/assets/sponsorblock/"
+    const val GLOBAL_SPEED_ID = "{f4961478-ac79-4a18-87e9-d2fb8c0442c4}"
+    const val GLOBAL_SPEED_ASSET_URL = "resource://android/assets/global-speed/"
     const val VIDEO_BG_PLAY_FIX_ID = "video-bg-play@timdream.org"
     const val VIDEO_BG_PLAY_FIX_ASSET_URL = "resource://android/assets/video-background-play-fix/"
     const val PREF_UBLOCK_PB_INITIALIZED = "zeno_ublock_private_browsing_initialized"
@@ -139,6 +141,7 @@ object GeckoProvider {
         appContext.components.performance.visualCompletenessQueue.runIfReadyOrQueue {
             listOf(
                 SPONSORBLOCK_ASSET_URL to SPONSORBLOCK_ID,
+                GLOBAL_SPEED_ASSET_URL to GLOBAL_SPEED_ID,
                 VIDEO_BG_PLAY_FIX_ASSET_URL to VIDEO_BG_PLAY_FIX_ID,
             ).forEach { (assetUrl, extId) ->
                 geckoRuntime.webExtensionController

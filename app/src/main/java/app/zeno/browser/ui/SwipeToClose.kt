@@ -144,7 +144,7 @@ internal fun SwipeToClose(
         when {
             motion.moves -> {
                 offset.animateTo(-widthPx, spring(Spring.DampingRatioNoBouncy, ZenoMotion.THROW_STIFFNESS), velocity)
-                height.animateTo(0f, tween(ZenoMotion.ITEM_PLACEMENT_MS, easing = ZenoMotion.EaseInOutStrong))
+                height.animateTo(0f, tween(ZenoMotion.ITEM_PLACEMENT_MS, easing = ZenoMotion.EaseOutStrong))
             }
             motion.level == AnimationLevel.Reduced -> fade.animateTo(0f, motion.fade(ZenoMotion.DISMISS_MS))
             else -> Unit
@@ -245,7 +245,15 @@ internal fun SwipeToClose(
             },
     ) {
         if (offset.value < 0f) CloseAffordance(progress = (-offset.value / threshold).coerceIn(0f, 1f), armed = armed)
-        Box(Modifier.graphicsLayer { translationX = offset.value * dir }) { content(swiping || closing) }
+        Box(
+            Modifier.graphicsLayer {
+                translationX = offset.value * dir
+                if (motion.moves && offset.value < -threshold) {
+                    val past = ((-offset.value - threshold) / (widthPx - threshold).coerceAtLeast(1f)).coerceIn(0f, 1f)
+                    alpha = 1f - 0.45f * past
+                }
+            },
+        ) { content(swiping || closing) }
     }
 }
 

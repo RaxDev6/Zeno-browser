@@ -167,6 +167,33 @@ class ZenoWhatsNewSheet : BottomSheetDialogFragment() {
                 // The legacy dialog's square container must not paint behind the rounded Surface.
                 bottomSheet.setBackgroundResource(android.R.color.transparent)
                 dialog?.window?.setNavigationBarColorCompat(AndroidColor.TRANSPARENT)
+
+                val ctx = context
+                val userAnimLevel = app.zeno.browser.PreferencesSidebarModeStore.get(ctx).animations.value
+                val effectiveLevel = effectiveAnimationLevel(ctx, userAnimLevel)
+                if (effectiveLevel != app.zeno.browser.AnimationLevel.Off) {
+                    if (effectiveLevel == app.zeno.browser.AnimationLevel.Reduced) {
+                        bottomSheet.alpha = 0f
+                        bottomSheet
+                            .animate()
+                            .alpha(1f)
+                            .setInterpolator(ZenoAnimations.SettleInterpolator)
+                            .setDuration(SidebarMotion.REDUCED_FADE_MS.toLong())
+                            .start()
+                    } else {
+                        bottomSheet.alpha = 0.88f
+                        bottomSheet.scaleX = 0.97f
+                        bottomSheet.scaleY = 0.97f
+                        bottomSheet
+                            .animate()
+                            .alpha(1f)
+                            .scaleX(1f)
+                            .scaleY(1f)
+                            .setInterpolator(ZenoAnimations.SettleInterpolator)
+                            .setDuration(app.zeno.browser.theme.ZenoMotion.REVEAL_MS.toLong())
+                            .start()
+                    }
+                }
             }
         }
 

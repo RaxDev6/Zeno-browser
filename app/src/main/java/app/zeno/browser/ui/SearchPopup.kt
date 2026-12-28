@@ -494,10 +494,10 @@ private fun SearchPopupContent(
 }
 
 /** The pop-up's entrance (a popover, opened many times a day: short). Exit is instant. */
-private const val ENTER_MS = 180
+private const val ENTER_MS = app.zeno.browser.theme.ZenoMotion.POPUP_ENTER_MS
 
 /** The card grows from this scale at Full motion. */
-private const val ENTER_SCALE = 0.97f
+private const val ENTER_SCALE = 0.965f
 
 /**
  * Centred: the card as laid out by its parent. Anchored: the card over the toolbar, at least

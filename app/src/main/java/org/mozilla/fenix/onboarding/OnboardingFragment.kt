@@ -155,6 +155,7 @@ class OnboardingFragment : Fragment() {
         }
 
     private val defaultBrowserPromptStorage by lazy { DefaultDefaultBrowserPromptStorage(requireContext()) }
+    private var isFinishingOnboarding = false
     private val defaultBrowserPromptManager by lazy {
         DefaultBrowserPromptManager(
             storage = defaultBrowserPromptStorage,
@@ -172,6 +173,7 @@ class OnboardingFragment : Fragment() {
         if (pagesToDisplay.isEmpty()) {
             // do not continue if there's no onboarding pages to display
             onFinish(null)
+            return
         }
 
         if (!isLargeScreenSize()) {
@@ -382,6 +384,11 @@ class OnboardingFragment : Fragment() {
     }
 
     private fun onFinish(onboardingPageUiData: OnboardingPageUiData?) {
+        if (isFinishingOnboarding) {
+            return
+        }
+        isFinishingOnboarding = true
+
         // onboarding page UI data can be null if there was no pages to display
         if (onboardingPageUiData != null) {
             val sequenceId = pagesToDisplay.telemetrySequenceId()
@@ -393,11 +400,11 @@ class OnboardingFragment : Fragment() {
             )
         }
 
-        requireComponents.fenixOnboarding.finish()
-
         val settings = requireComponents.settings
+        // Persist onboarding completion state synchronously before navigating to home.
         settings.recordOnboardingCompleted()
         settings.onboardingCurrentPageIndex = 0
+        requireComponents.fenixOnboarding.finish()
 
         // Telemetry and daily usage ping get enabled after ToU acceptance.
         startMetricsIfEnabled(

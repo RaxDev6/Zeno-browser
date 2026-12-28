@@ -13,8 +13,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import mozilla.components.browser.state.action.BrowserAction
 import mozilla.components.browser.state.action.ContentAction
+import mozilla.components.browser.state.action.TabListAction
 import mozilla.components.browser.state.selector.findTab
 import mozilla.components.browser.state.state.BrowserState
+import mozilla.components.concept.engine.utils.ABOUT_HOME_URL
 import mozilla.components.lib.state.Middleware
 import mozilla.components.lib.state.Store
 
@@ -127,6 +129,34 @@ object ZenoSearchTiming {
         }
     }
 
+    /** Returns true only when an active pending navigation targets [tabId] (or has not bound a tab yet within the stale window). */
+    fun isPendingForTab(tabId: String): Boolean {
+        val pending = _pendingNavigation.value ?: return false
+        val now = SystemClock.elapsedRealtime()
+        if (now - pending.startedAtMs > STALE_WINDOW_MS) {
+            clearPendingIfMatches(pending.searchId)
+            return false
+        }
+        val boundTab = activeTabId.get()
+        return boundTab == null || boundTab == tabId
+    }
+
+    internal fun clearPendingForTabSwitch(newSelectedTabId: String?) {
+        val boundTab = activeTabId.get() ?: return
+        if (newSelectedTabId != boundTab) {
+            activeTabId.set(null)
+            _pendingNavigation.value = null
+        }
+    }
+
+    internal fun clearPendingForTabRemoved(removedTabId: String) {
+        val boundTab = activeTabId.get()
+        if (boundTab == removedTabId) {
+            activeTabId.set(null)
+            _pendingNavigation.value = null
+        }
+    }
+
     private fun sanitizeForLog(value: String): String {
         val oneLine = value.replace('\n', ' ').replace('\r', ' ')
         return if (oneLine.length > 80) oneLine.take(80) + "…" else oneLine
@@ -160,6 +190,20 @@ class ZenoSearchTimingMiddleware : Middleware<BrowserState, BrowserAction> {
                     val url = store.state.findTab(action.sessionId)?.content?.url.orEmpty()
                     ZenoSearchTiming.onFirstContentfulPaint(action.sessionId, url)
                 }
+            }
+            is ContentAction.UpdateUrlAction -> {
+                if (action.url == ABOUT_HOME_URL || action.url == "about:blank") {
+                    ZenoSearchTiming.clearPendingForTabRemoved(action.sessionId)
+                }
+            }
+            is TabListAction.SelectTabAction -> {
+                ZenoSearchTiming.clearPendingForTabSwitch(store.state.selectedTabId)
+            }
+            is TabListAction.RemoveTabAction -> {
+                ZenoSearchTiming.clearPendingForTabRemoved(action.tabId)
+            }
+            is TabListAction.RemoveTabsAction -> {
+                action.tabIds.forEach { ZenoSearchTiming.clearPendingForTabRemoved(it) }
             }
             else -> Unit
         }

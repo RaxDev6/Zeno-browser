@@ -800,14 +800,14 @@ object ZenoSettingsDialogs {
             window.setDimAmount(0.42f)
         }
         card.alpha = 0f
-        card.scaleX = 0.94f
-        card.scaleY = 0.94f
+        card.scaleX = 0.95f
+        card.scaleY = 0.95f
         dialog.setOnShowListener {
             card.animate()
                 .alpha(1f)
                 .scaleX(1f)
                 .scaleY(1f)
-                .setDuration(190L)
+                .setDuration(app.zeno.browser.theme.ZenoMotion.DIALOG_ENTER_MS.toLong())
                 .setInterpolator(app.zeno.browser.ui.ZenoAnimations.SettleInterpolator)
                 .start()
         }

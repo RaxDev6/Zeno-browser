@@ -13,6 +13,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
+import app.zeno.browser.theme.ZenoMotion
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -618,17 +619,17 @@ private fun TopicSelectionChip(
     val colors = MaterialTheme.colorScheme
     val containerColor by animateColorAsState(
         targetValue = if (selected) colors.primaryContainer else colors.surfaceContainerHigh,
-        animationSpec = tween(durationMillis = 180),
+        animationSpec = tween(durationMillis = ZenoMotion.CHIP_STATE_MS, easing = ZenoMotion.EaseOutStrong),
         label = "topicChipBg",
     )
     val borderColor by animateColorAsState(
         targetValue = if (selected) colors.primary else colors.outlineVariant.copy(alpha = 0.55f),
-        animationSpec = tween(durationMillis = 180),
+        animationSpec = tween(durationMillis = ZenoMotion.CHIP_STATE_MS, easing = ZenoMotion.EaseOutStrong),
         label = "topicChipBorder",
     )
     val textColor by animateColorAsState(
         targetValue = if (selected) colors.onPrimaryContainer else colors.onSurface,
-        animationSpec = tween(durationMillis = 180),
+        animationSpec = tween(durationMillis = ZenoMotion.CHIP_STATE_MS, easing = ZenoMotion.EaseOutStrong),
         label = "topicChipText",
     )
 
@@ -843,12 +844,12 @@ private fun FeedFilterChip(
     val colors = MaterialTheme.colorScheme
     val bg by animateColorAsState(
         targetValue = if (selected) colors.primaryContainer else colors.surfaceContainerHigh,
-        animationSpec = tween(160),
+        animationSpec = tween(durationMillis = ZenoMotion.CHIP_STATE_MS, easing = ZenoMotion.EaseOutStrong),
         label = "feedFilterBg",
     )
     val fg by animateColorAsState(
         targetValue = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant,
-        animationSpec = tween(160),
+        animationSpec = tween(durationMillis = ZenoMotion.CHIP_STATE_MS, easing = ZenoMotion.EaseOutStrong),
         label = "feedFilterFg",
     )
     Surface(
@@ -1071,7 +1072,7 @@ private fun NewsThumbnailBox(
     Box(modifier = modifier) {
         Crossfade(
             targetState = bitmap,
-            animationSpec = tween(durationMillis = 220),
+            animationSpec = tween(durationMillis = ZenoMotion.ITEM_ENTER_MS, easing = ZenoMotion.FadeRevealEasing),
             label = "newsThumbnail",
         ) { bmp ->
             if (bmp != null) {

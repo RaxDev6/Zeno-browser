@@ -985,24 +985,23 @@ class HomeFragment : Fragment(), UserInteractionHandler, OnLongPressedListener {
                 hideWhenKeyboardShown = requireComponents.settings.shouldUseBottomTabStrip,
                 onAddTabClick = {
                     val isPrivate = (requireActivity() as HomeActivity).browsingModeManager.mode.isPrivate
-                    app.zeno.browser.ui.ZenoAnimations.notifyNewTabOpened()
-                    app.zeno.browser.ui.ZenoAnimations.playNewTabReveal(
+                    app.zeno.browser.ui.ZenoAnimations.playNewTabTransition(
                         activity = requireActivity(),
                         isPrivate = isPrivate,
-                        originXRatio = 0.5f,
-                        originYRatio = if (requireComponents.settings.shouldUseBottomTabStrip) 0.90f else 0.08f,
-                    )
-                    if (requireComponents.settings.enableHomepageAsNewTab) {
-                        requireComponents.useCases.fenixBrowserUseCases.addNewHomepageTab(
-                            private = isPrivate
-                        )
-                    } else {
-                        findNavController()
-                            .navigate(
-                                NavGraphDirections.actionGlobalHome(
-                                    focusOnAddressBar = !requireComponents.settings.enableHomepageTrendingRecentSearch
-                                )
+                    ) {
+                        if (!isAdded) return@playNewTabTransition
+                        if (requireComponents.settings.enableHomepageAsNewTab) {
+                            requireComponents.useCases.fenixBrowserUseCases.addNewHomepageTab(
+                                private = isPrivate
                             )
+                        } else {
+                            findNavController()
+                                .navigate(
+                                    NavGraphDirections.actionGlobalHome(
+                                        focusOnAddressBar = !requireComponents.settings.enableHomepageTrendingRecentSearch
+                                    )
+                                )
+                        }
                     }
                 },
                 onSelectedTabClick = { url ->
@@ -1052,6 +1051,10 @@ class HomeFragment : Fragment(), UserInteractionHandler, OnLongPressedListener {
         homeNavigationBar = null
 
         homepageComposeView = null
+        homeTabPreview?.let { preview ->
+            preview.animate().cancel()
+            preview.visibility = View.GONE
+        }
         homeTabPreview = null
         toolbarBoundsInRoot = null
         navbarBoundsInRoot = null

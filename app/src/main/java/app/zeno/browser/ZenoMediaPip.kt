@@ -410,6 +410,7 @@ object ZenoMediaPip {
     }
 
     /** True when the device supports PiP and Android's PiP app-op permission is allowed. */
+    @Suppress("DEPRECATION")
     fun isPipAllowed(activity: Activity): Boolean {
         if (activity.isFinishing || activity.isDestroyed) return false
         if (!activity.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)) {
@@ -430,7 +431,7 @@ object ZenoMediaPip {
         session?.mediaSessionState?.playbackState == MediaSession.PlaybackState.PLAYING
 
     /** Resolves an Android-valid PiP aspect ratio strictly from the matching tab's metadata. */
-    fun resolveAspectRatio(
+    private fun resolveAspectRatio(
         session: SessionState?,
         snapshotOverride: VideoSnapshot? = null,
     ): Rational {

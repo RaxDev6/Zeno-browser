@@ -346,11 +346,16 @@ class BrowserToolbarMiddleware(
     ) {
         if (settings.isNewTabSearchBoxMode) {
             openNewTab(store, browsingMode)
-        } else if (settings.enableHomepageAsNewTab) {
-            fenixBrowserUseCases.addNewHomepageTab(private = browsingMode.isPrivate)
-            browsingModeManager.mode = browsingMode
         } else {
-            browsingModeManager.mode = browsingMode
+            val isPrivate = browsingMode.isPrivate
+            app.zeno.browser.ui.ZenoAnimations.playNewTabTransitionFromCurrentActivity(
+                isPrivate = isPrivate,
+            ) {
+                if (settings.enableHomepageAsNewTab) {
+                    fenixBrowserUseCases.addNewHomepageTab(private = isPrivate)
+                }
+                browsingModeManager.mode = browsingMode
+            }
         }
     }
 

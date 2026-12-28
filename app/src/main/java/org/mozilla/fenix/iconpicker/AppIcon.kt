@@ -38,8 +38,8 @@ enum class AppIcon(
     AppDefault(
         aliasSuffix = "App",
         iconForegroundId = R.drawable.zeno_ic_icon_preview_coral,
-        iconBackground = IconBackground.Drawable(R.drawable.zeno_ic_launcher_cream_background),
-        titleId = R.string.alternative_app_icon_option_default,
+        iconBackground = IconBackground.Drawable(R.drawable.zeno_ic_launcher_obsidian_background),
+        titleId = R.string.zeno_app_icon_obsidian_coral,
     ),
     // ZENO-HOOK: Zeno's featured Zen-style icons
     AppZenoCream(

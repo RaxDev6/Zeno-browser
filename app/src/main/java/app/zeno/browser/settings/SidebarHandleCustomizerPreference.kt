@@ -229,8 +229,12 @@ private fun SidebarHandleCustomizerScreen(
         // 3. Auto-hide inactivity delay (only shown in Auto-hide mode)
         AnimatedVisibility(
             visible = config.visibilityMode == HandleVisibilityMode.AutoHide,
-            enter = fadeIn(tween(180)) + expandVertically(),
-            exit = fadeOut(tween(150)) + shrinkVertically(),
+            enter =
+                fadeIn(tween(ZenoMotion.CHIP_STATE_MS, easing = ZenoMotion.FadeRevealEasing)) +
+                    expandVertically(tween(ZenoMotion.ITEM_ENTER_MS, easing = ZenoMotion.EaseOutStrong)),
+            exit =
+                fadeOut(tween(ZenoMotion.POPUP_EXIT_MS, easing = ZenoMotion.ExpandEasing)) +
+                    shrinkVertically(tween(ZenoMotion.DISMISS_MS, easing = ZenoMotion.ExpandEasing)),
         ) {
             CustomizerCard {
                 LabeledSliderRow(
@@ -300,8 +304,12 @@ private fun SidebarHandleCustomizerScreen(
 
             AnimatedVisibility(
                 visible = config.positionPreset == HandlePositionPreset.Custom,
-                enter = fadeIn(tween(180)) + expandVertically(),
-                exit = fadeOut(tween(150)) + shrinkVertically(),
+                enter =
+                    fadeIn(tween(ZenoMotion.CHIP_STATE_MS, easing = ZenoMotion.FadeRevealEasing)) +
+                        expandVertically(tween(ZenoMotion.ITEM_ENTER_MS, easing = ZenoMotion.EaseOutStrong)),
+                exit =
+                    fadeOut(tween(ZenoMotion.POPUP_EXIT_MS, easing = ZenoMotion.ExpandEasing)) +
+                        shrinkVertically(tween(ZenoMotion.DISMISS_MS, easing = ZenoMotion.ExpandEasing)),
             ) {
                 Column {
                     Spacer(Modifier.height(8.dp))
@@ -319,8 +327,12 @@ private fun SidebarHandleCustomizerScreen(
         // 5. Visual Appearance Controls (hidden when mode is Hidden / Edge access)
         AnimatedVisibility(
             visible = showAppearanceControls,
-            enter = fadeIn(tween(220)) + expandVertically(),
-            exit = fadeOut(tween(160)) + shrinkVertically(),
+            enter =
+                fadeIn(tween(ZenoMotion.ITEM_ENTER_MS, easing = ZenoMotion.FadeRevealEasing)) +
+                    expandVertically(tween(ZenoMotion.MODE_CHANGE_MS, easing = ZenoMotion.EaseOutStrong)),
+            exit =
+                fadeOut(tween(ZenoMotion.POPUP_EXIT_MS, easing = ZenoMotion.ExpandEasing)) +
+                    shrinkVertically(tween(ZenoMotion.DISMISS_MS, easing = ZenoMotion.ExpandEasing)),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 // Colour Picker & HEX Input
@@ -391,8 +403,12 @@ private fun SidebarHandleCustomizerScreen(
 
                     AnimatedVisibility(
                         visible = config.shapePreset == HandleShapePreset.RoundedRectangle,
-                        enter = fadeIn(tween(180)) + expandVertically(),
-                        exit = fadeOut(tween(150)) + shrinkVertically(),
+                        enter =
+                            fadeIn(tween(ZenoMotion.CHIP_STATE_MS, easing = ZenoMotion.FadeRevealEasing)) +
+                                expandVertically(tween(ZenoMotion.ITEM_ENTER_MS, easing = ZenoMotion.EaseOutStrong)),
+                        exit =
+                            fadeOut(tween(ZenoMotion.POPUP_EXIT_MS, easing = ZenoMotion.ExpandEasing)) +
+                                shrinkVertically(tween(ZenoMotion.DISMISS_MS, easing = ZenoMotion.ExpandEasing)),
                     ) {
                         Column {
                             Spacer(Modifier.height(8.dp))
@@ -511,8 +527,12 @@ private fun VisibilityModeCard(
             }
             this@Column.AnimatedVisibility(
                 visible = selected,
-                enter = fadeIn(tween(150)) + scaleIn(tween(180)),
-                exit = fadeOut(tween(120)) + scaleOut(tween(120)),
+                enter =
+                    fadeIn(tween(ZenoMotion.POPUP_EXIT_MS, easing = ZenoMotion.FadeRevealEasing)) +
+                        scaleIn(initialScale = 0.85f, animationSpec = tween(ZenoMotion.CHIP_STATE_MS, easing = ZenoMotion.EaseOutStrong)),
+                exit =
+                    fadeOut(tween(ZenoMotion.POPUP_EXIT_MS, easing = ZenoMotion.ExpandEasing)) +
+                        scaleOut(targetScale = 0.85f, animationSpec = tween(ZenoMotion.POPUP_EXIT_MS, easing = ZenoMotion.ExpandEasing)),
                 modifier = Modifier.align(Alignment.TopEnd),
             ) {
                 Box(
@@ -578,12 +598,16 @@ private fun LiveHandlePreview(
 
     val previewAlpha by animateFloatAsState(
         targetValue = if (previewVisible) 1f else 0f,
-        animationSpec = tween(if (previewVisible) 180 else 280),
+        animationSpec =
+            tween(
+                durationMillis = if (previewVisible) ZenoMotion.CHIP_STATE_MS else ZenoMotion.REVEAL_MS,
+                easing = if (previewVisible) ZenoMotion.FadeRevealEasing else ZenoMotion.ExpandEasing,
+            ),
         label = "previewHandleAlpha",
     )
     val previewScale by animateFloatAsState(
-        targetValue = if (previewVisible) 1f else 0.82f,
-        animationSpec = tween(220),
+        targetValue = if (previewVisible) 1f else 0.90f,
+        animationSpec = tween(ZenoMotion.ITEM_ENTER_MS, easing = ZenoMotion.EaseOutStrong),
         label = "previewHandleScale",
     )
     val right = side == SidebarSide.Right

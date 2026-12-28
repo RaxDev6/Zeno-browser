@@ -21,6 +21,7 @@ import mozilla.components.compose.base.text.Text
 import mozilla.components.compose.menu.data.ExpandableMenuItem
 import mozilla.components.compose.menu.data.MenuItem
 import mozilla.components.compose.menu.data.MenuItemActionButton
+import mozilla.components.compose.menu.data.MenuItemBadge
 import mozilla.components.compose.menu.data.MenuItemSummary
 import mozilla.components.compose.menu.data.StandardMenuItem
 import mozilla.components.compose.menu.store.MenuEvent
@@ -136,7 +137,7 @@ class ExtensionsMenuItemProvider(
                 recommended =
                     when (installed.isEmpty()) {
                         true ->
-                            userAddons.shuffled()
+                            addons.shuffled()
                                 .take(NUMBER_OF_RECOMMENDED_ADDONS_TO_SHOW)
                                 .map { addon ->
                                     addon.toMenuAddon()

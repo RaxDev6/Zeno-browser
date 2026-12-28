@@ -529,12 +529,12 @@ class TrustPanelFragment : BottomSheetDialogFragment() {
             enterMenu(
                     duration = DURATION_MS_MAIN_MENU,
                     delay = DELAY_MS_MAIN_MENU,
-                    easing = LinearOutSlowInEasing,
+                    easing = app.zeno.browser.theme.ZenoMotion.EaseOutStrong,
                 )
                 .togetherWith(
                     exitSubmenu(
                         duration = DURATION_MS_MAIN_MENU,
-                        easing = FastOutLinearInEasing,
+                        easing = app.zeno.browser.theme.ZenoMotion.ExpandEasing,
                     )
                 ) using
                 SizeTransform { initialSize, targetSize ->
@@ -544,12 +544,12 @@ class TrustPanelFragment : BottomSheetDialogFragment() {
             enterSubmenu(
                     duration = DURATION_MS_SUB_MENU,
                     delay = DELAY_MS_SUB_MENU,
-                    easing = LinearOutSlowInEasing,
+                    easing = app.zeno.browser.theme.ZenoMotion.EaseOutStrong,
                 )
                 .togetherWith(
                     exitMenu(
                         duration = DURATION_MS_SUB_MENU,
-                        easing = FastOutLinearInEasing,
+                        easing = app.zeno.browser.theme.ZenoMotion.ExpandEasing,
                     )
                 ) using
                 SizeTransform { initialSize, targetSize ->

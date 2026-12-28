@@ -503,6 +503,7 @@
 
     <!-- App icon picker: Zeno's featured Zen-style icon variants. -->
     <string name="zeno_app_icon_cream">Zen Cream</string>
+    <string name="zeno_app_icon_obsidian_coral">Zen Carbon</string>
     <string name="zeno_app_icon_ember">Zen Ember</string>
     <string name="zeno_app_icon_obsidian">Zen Obsidian</string>
     <string name="zeno_app_icon_aurora">Zen Aurora</string>
@@ -590,10 +591,10 @@
     <string name="zeno_setup_colors_glow">Ambient glow</string>
     <string name="zeno_setup_search_title">Search engine</string>
     <string name="zeno_setup_search_body">Choose your default for the web.</string>
-    <string name="zeno_setup_adblock_title">Ad-free by default</string>
-    <string name="zeno_setup_youtube_title">YouTube, elevated</string>
-    <string name="zeno_setup_youtube_body">Included extensions, ready to use.</string>
-    <string name="zeno_setup_youtube_premium_badge">Included</string>
+    <string name="zeno_setup_adblock_title">Browse ad-free, fast and securely</string>
+    <string name="zeno_setup_youtube_title">YouTube Premium</string>
+    <string name="zeno_setup_youtube_body">These extensions are ready to use.</string>
+    <string name="zeno_setup_youtube_premium_badge">Premium</string>
     <string name="zeno_setup_youtube_addons_subtitle">Built-in enhancements</string>
     <string name="zeno_setup_youtube_free_badge">100% FREE</string>
     <string name="zeno_setup_youtube_hero_label">Built-in enhancements.</string>
@@ -613,7 +614,7 @@
     <string name="zeno_setup_adblock_no">Disable</string>
     <string name="zeno_setup_adblock_continue">Continue</string>
     <string name="zeno_setup_adblock_remove">Remove</string>
-    <string name="zeno_setup_adblock_enabled_badge">Active · Normal &amp; Private</string>
+    <string name="zeno_setup_adblock_enabled_badge">Active</string>
     <string name="zeno_setup_adblock_normal_tabs">Normal tabs</string>
     <string name="zeno_setup_adblock_private_tabs">Private tabs</string>
     <string name="zeno_setup_adblock_installing">Enabling…</string>
@@ -653,8 +654,6 @@
     <string name="zeno_app_icon_apply_failed">Could not update the app icon</string>
 
     <!-- Picture-in-Picture, Profiles, and Interests -->
-    <string name="zeno_pip_pop_play">Pop-out video (Picture-in-Picture)</string>
-    <string name="zeno_pip_unavailable">Picture-in-Picture is not supported on this device</string>
     <string name="zeno_interests_title">Interests &amp; feed</string>
     <string name="zeno_interests_summary">Personalize news topics and interest notifications</string>
     <string name="zeno_interests_notifications_title">Interest digest notifications</string>
@@ -819,8 +818,6 @@
     <string name="zeno_media_widevine_summary">Use Widevine digital rights management (DRM) to view protected media content in the browser.</string>
     <string name="zeno_media_background_play_title">Background play</string>
     <string name="zeno_media_background_play_summary">Allows audio to play when you switch to another tab in Zeno or another app or your device screen is off.</string>
-    <string name="zeno_media_auto_pip_title">Automatic Pop-up Video (Picture-in-Picture)</string>
-    <string name="zeno_media_auto_pip_summary">Automatically continues playing videos in a floating window when you press the Home button, minimise Zeno or switch to another app.</string>
 
     <!-- Vertical Tabs Onboarding & Settings Help -->
     <string name="zeno_setup_vertical_tabs_title">Vertical tabs</string>
@@ -843,6 +840,8 @@
     <string name="zeno_fullscreen_orientation_lock">Lock screen orientation</string>
     <string name="zeno_fullscreen_orientation_unlock">Unlock screen orientation</string>
     <string name="zeno_fullscreen_enter_pip">Picture-in-Picture</string>
+    <string name="zeno_pip_pop_play">Pop-out video (Picture-in-Picture)</string>
+    <string name="zeno_pip_unavailable">Picture-in-Picture is not supported on this device</string>
     <string name="zeno_pip_fullscreen_required">Put the video in fullscreen first for Pop-up Play</string>
     <string name="zeno_pip_no_video">No playable video found on this page</string>
     <string name="zeno_pip_restricted">This website restricts Picture-in-Picture playback</string>
@@ -852,6 +851,8 @@
     <string name="zeno_pip_action_mute">Mute</string>
     <string name="zeno_pip_action_unmute">Unmute</string>
     <string name="zeno_pip_action_close">Close</string>
+    <string name="zeno_media_auto_pip_title">Automatic Pop-up Video (Picture-in-Picture)</string>
+    <string name="zeno_media_auto_pip_summary">Automatically continues playing videos in a floating window when you press the Home button, minimise Zeno or switch to another app.</string>
     <string name="zeno_media_open_youtube_title">Open YouTube links in Zeno</string>
     <string name="zeno_media_block_shorts_title">Block YouTube Shorts</string>
     <string name="zeno_media_block_shorts_summary">Blocks Shorts from the home page, trending page and search results on youtube.com.</string>

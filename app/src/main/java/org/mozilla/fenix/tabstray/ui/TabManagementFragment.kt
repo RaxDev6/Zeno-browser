@@ -347,8 +347,38 @@ class TabManagementFragment : Fragment() {
                 }
 
                 AnimatedVisibility(
-                    enter = fadeIn(animationSpec = tween(durationMillis = animationDurationMs)),
-                    exit = fadeOut(animationSpec = tween(durationMillis = animationDurationMs)),
+                    enter =
+                        fadeIn(
+                            animationSpec =
+                                tween(
+                                    durationMillis = animationDurationMs,
+                                    easing = app.zeno.browser.theme.ZenoMotion.FadeRevealEasing,
+                                ),
+                        ) +
+                            androidx.compose.animation.scaleIn(
+                                initialScale = 0.97f,
+                                animationSpec =
+                                    tween(
+                                        durationMillis = app.zeno.browser.theme.ZenoMotion.ITEM_ENTER_MS,
+                                        easing = app.zeno.browser.theme.ZenoMotion.EaseOutStrong,
+                                    ),
+                            ),
+                    exit =
+                        fadeOut(
+                            animationSpec =
+                                tween(
+                                    durationMillis = animationDurationMs,
+                                    easing = app.zeno.browser.theme.ZenoMotion.ExpandEasing,
+                                ),
+                        ) +
+                            androidx.compose.animation.scaleOut(
+                                targetScale = 0.97f,
+                                animationSpec =
+                                    tween(
+                                        durationMillis = app.zeno.browser.theme.ZenoMotion.DISMISS_MS,
+                                        easing = app.zeno.browser.theme.ZenoMotion.ExpandEasing,
+                                    ),
+                            ),
                     visibleState = tabTrayVisibilityState,
                     modifier =
                         Modifier.thenConditional(
@@ -587,15 +617,22 @@ class TabManagementFragment : Fragment() {
             onAddNewTabClick =
                 if (tabsTrayStore.state.config.homepageAsNewTabEnabled) {
                     {
-                        val newTabId =
-                            requireComponents.useCases.fenixBrowserUseCases.addNewHomepageTab(private = false)
-                        tabsTrayStore.dispatch(
-                            TabGroupAction.TabAddedToExistingTabGroup(
-                                tabId = newTabId,
-                                groupId = expandedGroup.id,
+                        val groupId = expandedGroup.id
+                        app.zeno.browser.ui.ZenoAnimations.playNewTabTransition(
+                            activity = requireActivity(),
+                            isPrivate = false,
+                        ) {
+                            if (!isAdded) return@playNewTabTransition
+                            val newTabId =
+                                requireComponents.useCases.fenixBrowserUseCases.addNewHomepageTab(private = false)
+                            tabsTrayStore.dispatch(
+                                TabGroupAction.TabAddedToExistingTabGroup(
+                                    tabId = newTabId,
+                                    groupId = groupId,
+                                )
                             )
-                        )
-                        tabManagerController.handleNavigateToHome()
+                            runCatching { tabManagerController.handleNavigateToHome() }
+                        }
                     }
                 } else {
                     null

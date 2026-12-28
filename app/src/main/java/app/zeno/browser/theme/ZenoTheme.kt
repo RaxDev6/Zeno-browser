@@ -127,8 +127,17 @@ private val ZenShapes =
 
 /** Motion tokens from the spec's motion plan. Never ease-in on UI. */
 object ZenoMotion {
-    /** Entrances and state changes. */
+    /** Entrances and state changes (matches ZenoAnimations.SettleInterpolator). */
     val EaseOutStrong: Easing = CubicBezierEasing(0.23f, 1f, 0.32f, 1f)
+
+    /** Sweeping expand/collapse curve (matches ZenoAnimations.ExpandInterpolator). */
+    val ExpandEasing: Easing = CubicBezierEasing(0.4f, 0.0f, 0.2f, 1.0f)
+
+    /** Smooth content reveal curve (matches ZenoAnimations.FadeRevealInterpolator). */
+    val FadeRevealEasing: Easing = CubicBezierEasing(0.0f, 0.0f, 0.2f, 1.0f)
+
+    /** Emphasized decelerate curve (matches ZenoAnimations.RevealInterpolator). */
+    val RevealEasing: Easing = CubicBezierEasing(0.20f, 0.0f, 0.0f, 1.0f)
 
     /** Movement of something already on screen. */
     val EaseInOutStrong: Easing = CubicBezierEasing(0.77f, 0f, 0.175f, 1f)
@@ -136,18 +145,28 @@ object ZenoMotion {
     /** Old selection fill fading out (tab switch). */
     const val SELECTION_FADE_MS = 200
 
+    /** Tab switch / close container transition durations. */
+    const val TAB_SWITCH_MS = 210
+    const val TAB_CLOSE_MS = 200
+
     /** A new tab entering the Tab List (placement + fade). */
     const val ITEM_ENTER_MS = 220
 
     /** Other tabs sliding to close the gap after a close, or to make room. */
-    const val ITEM_PLACEMENT_MS = 220
+    const val ITEM_PLACEMENT_MS = 200
 
     /** Sidebar width change between Persistent and Collapsed. */
     const val MODE_CHANGE_MS = 220
 
     /** Auto-Hide reveal and dismissal (drawer-sized motion). */
     const val REVEAL_MS = 250
-    const val DISMISS_MS = 200
+    const val DISMISS_MS = 190
+
+    /** Pop-ups, menus, and compact dialogs. */
+    const val POPUP_ENTER_MS = 180
+    const val POPUP_EXIT_MS = 140
+    const val DIALOG_ENTER_MS = 200
+    const val CHIP_STATE_MS = 180
 
     /** How far (dp) the open tray may spring past its edge before settling back. */
     const val TRAY_OVERSHOOT_DP = 16

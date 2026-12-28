@@ -16,7 +16,6 @@ import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.view.animation.OvershootInterpolator
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
@@ -216,7 +215,7 @@ class MenuDialogFragment : BottomSheetDialogFragment() {
                     }
                     bottomSheet?.setBackgroundResource(R.drawable.bottom_sheet_with_top_rounded_corners)
 
-                    // ZENO-HOOK: Smooth springy menu entrance on all supported Android versions.
+                    // ZENO-HOOK: Calm, poised sheet entrance matching ZenoAnimations.SettleInterpolator.
                     val userAnimLevel =
                         app.zeno.browser.PreferencesSidebarModeStore.get(safeActivity).animations.value
                     val effectiveLevel =
@@ -233,9 +232,9 @@ class MenuDialogFragment : BottomSheetDialogFragment() {
                                     .setDuration(150L)
                                     .start()
                             } else {
-                                sheet.alpha = 0.86f
-                                sheet.scaleX = 0.96f
-                                sheet.scaleY = 0.96f
+                                sheet.alpha = 0.88f
+                                sheet.scaleX = 0.97f
+                                sheet.scaleY = 0.97f
                                 sheet.translationY = sheet.height * MenuAnimationConfig.START_OFFSET_RATIO
                                 sheet
                                     .animate()
@@ -243,8 +242,8 @@ class MenuDialogFragment : BottomSheetDialogFragment() {
                                     .scaleX(1f)
                                     .scaleY(1f)
                                     .translationY(0f)
-                                    .setInterpolator(OvershootInterpolator(0.9f))
-                                    .setDuration(MenuAnimationConfig.DURATION)
+                                    .setInterpolator(app.zeno.browser.ui.ZenoAnimations.SettleInterpolator)
+                                    .setDuration(app.zeno.browser.theme.ZenoMotion.REVEAL_MS.toLong())
                                     .start()
                             }
                         }
@@ -489,9 +488,9 @@ class MenuDialogFragment : BottomSheetDialogFragment() {
                             (enterMenu(
                                     duration = DURATION_MS_MAIN_MENU,
                                     delay = DELAY_MS_MAIN_MENU,
-                                    easing = LinearOutSlowInEasing,
+                                    easing = app.zeno.browser.theme.ZenoMotion.EaseOutStrong,
                                 ))
-                                .togetherWith(exitSubmenu(DURATION_MS_MAIN_MENU, FastOutLinearInEasing)) using
+                                .togetherWith(exitSubmenu(DURATION_MS_MAIN_MENU, app.zeno.browser.theme.ZenoMotion.ExpandEasing)) using
                                 SizeTransform { initialSize, targetSize ->
                                     contentGrowth(initialSize, targetSize, DURATION_MS_MAIN_MENU)
                                 }
@@ -499,12 +498,12 @@ class MenuDialogFragment : BottomSheetDialogFragment() {
                             enterSubmenu(
                                     duration = DURATION_MS_SUB_MENU,
                                     delay = DELAY_MS_SUB_MENU,
-                                    easing = LinearOutSlowInEasing,
+                                    easing = app.zeno.browser.theme.ZenoMotion.EaseOutStrong,
                                 )
                                 .togetherWith(
                                     exitMenu(
                                         duration = DURATION_MS_SUB_MENU,
-                                        easing = FastOutLinearInEasing,
+                                        easing = app.zeno.browser.theme.ZenoMotion.ExpandEasing,
                                     )
                                 ) using
                                 SizeTransform { initialSize, targetSize ->

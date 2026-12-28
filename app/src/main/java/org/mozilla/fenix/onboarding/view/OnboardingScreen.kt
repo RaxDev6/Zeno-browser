@@ -149,9 +149,14 @@ fun OnboardingScreen(
         }
     }
 
+    var hasFinished by remember { mutableStateOf(false) }
+
     val scrollToNextPageOrDismiss: () -> Unit = {
         if (pagerState.currentPage >= pagesToDisplay.lastIndex) {
-            onFinish(pagesToDisplay[pagesToDisplay.lastIndex])
+            if (!hasFinished) {
+                hasFinished = true
+                onFinish(pagesToDisplay[pagesToDisplay.lastIndex])
+            }
         } else {
             coroutineScope.launch {
                 pagerState.animateScrollToPage(pagerState.currentPage + 1)

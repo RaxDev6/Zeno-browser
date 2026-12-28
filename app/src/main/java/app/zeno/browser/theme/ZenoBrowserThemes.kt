@@ -6,12 +6,17 @@ package app.zeno.browser.theme
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.content.res.Configuration
 import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.core.content.ContextCompat
 import app.zeno.browser.allowDiskReads
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import org.mozilla.fenix.R
+import org.mozilla.fenix.utils.Settings
 
 /** Palette definition for a Chrome-inspired immersive browser theme. */
 data class ZenoThemePalette(
@@ -427,6 +432,44 @@ object ZenoBrowserThemes {
     }
 
     fun of(key: String): ZenoBrowserTheme = all.firstOrNull { it.key == key } ?: all.first()
+
+    /**
+     * Resolves the active opaque surface color (ARGB int) for View-layer covers, GeckoView clear
+     * colors, and transition overlays so they always match the user's selected browser theme and
+     * browsing mode instead of flashing hardcoded black.
+     */
+    fun resolveSurfaceColor(
+        context: Context,
+        settings: Settings?,
+        isPrivate: Boolean,
+    ): Int {
+        if (isPrivate) {
+            return ContextCompat.getColor(context, R.color.fx_mobile_private_surface)
+        }
+        ensureLoaded(context)
+        val isNight =
+            (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+                Configuration.UI_MODE_NIGHT_YES
+        val dark =
+            when {
+                settings?.shouldUseOledTheme == true -> true
+                settings?.shouldUseDarkTheme == true -> true
+                settings?.shouldUseLightTheme == true -> false
+                else -> isNight
+            }
+        val themeKey = _selectedThemeKey.value
+        if (themeKey != DEFAULT_THEME_KEY) {
+            val palette = of(themeKey).let { if (dark) it.dark else it.light }
+            if (palette != null) {
+                return palette.surface.toArgb()
+            }
+        }
+        return when {
+            settings?.shouldUseOledTheme == true -> android.graphics.Color.BLACK
+            dark -> 0xFF0A0A0A.toInt()
+            else -> 0xFFEEEDF0.toInt()
+        }
+    }
 
     /**
      * Applies the selected optional theme to [base], preserving exact contrast.

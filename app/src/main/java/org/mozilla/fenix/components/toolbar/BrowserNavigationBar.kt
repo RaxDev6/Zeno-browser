@@ -10,7 +10,10 @@ import android.view.ViewGroup
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import app.zeno.browser.theme.ZenoMotion
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
@@ -32,7 +35,8 @@ import org.mozilla.fenix.R
 import org.mozilla.fenix.theme.FirefoxTheme
 import org.mozilla.fenix.utils.Settings
 
-private const val NAVBAR_VISIBILITY_ANIMATION_MS = 150
+private const val NAVBAR_VISIBILITY_ANIMATION_MS = ZenoMotion.DIALOG_ENTER_MS
+private const val NAVBAR_HIDE_ANIMATION_MS = 160
 
 /**
  * A wrapper over the [NavigationBar] composable that provides enhanced customization and lifecycle-aware integration.
@@ -126,13 +130,35 @@ class BrowserNavigationBar(
                 enter =
                     expandVertically(
                         expandFrom = Alignment.Top,
-                        animationSpec = tween(durationMillis = NAVBAR_VISIBILITY_ANIMATION_MS),
-                    ),
+                        animationSpec =
+                            tween(
+                                durationMillis = NAVBAR_VISIBILITY_ANIMATION_MS,
+                                easing = ZenoMotion.EaseOutStrong,
+                            ),
+                    ) +
+                        fadeIn(
+                            animationSpec =
+                                tween(
+                                    durationMillis = ZenoMotion.POPUP_ENTER_MS,
+                                    easing = ZenoMotion.FadeRevealEasing,
+                                ),
+                        ),
                 exit =
                     shrinkVertically(
                         shrinkTowards = Alignment.Top,
-                        animationSpec = tween(durationMillis = NAVBAR_VISIBILITY_ANIMATION_MS),
-                    ),
+                        animationSpec =
+                            tween(
+                                durationMillis = NAVBAR_HIDE_ANIMATION_MS,
+                                easing = ZenoMotion.ExpandEasing,
+                            ),
+                    ) +
+                        fadeOut(
+                            animationSpec =
+                                tween(
+                                    durationMillis = ZenoMotion.POPUP_EXIT_MS,
+                                    easing = ZenoMotion.ExpandEasing,
+                                ),
+                        ),
             ) {
                 FirefoxTheme {
                     NavigationBar(

@@ -1017,30 +1017,32 @@ class BrowserToolbarMiddleware(
         store: Store<BrowserToolbarState, BrowserToolbarAction>,
         browsingMode: BrowsingMode,
     ) {
-        app.zeno.browser.ui.ZenoAnimations.playNewTabRevealFromCurrentActivity(
-            isPrivate = browsingMode.isPrivate,
-        )
         if (settings.isNewTabSearchBoxMode) {
             browsingModeManager.mode = browsingMode
             store.dispatch(SearchQueryUpdated(BrowserToolbarQuery(""), false))
             appStore.dispatch(SearchStarted())
             return
         }
-        if (!settings.shouldUseDefaultHomepage) {
-            useCases.fenixBrowserUseCases.loadUrlOrSearch(
-                searchTermOrURL = settings.customHomepageUrl,
-                newTab = true,
-                private = browsingMode.isPrivate
-            )
-        } else if (settings.enableHomepageAsNewTab) {
-            useCases.fenixBrowserUseCases.addNewHomepageTab(
-                private = browsingMode.isPrivate,
-            )
-        } else {
-            val focusOnAddressBar = !settings.enableHomepageSearchBar && !settings.enableHomepageTrendingRecentSearch
+        val isPrivate = browsingMode.isPrivate
+        app.zeno.browser.ui.ZenoAnimations.playNewTabTransitionFromCurrentActivity(
+            isPrivate = isPrivate,
+        ) {
+            if (!settings.shouldUseDefaultHomepage) {
+                useCases.fenixBrowserUseCases.loadUrlOrSearch(
+                    searchTermOrURL = settings.customHomepageUrl,
+                    newTab = true,
+                    private = isPrivate,
+                )
+            } else if (settings.enableHomepageAsNewTab) {
+                useCases.fenixBrowserUseCases.addNewHomepageTab(
+                    private = isPrivate,
+                )
+            } else {
+                val focusOnAddressBar = !settings.enableHomepageSearchBar && !settings.enableHomepageTrendingRecentSearch
 
-            browsingModeManager.mode = browsingMode
-            navController.navigate(BrowserFragmentDirections.actionGlobalHome(focusOnAddressBar = focusOnAddressBar))
+                browsingModeManager.mode = browsingMode
+                navController.navigate(BrowserFragmentDirections.actionGlobalHome(focusOnAddressBar = focusOnAddressBar))
+            }
         }
     }
 

@@ -5,7 +5,6 @@
 package org.mozilla.fenix.components.menu.compose
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -396,15 +395,15 @@ internal fun ExpandableMenuItemAnimation(
                 expandFrom = Alignment.Top,
                 animationSpec =
                     tween(
-                        durationMillis = DURATION_MS_MAIN_MENU_ITEM,
-                        easing = LinearEasing,
+                        durationMillis = app.zeno.browser.theme.ZenoMotion.ITEM_ENTER_MS,
+                        easing = app.zeno.browser.theme.ZenoMotion.EaseOutStrong,
                     ),
             ) +
                 fadeIn(
                     animationSpec =
                         tween(
-                            durationMillis = DURATION_MS_MAIN_MENU_ITEM,
-                            easing = LinearEasing,
+                            durationMillis = app.zeno.browser.theme.ZenoMotion.POPUP_ENTER_MS,
+                            easing = app.zeno.browser.theme.ZenoMotion.FadeRevealEasing,
                         )
                 ),
         exit =
@@ -412,15 +411,15 @@ internal fun ExpandableMenuItemAnimation(
                 shrinkTowards = Alignment.Top,
                 animationSpec =
                     tween(
-                        durationMillis = DURATION_MS_MAIN_MENU_ITEM,
-                        easing = LinearEasing,
+                        durationMillis = app.zeno.browser.theme.ZenoMotion.DISMISS_MS,
+                        easing = app.zeno.browser.theme.ZenoMotion.ExpandEasing,
                     ),
             ) +
                 fadeOut(
                     animationSpec =
                         tween(
-                            durationMillis = DURATION_MS_MAIN_MENU_ITEM,
-                            easing = LinearEasing,
+                            durationMillis = app.zeno.browser.theme.ZenoMotion.POPUP_EXIT_MS,
+                            easing = app.zeno.browser.theme.ZenoMotion.ExpandEasing,
                         )
                 ),
     ) {

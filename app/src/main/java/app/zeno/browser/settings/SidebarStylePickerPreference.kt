@@ -213,8 +213,12 @@ private fun SidebarStyleCard(
             )
             androidx.compose.animation.AnimatedVisibility(
                 visible = selected,
-                enter = fadeIn(tween(ZenoMotion.SELECTION_FADE_MS)) + scaleIn(tween(ZenoMotion.ITEM_ENTER_MS, easing = ZenoMotion.EaseOutStrong)),
-                exit = fadeOut(tween(ZenoMotion.SELECTION_FADE_MS)) + scaleOut(tween(ZenoMotion.SELECTION_FADE_MS)),
+                enter =
+                    fadeIn(tween(ZenoMotion.SELECTION_FADE_MS, easing = ZenoMotion.FadeRevealEasing)) +
+                        scaleIn(initialScale = 0.85f, animationSpec = tween(ZenoMotion.ITEM_ENTER_MS, easing = ZenoMotion.EaseOutStrong)),
+                exit =
+                    fadeOut(tween(ZenoMotion.POPUP_EXIT_MS, easing = ZenoMotion.ExpandEasing)) +
+                        scaleOut(targetScale = 0.85f, animationSpec = tween(ZenoMotion.POPUP_EXIT_MS, easing = ZenoMotion.ExpandEasing)),
                 modifier =
                     Modifier
                         .align(if (dockRight) Alignment.TopStart else Alignment.TopEnd)

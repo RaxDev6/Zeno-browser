@@ -30,9 +30,10 @@ class AboutHomeBinding(
 
     override suspend fun onState(flow: Flow<BrowserState>) {
         flow
-            .map { it.selectedTab?.content?.url }
+            .map { it.selectedTab?.let { tab -> tab.id to tab.content.url } }
             .distinctUntilChanged()
-            .collect { url ->
+            .collect { selected ->
+                val url = selected?.second
                 if (
                     url == ABOUT_HOME_URL &&
                         listOf(
@@ -42,7 +43,7 @@ class AboutHomeBinding(
                             )
                             .contains(navController.currentDestination?.id)
                 ) {
-                    navController.navigate(NavGraphDirections.actionGlobalHome())
+                    runCatching { navController.navigate(NavGraphDirections.actionGlobalHome()) }
                 }
             }
     }

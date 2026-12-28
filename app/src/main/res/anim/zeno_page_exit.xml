@@ -3,21 +3,22 @@
    - License, v. 2.0. If a copy of the MPL was not distributed with this
    - file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
 <set xmlns:android="http://schemas.android.com/apk/res/android"
-    android:interpolator="@android:interpolator/fast_out_slow_in">
+    android:interpolator="@interpolator/zeno_expand"
+    android:shareInterpolator="true">
     <translate
-        android:duration="260"
+        android:duration="220"
         android:fromXDelta="0%"
-        android:toXDelta="-8%" />
+        android:toXDelta="-6%" />
     <scale
-        android:duration="260"
+        android:duration="220"
         android:fromXScale="1.0"
         android:fromYScale="1.0"
         android:pivotX="50%"
         android:pivotY="50%"
-        android:toXScale="0.97"
-        android:toYScale="0.97" />
+        android:toXScale="0.975"
+        android:toYScale="0.975" />
     <alpha
-        android:duration="220"
+        android:duration="180"
         android:fromAlpha="1.0"
-        android:toAlpha="0.55" />
+        android:toAlpha="0.6" />
 </set>

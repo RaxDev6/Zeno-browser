@@ -7,6 +7,7 @@ package app.zeno.browser
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.StrictMode
 import androidx.fragment.app.FragmentActivity
 import androidx.fragment.app.FragmentManager
 import androidx.lifecycle.lifecycleScope
@@ -33,10 +34,16 @@ object ZenoTour {
     @Volatile
     private var preloadedShouldShow: Boolean? = null
 
+    @Volatile
+    private var markedSeenInProcess = false
+
     /** Preloads the fresh-install / seen check off the main thread during startup. */
     fun preload(context: Context) {
         val app = context.applicationContext
-        preloadedShouldShow = shouldShow(app)
+        val value = shouldShow(app)
+        if (!markedSeenInProcess) {
+            preloadedShouldShow = value
+        }
     }
 
     /**
@@ -83,13 +90,19 @@ object ZenoTour {
     }
 
     fun markSeen(context: Context) {
+        markedSeenInProcess = true
         preloadedShouldShow = false
-        context.applicationContext
-            .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit()
-            .putBoolean(SEEN, true)
-            .remove(SAVED_STEP)
-            .apply()
+        val oldPolicy = StrictMode.allowThreadDiskWrites()
+        try {
+            context.applicationContext
+                .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .edit()
+                .putBoolean(SEEN, true)
+                .remove(SAVED_STEP)
+                .commit()
+        } finally {
+            StrictMode.setThreadPolicy(oldPolicy)
+        }
     }
 
     /** Saves the user's current onboarding step so setup resumes cleanly if interrupted. */

@@ -37,7 +37,12 @@ class FenixOnboarding(context: Context) : PreferencesHolder {
     }
 
     fun finish() {
-        onboardedVersion = CURRENT_ONBOARDING_VERSION
+        strictMode.allowViolation(StrictMode::allowThreadDiskWrites) {
+            preferences
+                .edit()
+                .putInt(LAST_VERSION_ONBOARDING_KEY, CURRENT_ONBOARDING_VERSION)
+                .commit()
+        }
     }
 
     fun userHasBeenOnboarded(): Boolean {

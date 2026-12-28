@@ -38,8 +38,8 @@ class DefaultAppIconRepository(
                 // ZENO-HOOK: Zeno's featured Zen-style icons
                 IconGroupTitle(R.string.alternative_app_icon_group_featured) to
                     listOf(
-                        AppIcon.AppDefault,
                         AppIcon.AppZenoCream,
+                        AppIcon.AppDefault,
                         AppIcon.AppZenoEmber,
                         AppIcon.AppZenoObsidian,
                         AppIcon.AppZenoAurora,

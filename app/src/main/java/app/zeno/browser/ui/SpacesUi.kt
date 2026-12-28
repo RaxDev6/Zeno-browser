@@ -46,6 +46,7 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.foundation.isSystemInDarkTheme
 import app.zeno.browser.DEFAULT_SPACE_ACCENT
 import app.zeno.browser.theme.SpaceAccents
+import app.zeno.browser.theme.ZenoMotion
 import kotlin.math.roundToInt
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -528,7 +529,11 @@ private fun SpaceHeader(
     val foldLabel = stringResource(if (fold.folded) R.string.zeno_unfold_pinned else R.string.zeno_fold_pinned)
     val previousLabel = stringResource(R.string.zeno_previous_space)
     val nextLabel = stringResource(R.string.zeno_next_space)
-    val chevron by animateFloatAsState(if (fold.folded) 0f else 180f, label = "spaceHeaderChevron")
+    val chevron by animateFloatAsState(
+        targetValue = if (fold.folded) 0f else 180f,
+        animationSpec = LocalSidebarMotion.current.fade(ZenoMotion.CHEVRON_ROTATE_MS),
+        label = "spaceHeaderChevron",
+    )
     // A neighbouring Space: -1 the one before, +1 the one after (no wrapping).
     fun neighbour(step: Int): SidebarSpace? {
         val list = currentSpaces

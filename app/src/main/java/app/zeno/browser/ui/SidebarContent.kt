@@ -3173,6 +3173,12 @@ private fun SidebarTabItem(
     val isPressed by interactionSource.collectIsPressedAsState()
     val isHovered by interactionSource.collectIsHoveredAsState()
     val closeLabel = stringResource(R.string.zeno_close_tab)
+    val pressScale by
+        animateFloatAsState(
+            targetValue = if (isPressed && !isDragging) 0.98f else 1f,
+            animationSpec = LocalSidebarMotion.current.settle(),
+            label = "tabPressScale",
+        )
     val fill by
         animateColorAsState(
             targetValue = if (tab.isSelected || isSwiping) sidebarFill(SidebarFill.High) else Color.Transparent,
@@ -3190,9 +3196,9 @@ private fun SidebarTabItem(
             Modifier
                 .fillMaxWidth()
                 .height(LocalSidebarLook.current.tabRows.rowDp.dp)
-                // Picked up by a Tab Drag: lift slightly above its neighbours.
+                // Picked up by a Tab Drag: lift slightly above its neighbours; subtle press scale on touch.
                 .graphicsLayer {
-                    val lift = if (isDragging) DRAG_LIFT_SCALE else 1f
+                    val lift = if (isDragging) DRAG_LIFT_SCALE else pressScale
                     scaleX = lift
                     scaleY = lift
                     alpha = if (isDragging) 0f else 1f
@@ -3335,8 +3341,8 @@ private fun SidebarTabItem(
                     // Tab Close Button: on the selected tab and a pressed or hovered tab, or on every tab.
                     androidx.compose.animation.AnimatedVisibility(
                         visible = tab.isSelected || isPressed || isHovered || LocalSidebarLook.current.closeButtons == CloseButtons.EveryTab,
-                        enter = androidx.compose.animation.fadeIn(LocalSidebarMotion.current.fade(ZenoMotion.SELECTION_FADE_MS)),
-                        exit = androidx.compose.animation.ExitTransition.None,
+                        enter = androidx.compose.animation.fadeIn(LocalSidebarMotion.current.fade(ZenoMotion.POPUP_ENTER_MS)),
+                        exit = androidx.compose.animation.fadeOut(LocalSidebarMotion.current.fade(ZenoMotion.POPUP_EXIT_MS)),
                     ) {
                         IconButton(
                             onClick = onClose,
@@ -3748,7 +3754,11 @@ private fun PinnedFoldDivider(
         }
         // With the Space header above, its own chevron is the fold's affordance (ticket 45).
         if (chevron) {
-            val chevronRotation by animateFloatAsState(if (folded) 0f else 180f, label = "pinnedFoldChevron")
+            val chevronRotation by animateFloatAsState(
+                targetValue = if (folded) 0f else 180f,
+                animationSpec = LocalSidebarMotion.current.fade(ZenoMotion.CHEVRON_ROTATE_MS),
+                label = "pinnedFoldChevron",
+            )
             Icon(
                 painter = painterResource(iconsR.drawable.mozac_ic_chevron_down_24),
                 contentDescription = null,

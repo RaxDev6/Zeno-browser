@@ -4,10 +4,13 @@
 
 package app.zeno.browser.ui
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -245,30 +248,26 @@ internal fun WorkspaceSwitcherBar(
                     workspaces.forEach { ws ->
                         val isCurrent = ws.id == activeWorkspace.id
                         val accent = ZenoProfiles.accentColorOf(ws.effectiveAccentKey)
+                        val motion = LocalSidebarMotion.current
                         val bg by animateColorAsState(
                             targetValue = if (isCurrent) accent.copy(alpha = 0.18f) else Color.Transparent,
-                            animationSpec = tween(ZenoMotion.SELECTION_FADE_MS),
+                            animationSpec = motion.fade(ZenoMotion.SELECTION_FADE_MS),
                             label = "wsBg",
                         )
                         val borderColor by animateColorAsState(
                             targetValue = if (isCurrent) accent.copy(alpha = 0.50f) else colors.outlineVariant.copy(alpha = 0.45f),
-                            animationSpec = tween(ZenoMotion.SELECTION_FADE_MS),
+                            animationSpec = motion.fade(ZenoMotion.SELECTION_FADE_MS),
                             label = "wsBorder",
                         )
                         val iconTint by animateColorAsState(
                             targetValue = if (isCurrent) accent else colors.onSurfaceVariant,
-                            animationSpec = tween(ZenoMotion.SELECTION_FADE_MS),
+                            animationSpec = motion.fade(ZenoMotion.SELECTION_FADE_MS),
                             label = "wsTint",
                         )
                         val scale by animateFloatAsState(
                             targetValue = if (isCurrent) 1.0f else 0.94f,
-                            animationSpec = tween(ZenoMotion.SELECTION_FADE_MS),
+                            animationSpec = motion.settle(),
                             label = "wsScale",
-                        )
-                        val widthPad by animateDpAsState(
-                            targetValue = if (isCurrent) 9.dp else 7.dp,
-                            animationSpec = tween(ZenoMotion.SELECTION_FADE_MS),
-                            label = "wsPad",
                         )
                         var itemMenuOpen by remember { mutableStateOf(false) }
 
@@ -300,9 +299,8 @@ internal fun WorkspaceSwitcherBar(
                                             selected = isCurrent
                                             contentDescription = ws.name
                                         }
-                                        .padding(horizontal = widthPad),
+                                        .padding(horizontal = if (isCurrent) 9.dp else 7.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp),
                             ) {
                                 Icon(
                                     painter = painterResource(ZenoProfiles.iconResFor(ws)),
@@ -310,7 +308,15 @@ internal fun WorkspaceSwitcherBar(
                                     tint = iconTint,
                                     modifier = Modifier.size(14.dp),
                                 )
-                                if (isCurrent) {
+                                AnimatedVisibility(
+                                    visible = isCurrent,
+                                    enter =
+                                        fadeIn(motion.fade(ZenoMotion.POPUP_ENTER_MS)) +
+                                            expandHorizontally(motion.move(ZenoMotion.SELECTION_FADE_MS)),
+                                    exit =
+                                        fadeOut(motion.fade(ZenoMotion.POPUP_EXIT_MS)) +
+                                            shrinkHorizontally(motion.move(ZenoMotion.POPUP_EXIT_MS)),
+                                ) {
                                     Text(
                                         text = ws.name,
                                         style = MaterialTheme.typography.labelMedium.copy(
@@ -320,6 +326,7 @@ internal fun WorkspaceSwitcherBar(
                                         color = colors.onSurface,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.padding(start = 5.dp),
                                     )
                                 }
                             }

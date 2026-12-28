@@ -247,7 +247,7 @@ internal fun AddressBar(
         if (address.loading) {
             val progress by animateFloatAsState(
                 targetValue = address.progress.coerceIn(0, 100) / 100f,
-                animationSpec = LocalSidebarMotion.current.move(ZenoMotion.ITEM_PLACEMENT_MS),
+                animationSpec = LocalSidebarMotion.current.move(ZenoMotion.ITEM_PLACEMENT_MS, ZenoMotion.FadeRevealEasing),
                 label = "loading",
             )
             Box(

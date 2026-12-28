@@ -1375,70 +1375,16 @@ private fun switchBrowsingMode(
 private enum class TabTransitionKind { Open, Close, Switch }
 
 /**
- * Plays a smooth, zero-flicker 200-280 ms transition on the browser content container when opening,
- * closing, or switching tabs. Never tears down GeckoView/SurfaceView and respects both Zeno's
- * animation setting and Android's system reduced-animation scale.
+ * Ensures [R.id.container] remains cleanly reset with identity transforms and full opacity during
+ * tab switch/close events. Never animates alpha, scale, or translation on the container wrapping
+ * GeckoView's SurfaceView (which causes offscreen blending, black border gaps, and dark flashes).
  */
+@Suppress("UNUSED_PARAMETER")
 private fun animateTabTransition(
     activity: HomeActivity,
     kind: TabTransitionKind,
 ) {
-    val userLevel = PreferencesSidebarModeStore.get(activity).animations.value
-    val level = app.zeno.browser.ui.effectiveAnimationLevel(activity, userLevel)
-    if (level == AnimationLevel.Off) return
-
-    val target = activity.findViewById<View>(R.id.container) ?: return
-    target.animate().cancel()
-
-    val density = activity.resources.displayMetrics.density
-    val reduced = level == AnimationLevel.Reduced
-    val durationMs =
-        when (kind) {
-            TabTransitionKind.Open -> if (reduced) 160L else 280L
-            TabTransitionKind.Close -> if (reduced) 140L else 220L
-            TabTransitionKind.Switch -> if (reduced) 140L else 210L
-        }
-
-    // Keep alpha well above 0 so no black/blank flash ever appears during GeckoView surface swaps.
-    target.alpha = if (kind == TabTransitionKind.Open) 0.84f else 0.88f
-    if (!reduced) {
-        when (kind) {
-            TabTransitionKind.Open -> {
-                target.scaleX = 0.955f
-                target.scaleY = 0.955f
-                target.translationY = 18f * density
-            }
-            TabTransitionKind.Close -> {
-                target.scaleX = 1.022f
-                target.scaleY = 1.022f
-                target.translationY = -10f * density
-            }
-            TabTransitionKind.Switch -> {
-                target.scaleX = 0.985f
-                target.scaleY = 0.985f
-                target.translationY = 0f
-            }
-        }
-    } else {
-        target.scaleX = 1f
-        target.scaleY = 1f
-        target.translationY = 0f
-    }
-
-    target.animate()
-        .alpha(1f)
-        .scaleX(1f)
-        .scaleY(1f)
-        .translationY(0f)
-        .setDuration(durationMs)
-        .setInterpolator(app.zeno.browser.ui.ZenoAnimations.SettleInterpolator)
-        .withEndAction {
-            target.alpha = 1f
-            target.scaleX = 1f
-            target.scaleY = 1f
-            target.translationY = 0f
-        }
-        .start()
+    app.zeno.browser.ui.ZenoAnimations.resetContainerTransform(activity)
 }
 
 /** Mirrors the Tab Strip's New Tab behaviour so both open tabs the same way. */
@@ -1448,20 +1394,23 @@ private fun openNewTab(
     // Whether to start typing, as Fenix does for a new tab; not for an empty Space's home page.
     focus: Boolean = true,
 ) {
-    app.zeno.browser.ui.ZenoAnimations.notifyNewTabOpened()
-    app.zeno.browser.ui.ZenoAnimations.playNewTabReveal(activity, isPrivate = private)
     val settings = activity.components.settings
-    if (settings.enableHomepageAsNewTab) {
-        activity.components.useCases.fenixBrowserUseCases.addNewHomepageTab(private = private)
-    } else {
-        // In the Sidebar layout Fenix's toolbar is hidden: the Search Pop-up opens instead of a keyboard for it.
-        val focus =
-            SearchHandoff.focusFenixAddressBar(
-                wants = focus && !settings.enableHomepageTrendingRecentSearch,
-                toolbarHidden = SidebarGate.toolbarHidden.value,
-                private = private,
-            )
-        runCatching { navController(activity)?.navigate(NavGraphDirections.actionGlobalHome(focusOnAddressBar = focus)) }
+    app.zeno.browser.ui.ZenoAnimations.playNewTabTransition(
+        activity = activity,
+        isPrivate = private,
+    ) {
+        if (settings.enableHomepageAsNewTab) {
+            activity.components.useCases.fenixBrowserUseCases.addNewHomepageTab(private = private)
+        } else {
+            // In the Sidebar layout Fenix's toolbar is hidden: the Search Pop-up opens instead of a keyboard for it.
+            val shouldFocus =
+                SearchHandoff.focusFenixAddressBar(
+                    wants = focus && !settings.enableHomepageTrendingRecentSearch,
+                    toolbarHidden = SidebarGate.toolbarHidden.value,
+                    private = private,
+                )
+            runCatching { navController(activity)?.navigate(NavGraphDirections.actionGlobalHome(focusOnAddressBar = shouldFocus)) }
+        }
     }
 }
 

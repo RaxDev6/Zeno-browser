@@ -549,10 +549,24 @@ abstract class BaseBrowserFragment :
         val appStore = context.components.appStore
         val settings = context.components.settings
 
-        // Keep a theme-matched cover color behind EngineView and until first paint to avoid white flashes.
-        val coverColor = resolveEngineCoverColor(context, settings, tab.content.private)
+        // Keep a theme-matched surface background behind EngineView; only cover until first paint
+        // for genuine web navigations that have not painted yet so existing tabs, about:home, and
+        // about:blank never flash a stuck dark/black cover.
+        val coverColor =
+            app.zeno.browser.theme.ZenoBrowserThemes.resolveSurfaceColor(
+                context = context,
+                settings = settings,
+                isPrivate = tab.content.private,
+            )
         binding.swipeRefresh.setBackgroundColor(coverColor)
-        if (!tab.content.firstContentfulPaint || app.zeno.browser.ZenoSearchTiming.pendingNavigation.value != null) {
+        val tabUrl = tab.content.url
+        val isHomeOrBlank =
+            tabUrl == mozilla.components.concept.engine.utils.ABOUT_HOME_URL ||
+                tabUrl == "about:blank" ||
+                tabUrl.isBlank()
+        if (!isHomeOrBlank &&
+            (!tab.content.firstContentfulPaint || app.zeno.browser.ZenoSearchTiming.isPendingForTab(tab.id))
+        ) {
             findGeckoView(binding.engineView.asView())?.coverUntilFirstPaint(coverColor)
         }
 
@@ -1525,9 +1539,9 @@ abstract class BaseBrowserFragment :
                     )
                 }
                 .collect { state ->
-                    val hostActivity = activity ?: return@collect
+                    val hostActivity = activity
                     val tab = state.findTabOrCustomTabOrSelectedTab(customTabSessionId)
-                    app.zeno.browser.ZenoMediaPip.observeTabIfVideo(tab)
+                    app.zeno.browser.ZenoMediaPip.observeTabIfVideo(tab as? mozilla.components.browser.state.state.TabSessionState)
                     app.zeno.browser.ZenoMediaPip.updateAutoEnterParams(
                         hostActivity,
                         store,
@@ -1689,24 +1703,23 @@ abstract class BaseBrowserFragment :
                 hideWhenKeyboardShown = settings.shouldUseBottomTabStrip,
                 onAddTabClick = {
                     val isPrivate = appStore.state.mode.isPrivate
-                    app.zeno.browser.ui.ZenoAnimations.notifyNewTabOpened()
-                    app.zeno.browser.ui.ZenoAnimations.playNewTabReveal(
+                    app.zeno.browser.ui.ZenoAnimations.playNewTabTransition(
                         activity = requireActivity(),
                         isPrivate = isPrivate,
-                        originXRatio = 0.5f,
-                        originYRatio = if (settings.shouldUseBottomTabStrip) 0.90f else 0.08f,
-                    )
-                    if (settings.enableHomepageAsNewTab) {
-                        requireComponents.useCases.fenixBrowserUseCases.addNewHomepageTab(
-                            private = isPrivate
-                        )
-                    } else {
-                        findNavController()
-                            .navigate(
-                                NavGraphDirections.actionGlobalHome(
-                                    focusOnAddressBar = !settings.enableHomepageTrendingRecentSearch
-                                )
+                    ) {
+                        if (!isAdded) return@playNewTabTransition
+                        if (settings.enableHomepageAsNewTab) {
+                            requireComponents.useCases.fenixBrowserUseCases.addNewHomepageTab(
+                                private = isPrivate
                             )
+                        } else {
+                            findNavController()
+                                .navigate(
+                                    NavGraphDirections.actionGlobalHome(
+                                        focusOnAddressBar = !settings.enableHomepageTrendingRecentSearch
+                                    )
+                                )
+                        }
                     }
                 },
                 onLastTabClose = { isPrivate ->
@@ -2639,6 +2652,17 @@ abstract class BaseBrowserFragment :
         binding.engineView.setActivityContext(null)
         requireContext().accessibilityManager.removeAccessibilityStateChangeListener(this)
 
+        // Ensure no stale overlay or cached reload snapshot survives fragment teardown.
+        _binding?.root?.animate()?.cancel()
+        _binding?.tabReloadCover?.let { cover ->
+            cover.animate().cancel()
+            cover.setImageDrawable(null)
+            cover.isVisible = false
+        }
+        blackScreenOverlay?.let { overlay ->
+            _binding?.browserLayout?.removeView(overlay)
+        }
+
         loginSelectBar = null
         addressSelectBar = null
         creditCardSelectBar = null
@@ -2714,26 +2738,6 @@ abstract class BaseBrowserFragment :
 
     /** Convenience method for replacing EngineView (id/engineView) in unit tests. */
     @VisibleForTesting internal fun getEngineView() = binding.engineView
-
-    private fun resolveEngineCoverColor(
-        context: Context,
-        settings: org.mozilla.fenix.utils.Settings,
-        isPrivate: Boolean,
-    ): Int {
-        if (isPrivate) {
-            return androidx.core.content.ContextCompat.getColor(context, R.color.fx_mobile_private_surface)
-        }
-        val isNight =
-            (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
-                Configuration.UI_MODE_NIGHT_YES
-        return when {
-            settings.shouldUseOledTheme -> android.graphics.Color.BLACK
-            settings.shouldUseDarkTheme -> 0xFF0A0A0A.toInt()
-            settings.shouldUseLightTheme -> 0xFFEEEDF0.toInt()
-            isNight -> 0xFF0A0A0A.toInt()
-            else -> 0xFFEEEDF0.toInt()
-        }
-    }
 
     private fun findGeckoView(view: View?): org.mozilla.geckoview.GeckoView? {
         if (view is org.mozilla.geckoview.GeckoView) return view

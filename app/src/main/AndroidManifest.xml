@@ -109,6 +109,8 @@
             android:name="${applicationId}.App"
             android:enabled="false"
             android:exported="true"
+            android:icon="@mipmap/zeno_ic_launcher_obsidian_coral"
+            android:roundIcon="@mipmap/zeno_ic_launcher_obsidian_coral"
             android:targetActivity="HomeActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

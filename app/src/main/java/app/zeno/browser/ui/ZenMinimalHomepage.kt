@@ -270,15 +270,14 @@ fun ZenMinimalHomepage(
     val colors = MaterialTheme.colorScheme
     val isDark = colors.onSurface.luminance() > 0.5f
 
-    // Staggered entrance right after first-installation setup completes or when opening a new tab.
+    // Staggered entrance right after first-installation setup completes.
     // Skips immediately when animations are off or reduced by system settings.
     val shouldAnimateFirstHome =
         remember(context) {
             val modeStore = PreferencesSidebarModeStore.get(context)
             val effectiveLevel = effectiveAnimationLevel(context, modeStore.animations.value)
             val firstSetup = ZenoTour.consumeJustCompletedSetup(context)
-            val newTab = ZenoAnimations.consumeNewTabOpened()
-            (firstSetup || newTab) && effectiveLevel == AnimationLevel.Full
+            firstSetup && effectiveLevel == AnimationLevel.Full
         }
     val headerEntrance = remember { Animatable(if (shouldAnimateFirstHome) 0f else 1f) }
     val heroEntrance = remember { Animatable(if (shouldAnimateFirstHome) 0f else 1f) }

@@ -18,10 +18,6 @@
     <action
         android:id="@+id/action_global_home"
         app:destination="@id/homeFragment"
-        app:enterAnim="@anim/zeno_new_tab_enter"
-        app:exitAnim="@anim/zeno_new_tab_exit"
-        app:popEnterAnim="@anim/zeno_new_tab_enter"
-        app:popExitAnim="@anim/zeno_new_tab_exit"
         app:popUpTo="@id/homeFragment"
         app:popUpToInclusive="true" />
 
