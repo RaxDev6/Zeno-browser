@@ -197,7 +197,13 @@ object ZenoMediaPip {
     private var extensionPort: Port? = null
 
     @Volatile
-    private var extensionInitialized = false
+    private var handlerRegistered = false
+
+    @Volatile
+    private var extensionInstalled = false
+
+    @Volatile
+    private var registeredEngine: Engine? = null
 
     @Volatile
     private var receiverRegistered = false
@@ -274,16 +280,21 @@ object ZenoMediaPip {
             }
         }
 
-    /** Installs the built-in `zeno-pip-fullscreen` WebExtension bridge and registers PiP action receiver. */
+    /**
+     * Registers the PiP control receiver and background message handler at startup.
+     * The `zeno-pip-fullscreen` WebExtension is installed lazily on the first video tab
+     * via [ensureExtensionInstalled] to avoid adding extension IPC to cold start.
+     */
     fun syncAtStartup(
         context: Context,
         engine: Engine,
     ) {
         val appContext = context.applicationContext ?: context
         ensureReceiverRegistered(appContext)
+        registeredEngine = engine
 
-        if (extensionInitialized) return
-        extensionInitialized = true
+        if (handlerRegistered) return
+        handlerRegistered = true
         extensionController.registerBackgroundMessageHandler(
             object : MessageHandler {
                 override fun onPortConnected(port: Port) {
@@ -309,11 +320,20 @@ object ZenoMediaPip {
                 }
             },
         )
-        runCatching {
-            extensionController.install(engine)
-        }.onFailure {
-            extensionInitialized = false
-            logger.warn("Failed to install zeno-pip-fullscreen extension", it)
+    }
+
+    private fun ensureExtensionInstalled(engineOverride: Engine? = null) {
+        if (extensionInstalled) return
+        val engine = engineOverride ?: registeredEngine ?: return
+        synchronized(this) {
+            if (extensionInstalled) return
+            extensionInstalled = true
+            runCatching {
+                extensionController.install(engine)
+            }.onFailure {
+                extensionInstalled = false
+                logger.warn("Failed to install zeno-pip-fullscreen extension", it)
+            }
         }
     }
 
@@ -352,6 +372,8 @@ object ZenoMediaPip {
         if (!url.startsWith("http://") && !url.startsWith("https://")) return
         val shouldObserve = tab.mediaSessionState != null || isKnownVideoHost(url)
         if (!shouldObserve) return
+
+        ensureExtensionInstalled()
 
         val key = normalizeUrlKey(url)
         val previousUrl = observedUrlByTabId.put(tab.id, key)
@@ -796,6 +818,7 @@ object ZenoMediaPip {
         }
 
         if (extensionPort == null) {
+            ensureExtensionInstalled(activity.components.core.engine)
             Toast.makeText(activity, R.string.zeno_pip_fullscreen_required, Toast.LENGTH_SHORT).show()
             return false
         }
