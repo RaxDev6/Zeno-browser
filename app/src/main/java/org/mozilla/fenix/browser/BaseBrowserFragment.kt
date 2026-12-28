@@ -1497,16 +1497,39 @@ abstract class BaseBrowserFragment :
                 .distinctUntilChangedBy { tab -> tab.content.pictureInPictureEnabled }
                 .collect { tab -> pipModeChanged(tab) }
         }
-        // ZENO-HOOK: keep Android 12+ auto-enter PiP params synced with the active tab's playback state.
+        // ZENO-HOOK: keep Android 12+ auto-enter PiP params, active PiP RemoteAction controls,
+        // aspect ratio, and event-driven video watcher synced with BrowserStore (including owned tab closure).
         store.flowScoped(viewLifecycleOwner, Dispatchers.Main) { flow ->
             flow
-                .mapNotNull { state -> state.findTabOrCustomTabOrSelectedTab(customTabSessionId) }
-                .distinctUntilChangedBy { tab ->
-                    Triple(tab.id, tab.mediaSessionState?.playbackState, tab.content.url)
+                .distinctUntilChangedBy { state ->
+                    val pipTabId = app.zeno.browser.ZenoMediaPip.activePipTabId()
+                    val tab =
+                        if (pipTabId != null) {
+                            state.tabs.firstOrNull { it.id == pipTabId }
+                        } else {
+                            state.findTabOrCustomTabOrSelectedTab(customTabSessionId)
+                        }
+                    val media = tab?.mediaSessionState
+                    listOf(
+                        tab?.id,
+                        tab?.content?.url,
+                        tab?.content?.fullScreen,
+                        tab?.content?.title,
+                        media?.playbackState,
+                        media?.muted,
+                        media?.fullscreen,
+                        media?.metadata?.title,
+                        media?.elementMetadata?.portrait,
+                        pipTabId,
+                        state.tabs.size,
+                    )
                 }
-                .collect {
+                .collect { state ->
+                    val hostActivity = activity ?: return@collect
+                    val tab = state.findTabOrCustomTabOrSelectedTab(customTabSessionId)
+                    app.zeno.browser.ZenoMediaPip.observeTabIfVideo(tab)
                     app.zeno.browser.ZenoMediaPip.updateAutoEnterParams(
-                        requireActivity(),
+                        hostActivity,
                         store,
                         customTabSessionId,
                     )
@@ -2137,6 +2160,9 @@ abstract class BaseBrowserFragment :
     @CallSuper
     override fun onResume() {
         super.onResume()
+        // ZENO-HOOK: notify PiP engine so expanding from PiP routes unambiguously to return-to-tab.
+        activity?.let(app.zeno.browser.ZenoMediaPip::onHostResumed)
+        // ZENO-HOOK-END
         val components = requireComponents
 
         val preferredColorScheme = components.core.getPreferredColorScheme()
@@ -2180,11 +2206,17 @@ abstract class BaseBrowserFragment :
         dismissDownloadDialogs()
 
         requireComponents.core.store.state.findTabOrCustomTabOrSelectedTab(customTabSessionId)?.let { session ->
-            // If we didn't enter PiP, exit full screen on stop
-            if (!session.content.pictureInPictureEnabled && fullScreenFeature.onBackPressed()) {
+            // If we didn't enter PiP, exit full screen on stop.
+            // Also guard with ZenoMediaPip.isPipSessionActive(activity) so onStop during a native
+            // PiP transition never rips the video out of fullscreen inside the PiP window.
+            val inPip = session.content.pictureInPictureEnabled || app.zeno.browser.ZenoMediaPip.isPipSessionActive(activity)
+            if (!inPip && fullScreenFeature.onBackPressed()) {
                 fullScreenChanged(false)
             }
         }
+        // ZENO-HOOK: cancel any incomplete inline auto-PiP transition cleanly if onStop fires first.
+        activity?.let(app.zeno.browser.ZenoMediaPip::onHostStopped)
+        // ZENO-HOOK-END
     }
 
     @CallSuper
@@ -2357,9 +2389,14 @@ abstract class BaseBrowserFragment :
         // ZENO-HOOK-END
     }
 
-    /** Exit fullscreen mode when exiting PIP mode */
+    /** Exit fullscreen mode when exiting PIP mode (only when Zeno initiated fullscreen for PiP). */
     private fun pipModeChanged(session: SessionState) {
-        if (!session.content.pictureInPictureEnabled && session.content.fullScreen && isAdded) {
+        if (!session.content.pictureInPictureEnabled &&
+            !app.zeno.browser.ZenoMediaPip.isPipSessionActive(activity) &&
+            app.zeno.browser.ZenoMediaPip.shouldExitFullscreenOnPipExit() &&
+            session.content.fullScreen &&
+            isAdded
+        ) {
             onBackPressed()
             fullScreenChanged(false)
         }
@@ -2369,7 +2406,7 @@ abstract class BaseBrowserFragment :
         if (isInPipMode) MediaState.pictureInPicture.record(NoExtras())
         // ZENO-HOOK: track active PiP per-activity so background-play enforcement keeps PiP video/audio alive,
         // synchronously hide/restore Sidebar chrome & full-bleed insets (portrait or landscape),
-        // and restore the page cleanly on exit.
+        // restore decorView insets background theme on exit, and restore the exact video tab cleanly.
         val hostActivity = activity
         val wasFullscreen = fullScreenFeature.get()?.isFullScreen == true
         val shouldExitFullscreen = !isInPipMode && app.zeno.browser.ZenoMediaPip.shouldExitFullscreenOnPipExit()
@@ -2382,6 +2419,13 @@ abstract class BaseBrowserFragment :
                 activity = hostActivity,
                 inPipMode = isInPipMode,
                 stillInFullScreen = stayFullscreen,
+                reapplyBarTheme = {
+                    (hostActivity as? HomeActivity)?.let { homeActivity ->
+                        if (homeActivity !is ExternalAppBrowserActivity || homeActivity.browsingModeManager.mode.isPrivate) {
+                            homeActivity.themeManager.applyStatusBarTheme(homeActivity)
+                        }
+                    }
+                },
             )
         }
         if (_binding != null && isAdded) {
@@ -2390,8 +2434,8 @@ abstract class BaseBrowserFragment :
             } else {
                 if (shouldExitFullscreen && wasFullscreen) {
                     fullScreenFeature.onBackPressed()
-                }
-                if (fullScreenFeature.get()?.isFullScreen != true) {
+                    collapseBrowserView()
+                } else if (fullScreenFeature.get()?.isFullScreen != true) {
                     collapseBrowserView()
                 }
             }
@@ -2450,6 +2494,13 @@ abstract class BaseBrowserFragment :
             )
             (view as? SwipeGestureLayout)?.isSwipeEnabled = false
             expandBrowserView()
+            // ZENO-HOOK: notify PiP engine once GeckoView confirms fullscreen and browser view expands.
+            app.zeno.browser.ZenoMediaPip.onFullScreenStateChanged(
+                activity = activity,
+                tabId = getCurrentTab()?.id,
+                inFullScreen = true,
+            )
+            // ZENO-HOOK-END
 
             MediaState.fullscreen.record(NoExtras())
         } else {

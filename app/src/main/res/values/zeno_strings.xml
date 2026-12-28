@@ -824,6 +824,14 @@
     <string name="zeno_fullscreen_orientation_unlock">Unlock screen orientation</string>
     <string name="zeno_fullscreen_enter_pip">Picture-in-Picture</string>
     <string name="zeno_pip_fullscreen_required">Put the video in fullscreen first for Pop-up Play</string>
+    <string name="zeno_pip_no_video">No playable video found on this page</string>
+    <string name="zeno_pip_restricted">This website restricts Picture-in-Picture playback</string>
+    <string name="zeno_pip_drm_protected">DRM-protected video may not support Picture-in-Picture on this device</string>
+    <string name="zeno_pip_action_play">Play</string>
+    <string name="zeno_pip_action_pause">Pause</string>
+    <string name="zeno_pip_action_mute">Mute</string>
+    <string name="zeno_pip_action_unmute">Unmute</string>
+    <string name="zeno_pip_action_close">Close</string>
     <string name="zeno_media_open_youtube_title">Open YouTube links in Zeno</string>
     <string name="zeno_media_block_shorts_title">Block YouTube Shorts</string>
     <string name="zeno_media_block_shorts_summary">Blocks Shorts from the home page, trending page and search results on youtube.com.</string>

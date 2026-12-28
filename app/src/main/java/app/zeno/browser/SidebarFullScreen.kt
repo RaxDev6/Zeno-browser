@@ -94,6 +94,7 @@ object SidebarFullScreen {
         activity: Activity,
         inPipMode: Boolean,
         stillInFullScreen: Boolean,
+        reapplyBarTheme: (() -> Unit)? = null,
     ) {
         if (inPipMode) {
             pipActiveActivities[activity] = true
@@ -106,6 +107,7 @@ object SidebarFullScreen {
             if (!stayFullBleed) {
                 exitLandscapeFullScreen(activity, restoreCutoutMode = true)
                 reapply(activity)
+                reapplyBarTheme?.invoke()
             }
         }
     }
@@ -118,6 +120,7 @@ object SidebarFullScreen {
     fun onFullScreenChanged(
         activity: Activity,
         inFullScreen: Boolean,
+        reapplyBarTheme: (() -> Unit)? = null,
     ) {
         if (pipActiveActivities[activity] == true) {
             enterLandscapeFullScreen(activity)
@@ -125,8 +128,8 @@ object SidebarFullScreen {
         }
         if (inFullScreen && activity.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) {
             enterLandscapeFullScreen(activity)
-        } else {
-            exitLandscapeFullScreen(activity, restoreCutoutMode = inFullScreen)
+        } else if (exitLandscapeFullScreen(activity, restoreCutoutMode = inFullScreen)) {
+            reapplyBarTheme?.invoke()
         }
     }
 

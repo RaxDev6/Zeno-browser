@@ -1027,6 +1027,10 @@ open class HomeActivity : LocaleAwareAppCompatActivity(), NavHostActivity, Crash
         // https://bugzilla.mozilla.org/show_bug.cgi?id=1950295
         (window.decorView as? ViewGroup)?.setOnHierarchyChangeListener(null)
 
+        // ZENO-HOOK: clear PiP Activity tracking on destroy.
+        app.zeno.browser.ZenoMediaPip.onActivityDestroyed(this)
+        // ZENO-HOOK-END
+
         val activityStartedWithLink = startupPathProvider.startupPathForActivity == StartupPathProvider.StartupPath.VIEW
         if (this !is ExternalAppBrowserActivity && !activityStartedWithLink) {
             stopMediaSession()
@@ -1101,10 +1105,12 @@ open class HomeActivity : LocaleAwareAppCompatActivity(), NavHostActivity, Crash
                 data = mapOf("intent" to intent.action.toString()),
             )
 
+            // ZENO-HOOK: do not tear down fullscreen while this Activity is hosting an active PiP session.
             val tab = components.core.store.state.findActiveMediaTab()
-            if (tab != null) {
+            if (tab != null && !app.zeno.browser.ZenoMediaPip.isPipSessionActive(this)) {
                 components.useCases.sessionUseCases.exitFullscreen(tab.id)
             }
+            // ZENO-HOOK-END
 
             val intentProcessors =
                 listOf(CrashReporterIntentProcessor(components.appStore)) + externalSourceIntentProcessors
