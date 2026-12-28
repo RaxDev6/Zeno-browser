@@ -23,6 +23,7 @@ object ZenoWhatsNew {
     const val TAG = "zeno_whats_new"
     internal const val PREFS = "zeno_whats_new"
     private const val LAST_VERSION = "last_version"
+    private const val LAST_PROMPTED_UPDATE_VERSION = "last_prompted_update_version"
 
     /** Must match the bundled changelog file (`docs/changelog/<version>.md`) used as fallback. */
     const val CURRENT_VERSION = "1.3.0"
@@ -42,8 +43,6 @@ object ZenoWhatsNew {
         activity.lifecycleScope.launch {
             val app = activity.applicationContext
             val currentVersion = installedVersion(app)
-            // One quiet update check per session, whether or not the notes open (ticket 37).
-            launch { ZenoUpdateRepository.check(currentVersion = currentVersion) }
             val fresh = withContext(Dispatchers.IO) { ZenoTour.isFreshInstall(app) }
             val seen = withContext(Dispatchers.IO) { lastVersion(app) }
             when {
@@ -55,6 +54,19 @@ object ZenoWhatsNew {
                     // The activity may have saved state while the gate read disk (screen off, background).
                     !activity.supportFragmentManager.isStateSaved ->
                     show(activity.supportFragmentManager)
+            }
+            // One quiet update check per session, whether or not the notes open (ticket 37).
+            val check = ZenoUpdateRepository.check(currentVersion = currentVersion)
+            if (check is UpdateCheck.Available && !fresh) {
+                val prompted = withContext(Dispatchers.IO) { lastPromptedUpdateVersion(app) }
+                if (shouldPromptForUpdate(prompted, check.update.version) &&
+                    !activity.isFinishing &&
+                    !activity.isDestroyed &&
+                    !activity.supportFragmentManager.isStateSaved
+                ) {
+                    withContext(Dispatchers.IO) { markUpdatePrompted(app, check.update.version) }
+                    show(activity.supportFragmentManager)
+                }
             }
         }
     }
@@ -76,11 +88,29 @@ object ZenoWhatsNew {
     internal fun lastVersion(context: Context): String? =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(LAST_VERSION, null)
 
+    internal fun lastPromptedUpdateVersion(context: Context): String? =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(LAST_PROMPTED_UPDATE_VERSION, null)
+
+    internal fun markUpdatePrompted(context: Context, version: String) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString(LAST_PROMPTED_UPDATE_VERSION, normalizeVersion(version))
+            .apply()
+    }
+
     internal fun shouldShow(
         lastVersion: String?,
         currentVersion: String,
         freshInstall: Boolean,
     ): Boolean = !freshInstall && lastVersion != currentVersion
+
+    internal fun shouldPromptForUpdate(
+        lastPromptedVersion: String?,
+        availableVersion: String,
+    ): Boolean {
+        val available = normalizeVersion(availableVersion)
+        if (available.isEmpty()) return false
+        return lastPromptedVersion != available
+    }
 }
 
 /** One block of the changelog's small Markdown subset. */
