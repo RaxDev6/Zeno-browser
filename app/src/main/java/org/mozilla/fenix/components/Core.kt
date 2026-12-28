@@ -427,17 +427,19 @@ class Core(
                 // Install the "icons" WebExtension to automatically load icons for every visited website.
                 icons.install(engine, this)
 
-                applicationScope.launch {
-                    val providerList =
-                        SerpTelemetryRepository(
-                                collectionName = COLLECTION_NAME,
-                                remoteSettingsService = context.components.remoteSettingsService.value,
-                            )
-                            .updateProviderList()
-                    // Install the "ads" WebExtension to get the links in an partner page.
-                    adsTelemetry.install(engine, this@apply, providerList)
-                    // Install the "cookies" WebExtension and tracks user interaction with SERPs.
-                    searchTelemetry.install(engine, this@apply, providerList)
+                if (context.components.settings.isTelemetryEnabled) {
+                    applicationScope.launch {
+                        val providerList =
+                            SerpTelemetryRepository(
+                                    collectionName = COLLECTION_NAME,
+                                    remoteSettingsService = context.components.remoteSettingsService.value,
+                                )
+                                .updateProviderList()
+                        // Install the "ads" WebExtension to get the links in an partner page.
+                        adsTelemetry.install(engine, this@apply, providerList)
+                        // Install the "cookies" WebExtension and tracks user interaction with SERPs.
+                        searchTelemetry.install(engine, this@apply, providerList)
+                    }
                 }
 
                 WebNotificationFeature(
